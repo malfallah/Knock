@@ -46,7 +46,7 @@ struct GuardIntent: LongRunningIntent {
         let store = ProbeStore.shared
         let total = max(1, visit.passEnd.timeIntervalSinceNow)
         progress.totalUnitCount = Int64(total.rounded(.up))
-        try await performBackgroundTask { @MainActor in
+        try await performBackgroundTask { @MainActor @Sendable in
             while visit.passEnd > .now, store.state.openVisit(app) == visit {
                 // Without progress, iOS ends the wait early.
                 progress.completedUnitCount = Int64(total - visit.passEnd.timeIntervalSinceNow)
