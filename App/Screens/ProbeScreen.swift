@@ -31,8 +31,8 @@ struct ProbeScreen: View {
         .background(Color.sand)
         .foregroundStyle(Color.ink)
         .tint(Color.forest)
-        .onChange(of: store.state.waitingApp, initial: true) { _, app in
-            if let app { chosenApp = app }
+        .onChange(of: store.state.gateCount, initial: true) {
+            if let app = store.state.waitingApp { chosenApp = app }
         }
         .task { await PassEndNotice.askPermission() }
         .alert("Something went wrong", isPresented: hasProblem) {
@@ -145,7 +145,7 @@ struct ProbeScreen: View {
         Card(title: "Gate count") {
             LabeledContent("Gate closed", value: "\(store.state.gateCount)")
             LabeledContent("Came to the front", value: "\(store.state.frontCount)")
-            Text("Open a gated app 20 times without a pass. Both numbers should say 20.")
+            Text("Open a gated app 20 times without a pass. Both numbers should say 20. If iPhone asks you anything on the way, that try failed.")
                 .font(.footnote)
                 .foregroundStyle(Color.muted)
             Button("Set back to 0") { store.resetCounts() }

@@ -86,6 +86,7 @@ private func at(_ seconds: TimeInterval) -> Date { t0.addingTimeInterval(seconds
         _ = state.appOpened("YouTube", via: "test", now: at(1))
         // The close automation was missed, and the app is opened again later.
         _ = state.appOpened("YouTube", via: "test", now: at(500))
+        #expect(state.log.contains { $0.text.contains("never reported") })
         do { let result = state.appClosed("YouTube", now: at(501)); #expect(result == nil) }
     }
 
@@ -124,6 +125,36 @@ private func at(_ seconds: TimeInterval) -> Date { t0.addingTimeInterval(seconds
         #expect(state.frontCount == 0)
         state.cameToFront(now: at(12))
         #expect(state.frontCount == 0)
+    }
+
+    @Test func refusedFrontIsNeverCounted() {
+        var state = ProbeState(now: t0)
+        _ = state.appOpened("Instagram", via: "test", now: t0)
+        state.frontRefused("no", now: at(0.1))
+        state.cameToFront(now: at(2))
+        #expect(state.gateCount == 1)
+        #expect(state.frontCount == 0)
+    }
+
+    @Test func oneOpeningReportedTwiceCountsOnce() {
+        var state = ProbeState(now: t0)
+        _ = state.appOpened("Instagram", via: "test", now: t0)
+        let second = state.appOpened("Instagram", via: "test", now: at(0.3))
+        #expect(second)
+        #expect(state.gateCount == 1)
+        state.cameToFront(now: at(0.5))
+        #expect(state.frontCount == 1)
+    }
+
+    @Test func quickRealOpeningsAreCountedApart() {
+        var state = ProbeState(now: t0)
+        _ = state.appOpened("Instagram", via: "test", now: t0)
+        state.cameToFront(now: at(0.5))
+        _ = state.appOpened("Instagram", via: "test", now: at(1.5))
+        _ = state.appOpened("TikTok", via: "test", now: at(1.6))
+        _ = state.appOpened("TikTok", via: "test", now: at(4))
+        #expect(state.gateCount == 4)
+        #expect(state.frontCount == 1)
     }
 
     @Test func passNeedsNoFront() {

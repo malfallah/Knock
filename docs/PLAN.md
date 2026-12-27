@@ -137,9 +137,14 @@ A tiny app with one screen and both intents. Go on only if these pass:
 
 - [ ] GitHub Actions builds an unsigned `.ipa` with the Xcode 27 runner
 - [ ] It installs from Windows or Linux with a free Apple ID on this iOS version
-- [ ] Opening Instagram brings our app to the front, 20 times out of 20
+- [ ] Opening Instagram brings our app to the front, 20 times out of 20, without
+      iPhone asking anything. Include tries after swiping our app away and after
+      restarting the phone
 - [ ] With a pass running, Instagram opens and stays open
 - [ ] The "is closed" automation runs and records the time
+- [ ] What "is closed" does when the phone is locked, or Control Center is opened,
+      inside the app. The tree depends on this number, so step 2 must not trust
+      a single close event
 - [ ] The on-device AI answers in airplane mode
 - [ ] Given a short list of earlier reasons, the AI spots a reworded repeat
 - [ ] One automation can cover several apps, or we need one per app
@@ -174,7 +179,7 @@ Setup screen, animations, app icon, accessibility, and an install guide.
 |---|---|
 | Sideloading tools lag behind new iOS versions | Tested in step 0; keep the `.ipa` tool-independent |
 | Free installs expire every 7 days | Refresh with the sideloading tool; reminder on day 6 |
-| Gated app flashes before the gate appears | Measured in step 0; cannot be fully removed |
+| Gated app flashes before the gate appears | Judged from a screen recording in step 0; cannot be fully removed |
 | The AI misses a reworded repeat | Tested in step 0; the wait and daily limits still apply |
 | The AI is talked into a pass | Rules cap the damage at 3 passes and 30 minutes a day |
 | Private repository build minutes run out | Test `Core` on Linux; use Mac builds only when needed |
@@ -193,7 +198,7 @@ Every step is checked before it is handed over:
 ## Status
 
 - Design and rules: approved.
-- Next: step 0, the test app. Approved, not started.
+- Step 0: built and reviewed. Next: try it on the iPhone, see `docs/STEP0.md`.
 
 ## Still to confirm
 

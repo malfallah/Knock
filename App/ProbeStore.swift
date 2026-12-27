@@ -13,7 +13,7 @@ final class ProbeStore {
     private(set) var storageProblem: String?
 
     private let file: URL
-    /// False when there is a file we could not read. Saving would destroy it.
+    /// False while there is a file we could not read. Saving would destroy it.
     private var maySave = true
 
     init(file: URL) {
@@ -24,7 +24,12 @@ final class ProbeStore {
             return
         }
         do {
-            state = try JSONDecoder().decode(ProbeState.self, from: Data(contentsOf: file))
+            let data = try Data(contentsOf: file)
+            if let saved = try? JSONDecoder().decode(ProbeState.self, from: data) {
+                state = saved
+            } else {
+                try setAsideDamagedFile()
+            }
         } catch {
             maySave = false
             storageProblem = "Saved data could not be read: \(error.localizedDescription)"
@@ -43,6 +48,10 @@ final class ProbeStore {
         change { $0.cameToFront(now: .now) }
     }
 
+    func frontRefused(_ reason: String) {
+        change { $0.frontRefused(reason, now: .now) }
+    }
+
     func startPass(minutes: Int) {
         change { $0.startPass(minutes: minutes, now: .now) }
     }
@@ -57,6 +66,14 @@ final class ProbeStore {
 
     func resetCounts() {
         change { $0.resetCounts(now: .now) }
+    }
+
+    /// Keeps the damaged file for a look later, and starts again.
+    private func setAsideDamagedFile() throws {
+        let copy = file.deletingPathExtension().appendingPathExtension("damaged.json")
+        try? FileManager.default.removeItem(at: copy)
+        try FileManager.default.moveItem(at: file, to: copy)
+        note("Saved data was damaged. Started again with new data")
     }
 
     private func change<Result>(_ update: (inout ProbeState) -> Result) -> Result {

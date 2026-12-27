@@ -10,7 +10,7 @@ final class AITest {
         let id = UUID()
         let reason: String
         let answer: String
-        /// Nil when there is no right answer, as for a reason typed by hand.
+        /// Nil when there is nothing to score: a reason typed by hand, or an error.
         let isRight: Bool?
     }
 
@@ -56,8 +56,7 @@ final class AITest {
                 ))
             } catch {
                 rows.append(Row(
-                    reason: item.reason, answer: "Error: \(error)",
-                    isRight: item.isRepeat == nil ? nil : false
+                    reason: item.reason, answer: "No answer. Error: \(error)", isRight: nil
                 ))
             }
             ProbeStore.shared.note("AI: \"\(item.reason)\" → \(rows.last?.answer ?? "")")
