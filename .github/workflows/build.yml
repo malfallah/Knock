@@ -52,17 +52,34 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: (which xcodegen || brew install xcodegen) && xcodegen
-      - name: Walk through the app on a simulator
+      - name: Start a simulator
         run: |
           id=$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
+          import json, re, sys
           d = json.load(sys.stdin)["devices"]
-          import re
           phones = [x for r in sorted(d) if "iOS" in r for x in d[r] if re.fullmatch(r"iPhone \d+", x["name"])]
           print(phones[-1]["name"], file=sys.stderr)
           print(phones[-1]["udid"])')
-          xcodebuild test -project ScreenTimeCoach.xcodeproj -scheme ScreenTimeCoach \
-            -destination "id=$id" -derivedDataPath build -resultBundlePath result.xcresult -quiet
+          echo "SIMULATOR=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id"
+      - name: Build for the simulator
+        run: |
+          xcodebuild build-for-testing -project ScreenTimeCoach.xcodeproj -scheme ScreenTimeCoach \
+            -destination "id=$SIMULATOR" -derivedDataPath build -quiet
+      - name: Wait until the simulator is calm
+        run: |
+          xcrun simctl bootstatus "$SIMULATOR"
+          for i in $(seq 20); do
+            load=$(sysctl -n vm.loadavg | awk '{print int($2)}')
+            echo "load $load"
+            if [ "$load" -lt 6 ]; then break; fi
+            sleep 15
+          done
+      - name: Walk through the app
+        run: |
+          xcodebuild test-without-building -project ScreenTimeCoach.xcodeproj -scheme ScreenTimeCoach \
+            -destination "id=$SIMULATOR" -derivedDataPath build -resultBundlePath result.xcresult \
+            -collect-test-diagnostics never -quiet
       - name: Show results and collect screenshots
         if: always()
         run: |

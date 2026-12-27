@@ -48,4 +48,5 @@ schemes:
         ScreenTimeCoach: all
         UITests: [test]
     test:
+      debugEnabled: false
       targets: [UITests]
