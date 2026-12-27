@@ -1,0 +1,44 @@
+import XCTest
+
+/// A walk through the test app on a simulator, where no gated app is installed.
+@MainActor
+final class ProbeUITests: XCTestCase {
+    func testWalkThrough() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        XCTAssertEqual(app.staticTexts["status"].label, "The gate is closed")
+        snap(app, "1 start")
+
+        // The app cannot open, so the pass must be taken back.
+        app.buttons["Start pass and open Instagram"].tap()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 10) { allow.tap() }
+        let alert = app.alerts["Something went wrong"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 10))
+        snap(app, "2 not installed")
+        alert.buttons["OK"].tap()
+        XCTAssertEqual(app.staticTexts["status"].label, "The gate is closed")
+        XCTAssertTrue(app.staticTexts["Pass ended by hand"].exists)
+
+        let aiButton = app.buttons["Test 6 reasons"]
+        app.swipeUp()
+        aiButton.tap()
+        XCTAssertTrue(app.staticTexts["ai-summary"].waitForExistence(timeout: 120))
+        snap(app, "3 AI")
+        app.swipeUp()
+        snap(app, "4 log")
+
+        // Everything is still there after a restart.
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Pass ended by hand"].exists)
+    }
+
+    private func snap(_ app: XCUIApplication, _ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+}

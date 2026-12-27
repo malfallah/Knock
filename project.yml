@@ -1,0 +1,51 @@
+name: ScreenTimeCoach
+options:
+  bundleIdPrefix: app.screentimecoach
+  deploymentTarget:
+    iOS: "26.0"
+packages:
+  CoachCore:
+    path: Core
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  ScreenTimeCoach:
+    type: application
+    platform: iOS
+    sources: [App]
+    dependencies:
+      - package: CoachCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.screentimecoach.gate
+        TARGETED_DEVICE_FAMILY: "1"
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Time Coach
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+  UITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: ScreenTimeCoach
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: app.screentimecoach.gate.uitests
+schemes:
+  ScreenTimeCoach:
+    build:
+      targets:
+        ScreenTimeCoach: all
+        UITests: [test]
+    test:
+      targets: [UITests]
