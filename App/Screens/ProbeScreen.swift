@@ -5,12 +5,18 @@ import SwiftUI
 struct ProbeScreen: View {
     private let store = ProbeStore.shared
     @State private var ai = AITest()
-    @State private var chosenApp = GatedApp.instagram
+    @State private var chosenID: GatedApp.ID?
+    @State private var isChoosing = false
     @State private var minutes = 2
     @State private var ownReason = ""
     @State private var isStarting = false
-    @State private var problem: String?
+    @State private var notice: Notice?
     @FocusState private var isTyping: Bool
+
+    private struct Notice {
+        let title: String
+        let text: String
+    }
 
     var body: some View {
         ScrollView {
@@ -32,18 +38,24 @@ struct ProbeScreen: View {
         .foregroundStyle(Color.ink)
         .tint(Color.forest)
         .onChange(of: store.state.gateCount, initial: true) {
-            if let app = store.state.waitingApp { chosenApp = app }
+            if let app = store.state.waitingApp { chosenID = app.id }
         }
-        .task { await PassEndNotice.askPermission() }
-        .alert("Something went wrong", isPresented: hasProblem) {
+        .task { await EndSignal.askPermission() }
+        .sheet(isPresented: $isChoosing) { AppPicker() }
+        .alert(notice?.title ?? "", isPresented: hasNotice, presenting: notice) { _ in
             Button("OK") {}
         } message: {
-            Text(problem ?? "")
+            Text($0.text)
         }
     }
 
-    private var hasProblem: Binding<Bool> {
-        Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })
+    private var hasNotice: Binding<Bool> {
+        Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })
+    }
+
+    /// The app the pass is for. The first one if the choice was removed.
+    private var chosenApp: GatedApp? {
+        store.state.apps.first { $0.id == chosenID } ?? store.state.apps.first
     }
 
     // MARK: Status
@@ -70,7 +82,7 @@ struct ProbeScreen: View {
             let left = Int(pass.end.timeIntervalSince(now).rounded(.up))
             return "Pass running, \(Duration.seconds(left).formatted(.time(pattern: .minuteSecond))) left"
         }
-        if let app = store.state.waitingApp { return "\(app.rawValue) is waiting" }
+        if let app = store.state.waitingApp { return "\(app.name) is waiting" }
         return "The gate is closed"
     }
 
@@ -82,61 +94,63 @@ struct ProbeScreen: View {
 
     private func passCard(now: Date) -> some View {
         Card(title: "Test pass") {
-            Picker("App", selection: $chosenApp) {
-                ForEach(GatedApp.allCases) { Text($0.rawValue).tag($0) }
+            HStack {
+                if let chosenApp {
+                    Picker("App", selection: Binding(get: { chosenApp.id }, set: { chosenID = $0 })) {
+                        ForEach(store.state.apps) { Text($0.name).tag($0.id) }
+                    }
+                    .labelsHidden()
+                } else {
+                    Text("No apps yet").foregroundStyle(Color.muted)
+                }
+                Spacer()
+                Button("Choose apps") { isChoosing = true }
+                    .buttonStyle(QuietButton())
             }
-            .pickerStyle(.segmented)
             Stepper("\(minutes) min", value: $minutes, in: 1...10)
             if runningPass(now: now) == nil {
-                Button("Start pass and open \(chosenApp.rawValue)") {
-                    Task { await startPass() }
+                Button("Start pass and open \(chosenApp?.name ?? "app")") {
+                    guard let app = chosenApp else { return }
+                    Task { await startPass(app) }
                 }
                 .buttonStyle(MainButton())
-                .disabled(isStarting)
+                .disabled(isStarting || chosenApp == nil)
             } else {
-                Button("Open \(chosenApp.rawValue)") {
-                    Task { await open(chosenApp) }
+                Button("Open \(chosenApp?.name ?? "app")") {
+                    guard let app = chosenApp else { return }
+                    Task { await open(app) }
                 }
                 .buttonStyle(MainButton())
-                Button("End pass now", action: endPass)
+                .disabled(chosenApp == nil)
+                Button("End pass now") { store.endPass() }
                     .buttonStyle(QuietButton())
             }
         }
     }
 
-    private func startPass() async {
+    private func startPass(_ app: GatedApp) async {
         isStarting = true
         defer { isStarting = false }
-        let app = chosenApp
         // The pass must be saved before the app opens, or the gate stops it again.
         store.startPass(minutes: minutes)
-        scheduleNotice()
-        if await !open(app) { endPass() }
+        if await !open(app) { store.endPass() }
     }
 
-    /// Runs on its own, so a problem with notifications never holds up a pass.
-    private func scheduleNotice() {
-        guard let pass = store.state.pass else { return }
-        Task {
-            if let problem = await PassEndNotice.schedule(at: pass.end) { store.note(problem) }
-            // The pass may have been ended in the meantime.
-            if store.state.pass != pass { PassEndNotice.cancel() }
-        }
-    }
-
+    /// Returns false if the app should have opened but did not.
     @discardableResult
     private func open(_ app: GatedApp) async -> Bool {
-        let opened = await UIApplication.shared.open(app.url)
+        guard let url = app.url else {
+            notice = Notice(title: "The pass is running", text: "Now open \(app.name) yourself.")
+            return true
+        }
+        let opened = await UIApplication.shared.open(url)
         if !opened {
-            problem = "\(app.rawValue) could not be opened. Is it installed?"
-            store.note("\(app.rawValue) could not be opened")
+            notice = Notice(
+                title: "Something went wrong", text: "\(app.name) could not be opened. Is it installed?"
+            )
+            store.note("\(app.name) could not be opened")
         }
         return opened
-    }
-
-    private func endPass() {
-        store.endPass()
-        PassEndNotice.cancel()
     }
 
     // MARK: Counts

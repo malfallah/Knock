@@ -8,7 +8,7 @@ struct GateIntent: AppIntent {
     )
     static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
 
-    @Parameter(title: "App", description: "Instagram, TikTok or YouTube")
+    @Parameter(title: "App", description: "The name of the app, or Shortcut Input")
     var app: String?
 
     static var parameterSummary: some ParameterSummary {
@@ -18,7 +18,10 @@ struct GateIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         let store = ProbeStore.shared
-        guard store.appOpened(app, via: "direct") else { return .result() }
+        guard store.appOpened(app, via: "direct") else {
+            await EndSignal.shared.finish()
+            return .result()
+        }
         do {
             try await continueInForeground(alwaysConfirm: false)
         } catch {

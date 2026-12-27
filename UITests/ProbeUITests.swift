@@ -10,6 +10,8 @@ final class ProbeUITests: XCTestCase {
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
         // The simulator does not always show this question. The app must work either way.
         if allow.waitForExistence(timeout: 15) { allow.tap() }
+        // The simulator can show a second question, for alarms.
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
         XCTAssertEqual(app.staticTexts["status"].label, "The gate is closed")
         snap(app, "1 start")
 
@@ -21,6 +23,20 @@ final class ProbeUITests: XCTestCase {
         alert.buttons["OK"].tap()
         XCTAssertEqual(app.staticTexts["status"].label, "The gate is closed")
         XCTAssertTrue(app.staticTexts["Pass ended by hand"].exists)
+
+        // Any app can be added, also one the app has never heard of.
+        app.buttons["Choose apps"].tap()
+        let search = app.searchFields["Any app name"]
+        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        search.tap()
+        search.typeText("My Game")
+        app.buttons["Add My Game"].tap()
+        XCTAssertTrue(app.buttons["Remove My Game"].waitForExistence(timeout: 10))
+        app.buttons["Remove Instagram"].tap()
+        XCTAssertTrue(app.buttons["Add Instagram"].waitForExistence(timeout: 10))
+        snap(app, "2b choose apps")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Start pass and open TikTok"].waitForExistence(timeout: 10))
 
         let aiButton = app.buttons["Test 6 reasons"]
         app.swipeUp()

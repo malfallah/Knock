@@ -19,8 +19,10 @@ public struct LogEntry: Codable, Equatable, Sendable, Identifiable {
 /// Everything the test app remembers. Pure logic: every call is told the time.
 public struct ProbeState: Codable, Equatable, Sendable {
     /// A gated app that was opened with a pass and has not been closed yet.
-    struct Visit: Codable, Equatable, Sendable {
-        let passEnd: Date
+    public struct Visit: Codable, Equatable, Sendable {
+        public let passEnd: Date
+        /// Tells two visits during one pass apart. Nil in data from version 0.1.
+        let openedAt: Date?
     }
 
     /// A reaction slower than this was probably the person opening our app by hand.
@@ -32,7 +34,7 @@ public struct ProbeState: Codable, Equatable, Sendable {
     public let createdAt: Date
     public private(set) var pass: Pass?
     /// The app that was stopped at the gate last, if Shortcuts told us which.
-    public private(set) var waitingApp: GatedApp?
+    public var waitingApp: GatedApp? { waiting }
     /// How often the gate was closed when a gated app opened.
     public private(set) var gateCount = 0
     /// How often our app then came to the front in time.
@@ -40,8 +42,14 @@ public struct ProbeState: Codable, Equatable, Sendable {
     /// Newest first.
     public private(set) var log: [LogEntry] = []
 
+    // Version 0.1 did not save these two, so they must stay optional.
+    private var waiting: GatedApp?
+    private var chosenApps: [GatedApp]?
+
     private var visits: [String: Visit] = [:]
     private var frontRequestedAt: Date?
+    /// The start of the running pass, once a gated app was opened with it.
+    private var usedPassStart: Date?
     private var lastOpening: Opening?
 
     private struct Opening: Codable, Equatable, Sendable {
@@ -53,11 +61,39 @@ public struct ProbeState: Codable, Equatable, Sendable {
         createdAt = now
     }
 
+    // MARK: Apps
+
+    /// The apps the person can start a pass for. The gate itself does not depend
+    /// on this list: it stops every app that Shortcuts reports.
+    public var apps: [GatedApp] {
+        chosenApps ?? Array(GatedApp.popular.prefix(3))
+    }
+
+    public mutating func addApp(_ app: GatedApp) {
+        guard !apps.contains(where: { $0.id == app.id }) else { return }
+        chosenApps = apps + [app]
+    }
+
+    public mutating func removeApp(_ app: GatedApp) {
+        chosenApps = apps.filter { $0.id != app.id }
+        if waiting?.id == app.id { waiting = nil }
+    }
+
+    /// Finds the app from what a Shortcuts automation sent: a typed name, or
+    /// whatever text Shortcuts makes from its own input (a name or a bundle ID).
+    private func app(for shortcutText: String?) -> GatedApp? {
+        guard let text = shortcutText else { return nil }
+        return apps.first { $0.matches(text) } ?? GatedApp(named: text)
+    }
+
     // MARK: Automations
 
     /// A gated app was opened. Returns true if our app must come to the front.
     public mutating func appOpened(_ shortcutText: String?, via route: String, now: Date) -> Bool {
-        let key = Self.key(shortcutText)
+        let app = app(for: shortcutText)
+        let key = app?.name ?? Self.noName
+        // An app picked in Shortcuts shows up in the list by itself.
+        if let app { addApp(app) }
         let isDouble = lastOpening.map {
             $0.app == key && (0..<Self.doubleReportLimit).contains(now.timeIntervalSince($0.date))
         } ?? false
@@ -70,12 +106,13 @@ public struct ProbeState: Codable, Equatable, Sendable {
             note("\(key) opened again, but its last closing was never reported", now: now)
         }
         if let pass, pass.isRunning(at: now) {
-            visits[key] = Visit(passEnd: pass.end)
+            usedPassStart = pass.start
+            visits[key] = Visit(passEnd: pass.end, openedAt: now)
             if !isDouble { note("\(key) opened, pass running, stayed out of the way (\(route))", now: now) }
             return false
         }
         if isDouble { return true }
-        waitingApp = GatedApp(shortcutText: shortcutText)
+        waiting = app
         gateCount += 1
         frontRequestedAt = now
         note("\(key) opened, no pass, gate closed (\(route))", now: now)
@@ -86,7 +123,7 @@ public struct ProbeState: Codable, Equatable, Sendable {
     /// pass, or nil if it was never opened with a pass.
     @discardableResult
     public mutating func appClosed(_ shortcutText: String?, now: Date) -> TimeInterval? {
-        let key = Self.key(shortcutText)
+        let key = app(for: shortcutText)?.name ?? Self.noName
         guard let visit = visits.removeValue(forKey: key) else {
             note("\(key) closed, no opening with a pass on record", now: now)
             return nil
@@ -99,6 +136,20 @@ public struct ProbeState: Codable, Equatable, Sendable {
             now: now
         )
         return over
+    }
+
+    /// The visit to this app that is still going on, if it was opened with a pass.
+    public func openVisit(_ shortcutText: String?) -> Visit? {
+        visits[app(for: shortcutText)?.name ?? Self.noName]
+    }
+
+    /// When the person must be told that time is up: the end of the pass for an
+    /// app that is open now, or of a pass that was just started and not used yet.
+    public func signalTime(now: Date) -> Date? {
+        let ends = visits.values.map(\.passEnd)
+        if let latest = ends.max() { return latest }
+        guard let pass, pass.isRunning(at: now), !passWasUsed else { return nil }
+        return pass.end
     }
 
     /// Our app is now on screen.
@@ -124,7 +175,8 @@ public struct ProbeState: Codable, Equatable, Sendable {
 
     public mutating func startPass(minutes: Int, now: Date) {
         pass = Pass(start: now, end: now.addingTimeInterval(TimeInterval(minutes * 60)))
-        waitingApp = nil
+        waiting = nil
+        usedPassStart = nil
         note("Pass started, \(minutes) min", now: now)
     }
 
@@ -151,12 +203,9 @@ public struct ProbeState: Codable, Equatable, Sendable {
 
     // MARK: Helpers
 
-    /// Shows what Shortcuts really sent when it is not one of our apps.
-    private static func key(_ shortcutText: String?) -> String {
-        if let app = GatedApp(shortcutText: shortcutText) { return app.rawValue }
-        let text = shortcutText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return text.isEmpty ? "App with no name" : "Unknown app \"\(text.prefix(80))\""
-    }
+    private static let noName = "App with no name"
+
+    private var passWasUsed: Bool { usedPassStart != nil && usedPassStart == pass?.start }
 
     private static func seconds(_ value: TimeInterval) -> String {
         String(format: "%.1f s", value)

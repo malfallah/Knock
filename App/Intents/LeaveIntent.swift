@@ -6,7 +6,7 @@ struct LeaveIntent: AppIntent {
     static let description = IntentDescription("Run this when a gated app is closed.")
     static let supportedModes: IntentModes = .background
 
-    @Parameter(title: "App", description: "Instagram, TikTok or YouTube")
+    @Parameter(title: "App", description: "The name of the app, or Shortcut Input")
     var app: String?
 
     static var parameterSummary: some ParameterSummary {
@@ -16,6 +16,7 @@ struct LeaveIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         ProbeStore.shared.appClosed(app)
+        await EndSignal.shared.finish()
         return .result()
     }
 }

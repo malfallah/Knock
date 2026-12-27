@@ -52,6 +52,14 @@ final class ProbeStore {
         change { $0.frontRefused(reason, now: .now) }
     }
 
+    func addApp(_ app: GatedApp) {
+        change { $0.addApp(app) }
+    }
+
+    func removeApp(_ app: GatedApp) {
+        change { $0.removeApp(app) }
+    }
+
     func startPass(minutes: Int) {
         change { $0.startPass(minutes: minutes, now: .now) }
     }
@@ -80,6 +88,7 @@ final class ProbeStore {
         let before = state
         let result = update(&state)
         if state != before { save() }
+        EndSignal.shared.update(to: state.signalTime(now: .now))
         return result
     }
 

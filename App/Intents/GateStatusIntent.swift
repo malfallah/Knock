@@ -9,7 +9,7 @@ struct GateStatusIntent: AppIntent {
     )
     static let supportedModes: IntentModes = .background
 
-    @Parameter(title: "App", description: "Instagram, TikTok or YouTube")
+    @Parameter(title: "App", description: "The name of the app, or Shortcut Input")
     var app: String?
 
     static var parameterSummary: some ParameterSummary {

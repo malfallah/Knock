@@ -1,4 +1,3 @@
-import CoachCore
 import FoundationModels
 
 /// The fixed shape of every answer.
@@ -42,13 +41,13 @@ enum Gatekeeper {
         }
     }
 
-    static func judge(reason: String, app: GatedApp, earlier: [String]) async throws -> Verdict {
+    static func judge(reason: String, app: String, earlier: [String]) async throws -> Verdict {
         let session = LanguageModelSession(instructions: instructions)
         let prompt = """
             Already asked today:
             \(earlier.map { "- \($0)" }.joined(separator: "\n"))
 
-            New request for \(app.rawValue). Reason: \(reason)
+            New request for \(app). Reason: \(reason)
             """
         return try await session.respond(
             to: prompt,

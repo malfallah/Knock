@@ -44,7 +44,7 @@ final class AITest {
         for item in cases {
             do {
                 let verdict = try await Gatekeeper.judge(
-                    reason: item.reason, app: .instagram, earlier: RepeatCheck.earlier
+                    reason: item.reason, app: "Instagram", earlier: RepeatCheck.earlier
                 )
                 answered += 1
                 let answer = "\(verdict.repeated ? "repeat" : "new"), \(verdict.decision), "
