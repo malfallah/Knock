@@ -30,6 +30,8 @@ final class WalkThrough: XCTestCase {
         XCTAssertTrue(app.buttons["Add Instagram"].waitForExistence(timeout: 5))
         snap("02 apps")
         app.buttons["Back"].tap()
+        expect("title", "Set up once")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
         app.buttons["Done"].tap()
 
         expect("title", "30 minutes left")

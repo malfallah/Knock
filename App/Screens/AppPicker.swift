@@ -7,10 +7,14 @@ struct AppPicker: View {
 
     private let store = CoachStore.shared
     @State private var search = ""
+    @FocusState private var isTyping: Bool
 
     var body: some View {
         Page {
-            Button("Back") { go(UserDefaults.standard.bool(forKey: "didSetUp") ? .home : .setup) }
+            Button("Back") {
+                isTyping = false
+                go(UserDefaults.standard.bool(forKey: "didSetUp") ? .home : .setup)
+            }
                 .buttonStyle(LinkButton(color: .ink))
             Spacer()
         } content: {
@@ -32,6 +36,7 @@ struct AppPicker: View {
                 }
                 Text("Add an app").font(.label).padding(.top, 20)
                 TextField("Any app name", text: $search, prompt: Text("Any app name").foregroundStyle(Color.muted))
+                    .focused($isTyping)
                     .autocorrectionDisabled()
                     .submitLabel(.done)
                     .padding(.horizontal, 22)

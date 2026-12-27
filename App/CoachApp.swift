@@ -7,7 +7,6 @@ struct CoachApp: App {
     var body: some Scene {
         WindowGroup {
             RootScreen()
-                .preferredColorScheme(.light)
                 .onOpenURL { url in Task { await Door.shared.handle(url) } }
                 .task { await Refresh.remind() }
         }

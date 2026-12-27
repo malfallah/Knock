@@ -16,6 +16,8 @@ struct RootScreen: View {
             let now = Clock.now
             let gate = store.state.gate(at: now)
             screen(gate, now: now)
+                // Decides whether the clock at the top is black or white.
+                .preferredColorScheme(isNight(gate) ? .dark : .light)
                 .onChange(of: now.day, initial: true) { old, new in
                     store.change { $0.advance(to: now) }
                     // Yesterday's answers are not valid today.
@@ -67,6 +69,12 @@ struct RootScreen: View {
 
     private var isTalking: Bool {
         if case .checkIn = place { true } else { false }
+    }
+
+    private func isNight(_ gate: Gate) -> Bool {
+        guard place == .home, case .bedtime = gate else { return false }
+        // A finished tree is shown first, by day.
+        return store.state.celebrated == store.state.grove.count
     }
 
     private func isOpen(_ gate: Gate) -> Bool {
