@@ -62,9 +62,9 @@ These live in one file, `Rules.swift`. The app shows them but cannot change them
 ## The gatekeeper
 
 - Each check in is a new AI session. It gets the strict instructions, minutes
-  and passes left, the time, and the conversation so far.
-- It must answer in a fixed shape: `decision` (ask, deny, allow), `minutes`, and
-  `reply` (at most two short sentences).
+  and passes left, the time, the conversation so far, and **today's memory**.
+- It must answer in a fixed shape: `decision` (ask, deny, allow), `minutes`,
+  `repeated` (yes or no), and `reply` (at most two short sentences).
 - Code then clamps `minutes` to what the rules allow, and turns a third `ask`
   into a deny.
 - If no pass is possible (none left, still waiting, bedtime), the AI is not
@@ -72,6 +72,27 @@ These live in one file, `Rules.swift`. The app shows them but cannot change them
 - If the AI is unavailable, the app says so and offers a 60 second wait for a
   pass of up to 5 minutes, within the same rules.
 - Nothing you type leaves the phone.
+
+### Same-day memory
+
+The gatekeeper knows what already happened today, so the same excuse does not
+work twice.
+
+- After each check in the app saves one short record: time, app, your reason,
+  the decision, minutes given, and whether you left on time. The app writes
+  this, not the AI, so the facts are always right.
+- The next check in includes today's records. If there are many, it sends the
+  newest in full and only counts for the older ones, because the on-device
+  model can read a limited amount of text.
+- **A repeated reason is challenged, not called a lie.** "You replied to Sam at
+  2 PM. What's different now?" A clear new detail can earn a shorter pass. No
+  new detail means no.
+- Asking again after a no needs a new reason. Rewording the old one is a repeat.
+- Staying past a pass earlier today makes the next pass shorter.
+- Code enforces the important part: a pass for a repeated reason is at most 5
+  minutes. The AI marks `repeated` in its answer, and exact repeats are also
+  caught by code.
+- Memory is wiped at 6:30 AM. It never leaves the phone.
 
 ## The tree
 
@@ -120,6 +141,7 @@ A tiny app with one screen and both intents. Go on only if these pass:
 - [ ] With a pass running, Instagram opens and stays open
 - [ ] The "is closed" automation runs and records the time
 - [ ] The on-device AI answers in airplane mode
+- [ ] Given a short list of earlier reasons, the AI spots a reworded repeat
 - [ ] One automation can cover several apps, or we need one per app
 - [ ] The app can be refreshed after 7 days without losing data
 
@@ -136,8 +158,9 @@ change, clock or time zone changes, emergency pass.
 Home, Pass running, Bedtime and Rules screens, notifications, saving.
 
 ### 3. Gatekeeper
-Check in screen with light chat and the AI, plus a list of about 40 test reasons
-(good, weak, and attempts to trick it) to tune the instructions.
+Check in screen with light chat, the AI and same-day memory, plus a list of
+about 40 test reasons (good, weak, repeated, reworded, and attempts to trick it)
+to tune the instructions.
 
 ### 4. Tree
 Plant, Tree, Grove, and the nightly growth.
@@ -152,6 +175,7 @@ Setup screen, animations, app icon, accessibility, and an install guide.
 | Sideloading tools lag behind new iOS versions | Tested in step 0; keep the `.ipa` tool-independent |
 | Free installs expire every 7 days | Refresh with the sideloading tool; reminder on day 6 |
 | Gated app flashes before the gate appears | Measured in step 0; cannot be fully removed |
+| The AI misses a reworded repeat | Tested in step 0; the wait and daily limits still apply |
 | The AI is talked into a pass | Rules cap the damage at 3 passes and 30 minutes a day |
 | Private repository build minutes run out | Test `Core` on Linux; use Mac builds only when needed |
 
