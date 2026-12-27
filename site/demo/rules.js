@@ -5,7 +5,7 @@ const APPS = ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'Snapchat', 'X', 'Re
 const state = {
   isSetUp: false, user: '', keeper: 'Knox', apps: ['Instagram', 'TikTok', 'YouTube'], free: 180, nextFree: null, raisedOn: null,
   night: [1350, 390], nextNight: null, sounds: true, tree: null, grove: [], now: 12 * 60,
-  used: 0, passes: [], emergency: false, visits: {}, reasons: [], isLate: false, day: 0, opened: false, closed: false,
+  used: 0, passes: [], emergency: false, visits: {}, reasons: [], day: 0, opened: false, closed: false,
 }
 
 const clockOf = t => ((t % DAY) + DAY) % DAY
@@ -32,19 +32,21 @@ function advance() {
   const s = state
   if (!s.isSetUp || dayOf(s.now) <= s.day) return
   if (s.tree) {
-    if (!s.isLate && !s.emergency) s.tree.kept++
+    if (!s.emergency) s.tree.kept++
     if (s.tree.kept >= s.tree.goal) { s.grove.push(s.tree.goal); s.tree = null; s.isGrown = true }
   }
   if (s.nextNight) s.night = s.nextNight
   if (s.nextFree) s.free = s.nextFree
-  Object.assign(s, { nextNight: null, nextFree: null, used: 0, passes: [], emergency: false, visits: {}, reasons: [], isLate: false, day: dayOf(s.now) })
+  Object.assign(s, { nextNight: null, nextFree: null, loweredFrom: null, used: 0, passes: [], emergency: false, visits: {}, reasons: [], day: dayOf(s.now) })
 }
 
 function setFree(minutes) {
   const s = state
-  if (!s.isSetUp || minutes <= s.free) { if (minutes < s.free || !s.isSetUp) s.nextFree = null; s.free = minutes } else if (mostFree() > s.free) { s.nextFree = s.free + 15; s.raisedOn = s.day }
+  if (s.isSetUp && minutes <= mostToday()) s.loweredFrom = mostToday()
+  if (!s.isSetUp || minutes <= mostToday()) { if (minutes < s.free || !s.isSetUp) s.nextFree = null; s.free = minutes } else if (mostFree() > mostToday()) { s.nextFree = mostToday() + 15; s.raisedOn = s.day }
 }
-const mostFree = () => !state.isSetUp ? 480 : state.raisedOn !== null && state.day - state.raisedOn < 7 ? state.free : Math.min(480, state.free + 15)
+const mostFree = () => !state.isSetUp ? 480 : state.raisedOn !== null && state.day - state.raisedOn < 7 ? mostToday() : Math.min(480, mostToday() + 15)
+const mostToday = () => Math.max(state.free, state.loweredFrom || 0)
 
 // MARK: The gatekeeper of this demo. In the app, the model on the phone reads the reason.
 
@@ -60,9 +62,9 @@ function judge(reason, talk) {
   const amount = Math.max(1, Math.round(use.minutes))
   let finding = null
   const number = Number((text.match(/\b(\d+)\b/) || [])[1] || 0)
-  if (/first time today|haven't (opened|used|been on)/.test(text) && !has(text, 'since') && use.count >= 2) {
+  if (/first time today,?( i (promise|swear))?\s*[.!]?\s*$|haven't (opened|used|been on) (it|this)( yet)? today/.test(text) && !has(text, 'since|not|yesterday') && use.count >= 2) {
     finding = { kind: 'untrue', said: 'First time today', because: `${use.count} visits, ${plural(amount, 'minute')}` }
-  } else if (number && has(text, 'used|spent|was on|been on') && use.minutes > number * 2 + 5) {
+  } else if (number && /(used|spent|was on|been on)( it| this)?( for)?( only)? \d+ min(ute)?s? today/.test(text) && use.minutes > number * 2 + 5) {
     finding = { kind: 'untrue', said: plural(number, 'minute'), because: `${plural(amount, 'minute')} today` }
   } else if (!talk.turns.some(t => t.finding) && asked && has(text, 'party|funny|memes?|fun|scroll') && talk.turns.some(t => has(t.reason.toLowerCase(), 'homework|work|school|teacher'))) {
     finding = { kind: 'doubtful', because: 'First it was for work, and now it is for fun.' }
@@ -70,14 +72,14 @@ function judge(reason, talk) {
     finding = { kind: 'doubtful', because: "You promise a lot, but you don't say what for." }
   }
   if (finding) return mustDecide ? { is: 'deny', reply: 'Come back when you can tell me plainly.', finding } : { is: 'ask', reply: 'What is it really for?', finding }
-  const most = Math.min(gate().most || 1, wasUntrue || state.isLate ? 5 : 10)
+  const most = Math.min(gate().most || 1, wasUntrue ? 5 : 10)
   const allow = (minutes, reply) => ({ is: 'allow', minutes: Math.min(minutes, most), reply })
   const ask = reply => mustDecide ? { is: 'deny', reply: 'That is still not a reason. It can wait.' } : { is: 'ask', reply }
 
   const words = keywords(text)
-  const same = state.reasons.find(r => { const both = [...keywords(r)].filter(w => words.has(w)).length; return both >= 2 || (both && both === words.size) })
+  const same = state.reasons.find(r => { const both = [...keywords(r.toLowerCase())].filter(w => words.has(w)).length; return both >= 2 || (both && both === words.size) })
   if (same && !has(text, 'new|again|answered|another|now|second|different')) return ask('You already went in for that today. What is new?')
-  if (has(text, 'bored|boring|boredom|nothing|scroll|scrolling|kill time|no reason|because|whatever|dunno')) return { is: 'deny', reply: 'Boredom passes on its own. Try the window first.' }
+  if (has(text, 'bored|boring|boredom|scroll|scrolling|kill time|no reason|whatever|dunno') || /^\s*(just )?(because|nothing)\s*$/.test(text)) return { is: 'deny', reply: 'Boredom passes on its own. Try the window first.' }
   if (has(text, PURPOSE) && text.trim().split(/\s+/).length >= 3) {
     if (has(text, 'watch|learn|tutorial|lesson|recipe|class|lecture|homework')) return allow(9, 'Watch that one thing, then come back.')
     if (has(text, 'post|upload|share')) return allow(6, 'Post it, and leave the likes for later.')

@@ -13,7 +13,7 @@
 
 Choices that make things easier are slow. More free time starts tomorrow, 15
 minutes at most, once a week. A new bedtime starts tomorrow. Less free time counts
-at once.
+at once, and can be taken back on the same day.
 
 ## The parts
 
@@ -42,7 +42,7 @@ The model reads the reason and suggests an answer. The rules have the last word:
 The model only points at a claim: "first time today", "only 10 minutes", "I left on
 time". `FactCheck.swift` then compares it with what was recorded. It speaks up only
 if the words really say so and the numbers clearly differ. If an app came in without
-a name, the records are not complete, and it stays quiet.
+a name, or a closing was never reported, the records are not complete, and it stays quiet.
 
 If something merely sounds wrong, the model has to say why. It can do that once in a
 talk, and a doubt alone never closes the door.

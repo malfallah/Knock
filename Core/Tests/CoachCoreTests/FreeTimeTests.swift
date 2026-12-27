@@ -74,7 +74,7 @@ private func visit(_ state: inout CoachState, _ app: String, _ now: Moment) -> B
         var state = freshState()
         _ = visit(&state, at(10, 12))
         state.phoneLocked("Instagram", now: at(10, 12, 10).date)
-        #expect(state.isPaused("Instagram"))
+        #expect(state.isLocked("Instagram"))
         #expect(state.signalTime(now: at(10, 12, 11).date) == nil)
         state.phoneUnlocked("Instagram", now: at(10, 13))
         #expect(state.signalTime(now: at(10, 13).date) == at(10, 15, 50).date)
@@ -175,6 +175,68 @@ private func visit(_ state: inout CoachState, _ app: String, _ now: Moment) -> B
         state.cameToFront(now: at(10, 12, 2, 4))
         #expect(state.signalTime(now: at(10, 12, 2, 5).date) == nil)
     }
+
+    @Test func lockedPhoneIsNoLateLeave() {
+        var state = newState()
+        state.startPass(for: instagram, minutes: 5, now: at(10, 12))
+        _ = visit(&state, at(10, 12, 0, 1))
+        state.phoneLocked("Instagram", now: at(10, 12, 2).date)
+        #expect(state.signalTime(now: at(10, 12, 3).date) == at(10, 12, 5).date)
+        state.phoneUnlocked("Instagram", now: at(10, 13))
+        #expect(!state.isLocked("Instagram"))
+        let over = state.appClosed("Instagram", now: at(10, 13, 0, 9))
+        #expect(over == 9)
+        #expect(state.isTodayKept)
+    }
+
+    @Test func aStaleVisitDoesNotHoldTheAlarm() {
+        var state = freshState()
+        state.settings.freeMinutes = 0
+        state.startPass(for: instagram, minutes: 5, now: at(10, 12))
+        _ = visit(&state, at(10, 12, 0, 1))
+        state.cameToFront(now: at(10, 12, 5, 3))
+        #expect(state.signalTime(now: at(10, 12, 5, 4).date) == nil, "our app is on screen")
+        // The closing was never reported.
+        state.advance(to: at(11, 7))
+        state.settings.freeMinutes = 60
+        _ = visit(&state, "Reddit", at(11, 12))
+        state.appClosed("Reddit", now: at(11, 12, 10))
+        #expect(state.signalTime(now: at(11, 12, 11).date) == nil)
+    }
+
+    @Test func aDayStartsOnlyOnce() {
+        var state = freshState()
+        _ = visit(&state, at(10, 12))
+        state.appClosed("Instagram", now: at(10, 15))
+        for day in [9, 10] {
+            state.advance(to: at(day, 16))
+            #expect(state.freeLeft(at: at(day, 16).date) == 0, "the clock moved")
+        }
+        state.advance(to: at(11, 7))
+        #expect(state.freeLeft(at: at(11, 7).date) == 180 * 60)
+    }
+
+    @Test func movingTheNightGivesNoExtraDay() {
+        var state = freshState()
+        state.setNight(Night(start: 720, end: 1200))
+        state.advance(to: at(11, 6, 30))
+        #expect(state.settings.night == Night(start: 720, end: 1200))
+        _ = visit(&state, at(11, 7))
+        state.appClosed("Instagram", now: at(11, 10))
+        state.advance(to: at(11, 20))
+        #expect(state.freeLeft(at: at(11, 20).date) == 0)
+        state.advance(to: at(12, 20))
+        #expect(state.freeLeft(at: at(12, 20).date) == 180 * 60)
+    }
+
+    @Test func aClockThatWasFarAheadDoesNotCloseTheGateForLong() {
+        var state = freshState(at(28, 12))
+        state.advance(to: at(10, 12))
+        _ = visit(&state, at(10, 12))
+        state.appClosed("Instagram", now: at(10, 15))
+        state.advance(to: at(11, 7))
+        #expect(state.freeLeft(at: at(11, 7).date) == 180 * 60)
+    }
 }
 
 @Suite struct SettingsTests {
@@ -194,6 +256,7 @@ private func visit(_ state: inout CoachState, _ app: String, _ now: Moment) -> B
         let now = at(10, 12)
         state.setFreeMinutes(120, now: now.date)
         #expect(state.settings.freeMinutes == 120)
+        state.settings.loweredFrom = nil // as on the next day
         state.setFreeMinutes(400, now: now.date)
         #expect(state.settings.freeMinutes == 120)
         #expect(state.settings.nextFreeMinutes == 135)
@@ -213,6 +276,21 @@ private func visit(_ state: inout CoachState, _ app: String, _ now: Moment) -> B
         #expect(state.settings.nextFreeMinutes == nil)
         state.advance(to: at(11, 7))
         #expect(state.settings.freeMinutes == 60)
+    }
+
+    @Test func loweringCanBeUndoneTheSameDay() {
+        var state = freshState()
+        let now = at(10, 12).date
+        state.setFreeMinutes(15, now: now)
+        state.setFreeMinutes(30, now: now)
+        #expect(state.settings.canUndo)
+        state.setFreeMinutes(180, now: now)
+        #expect(state.settings.freeMinutes == 180)
+        #expect(!state.settings.canUndo)
+        #expect(state.settings.nextFreeMinutes == nil)
+        state.setFreeMinutes(15, now: now)
+        state.advance(to: at(11, 7))
+        #expect(state.settings.mostFreeMinutes(now: at(11, 7).date) == 30)
     }
 
     @Test func loweringEndsARunningVisitEarlier() {
@@ -294,7 +372,35 @@ private func visit(_ state: inout CoachState, _ app: String, _ now: Moment) -> B
     @Test func untrueClaimsAreFound() {
         #expect(check(.firstVisit, "It's my first time today, I promise")?.because == "2 visits, 52 minutes")
         #expect(check(.firstVisit, "I haven’t opened it today")?.kind == .untrue)
-        #expect(check(.minutesUsed(10), "I only used it for 10 minutes")?.because == "52 minutes today")
+        #expect(check(.minutesUsed(10), "I only used it for 10 minutes today")?.because == "52 minutes today")
+    }
+
+    @Test(arguments: [
+        "I haven't opened Reddit today, only this", "This is the first time today I need it for work",
+        "I haven't used my passes yet", "It's not my first time today", "I haven't opened it since lunch today",
+        "I haven't opened the message my sister sent today", "Is it my first time today?",
+    ])
+    func honestWordsAboutVisits(_ words: String) {
+        #expect(check(.firstVisit, words) == nil)
+    }
+
+    @Test(arguments: [
+        "I only used 10 minutes last time", "Yesterday I only used it for 10 minutes", "I need 10 minutes today",
+        "I used it for 10 minutes today to answer Tom", "I have not used it for 10 minutes today",
+        "I only used TikTok for 10 minutes today", "I used 10 minutes of my first pass today",
+    ])
+    func honestWordsAboutMinutes(_ words: String) {
+        #expect(check(.minutesUsed(10), words) == nil)
+    }
+
+    @Test func aLostClosingAccusesNobody() {
+        var state = newState()
+        state.startPass(for: instagram, minutes: 5, now: at(10, 12))
+        _ = visit(&state, at(10, 12, 0, 1))
+        state.cameToFront(now: at(10, 12, 5))
+        state.startPass(for: instagram, minutes: 5, now: at(10, 18))
+        #expect(check(.minutesUsed(1), "I only used it for 1 minute today", instagram, state) == nil)
+        #expect(state.use(of: instagram, now: at(10, 18).date).seconds < 301)
     }
 
     @Test func theBenefitOfTheDoubt() {
@@ -307,7 +413,7 @@ private func visit(_ state: inout CoachState, _ app: String, _ now: Moment) -> B
         #expect(check(.leftOnTime, "I left on time last time") == nil, "no pass on record")
         var unknown = day()
         _ = unknown.appOpened(nil, via: "test", now: at(10, 13, 30))
-        #expect(unknown.hasNamelessUse == false, "the gate was closed")
+        #expect(!unknown.hasGaps, "the gate was closed")
         unknown.settings.freeMinutes = 300
         _ = unknown.appOpened(nil, via: "test", now: at(10, 13, 40))
         #expect(check(.firstVisit, "It's my first time today", instagram, unknown) == nil)
@@ -318,6 +424,7 @@ private func visit(_ state: inout CoachState, _ app: String, _ now: Moment) -> B
         state.startPass(for: instagram, minutes: 1, now: at(10, 12))
         _ = visit(&state, at(10, 12, 0, 1))
         state.appClosed("Instagram", now: at(10, 12, 5))
+        #expect(check(.leftOnTime, "I want to reply in time for dinner", instagram, state) == nil)
         #expect(check(.leftOnTime, "I left on time last time", instagram, state)?.because == "Stayed 4 minutes too long")
     }
 

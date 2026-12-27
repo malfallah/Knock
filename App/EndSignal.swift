@@ -56,9 +56,12 @@ final class EndSignal {
 
     private static func apply(_ end: Date?) async -> String? {
         // The signal is already going off. Only leaving the app may stop it.
-        if let end, end <= .now { return nil }
+        if let end, end <= .now, let set = scheduled, abs(set.timeIntervalSince(end)) < 1 { return nil }
         cancel()
-        guard let end else { return nil }
+        scheduled = end
+        guard var end else { return nil }
+        // The time can be up at once, when the phone is unlocked at night.
+        end = max(end, .now)
         do {
             if AlarmManager.shared.authorizationState == .authorized {
                 try await setAlarm(at: end.addingTimeInterval(alarmDelay))
@@ -72,6 +75,12 @@ final class EndSignal {
         } catch {
             return "The signal at the end of the pass failed: \(error)"
         }
+    }
+
+    /// The end that the signal was set for. Kept, because iOS can stop our app.
+    private static var scheduled: Date? {
+        get { UserDefaults.standard.object(forKey: "signal") as? Date }
+        set { UserDefaults.standard.set(newValue, forKey: "signal") }
     }
 
     private static func cancel() {

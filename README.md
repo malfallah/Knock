@@ -42,7 +42,7 @@ You get free time every day. When it is used up, Knox asks what you want inside,
 |:-:|:-:|:-:|:-:|
 | ![Your name and the name of the gatekeeper](docs/screens/names.jpg) | ![3 hours of free time](docs/screens/time.jpg) | ![When do you sleep?](docs/screens/night.jpg) | ![All settings](docs/screens/settings.jpg) |
 
-Setup asks one thing on each screen and shows everything together at the end. Later, less free time counts at once, but more starts tomorrow, 15 minutes at a time, once a week. That keeps a weak moment from undoing a good plan.
+Setup asks one thing on each screen and shows everything together at the end. Later, less free time counts at once (and can be undone the same day), but more starts tomorrow, 15 minutes at a time, once a week. That keeps a weak moment from undoing a good plan.
 
 ## Private, and free
 

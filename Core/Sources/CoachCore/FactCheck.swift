@@ -27,30 +27,44 @@ public struct Finding: Equatable, Sendable {
 }
 
 enum FactCheck {
-    /// Nil unless the claim is clear, the words support it, and the records
-    /// leave no doubt. When unsure, the person is believed.
+    /// Nil unless the claim is clear, the words are about exactly this app and
+    /// this day, and the records leave no doubt. When unsure, the person is believed.
     static func check(_ claim: Claim?, reason: String, app: GatedApp, state: CoachState, now: Date) -> Finding? {
-        guard let claim, !state.hasNamelessUse else { return nil }
-        let words = " " + reason.lowercased().replacing("’", with: "'") + " "
+        guard let claim, !state.hasGaps else { return nil }
+        let words = reason.lowercased().replacing("’", with: "'")
+        let others = (state.apps + GatedApp.popular).filter { $0.id != app.id }.map(\.id)
+        guard !others.contains(where: { has(#"\b\#(NSRegularExpression.escapedPattern(for: $0))\b"#, words) }),
+            !has(#"\b(yesterday|since|except|besides|week|month|pass|passes|each)\b|\?"#, words)
+        else { return nil }
         let use = state.use(of: app, now: now)
+        let it = "(it|this|this app|\(NSRegularExpression.escapedPattern(for: app.id)))"
+        /// Nothing may follow that changes the meaning.
+        let end = #"( at all| yet)?( today)?( at all| yet)?(,? (i promise|i swear|really|honestly|trust me))?\s*([.,!;]|$)"#
+
         switch claim {
         case .firstVisit:
-            let phrases = ["first time today", "first visit today", "haven't opened", "haven't used", "haven't been on",
-                "didn't open", "not opened", "not used", "first time i open", "first time i'm opening"]
-            guard phrases.contains(where: words.contains), !words.contains("since"), use.visits >= 2 else { return nil }
+            let isSaid = has("first (time|visit) today" + end, words) && !has(#"\bnot\b|(is|was)n't"#, words)
+                || has("(haven't|have not|didn't|did not) (open|opened|use|used|been on) \(it)" + end, words)
+            guard isSaid, has(#"\btoday\b"#, words), use.visits >= 2 else { return nil }
             return Finding(kind: .untrue, said: "First time today", because: "\(use.visits) visits, \(minutes(use.seconds))")
         case .minutesUsed(let number):
-            let phrases = [" used ", " spent ", " been on ", " was on "]
-            guard number > 0, words.contains(" \(number) "), phrases.contains(where: words.contains),
+            let start = "(used|spent|been on|was on)( \(it))?( for)?( only| just)?"
+            guard number > 0, has("\(start) \(number) (min|mins|minute|minutes)( on \(it)| in there)?" + end, words),
+                has(#"\btoday\b"#, words), !has(#"last time|this time|\bnot\b|n't"#, words),
                 use.seconds > Double(number * 2 + 5) * 60
             else { return nil }
             return Finding(kind: .untrue, said: minutes(Double(number * 60)), because: "\(minutes(use.seconds)) today")
         case .leftOnTime:
-            let phrases = ["on time", "in time", "left early", "finished early", "kept my word"]
-            guard phrases.contains(where: words.contains), let last = state.lastPassOfToday, last.over > Rules.grace
+            guard has("(left|finished|closed it|stopped|came out|was out) (on time|in time|early) (last time|earlier|before)" + end, words)
+                || has("kept my word (last time|earlier|before)" + end, words),
+                let last = state.lastPassOfToday, last.app == app.name, last.over > Rules.grace
             else { return nil }
             return Finding(kind: .untrue, said: "Left on time", because: "Stayed \(minutes(last.over)) too long")
         }
+    }
+
+    private static func has(_ pattern: String, _ text: String) -> Bool {
+        text.range(of: pattern, options: .regularExpression) != nil
     }
 
     static func minutes(_ seconds: TimeInterval) -> String {

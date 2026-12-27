@@ -16,7 +16,7 @@ public enum Briefing {
         if state.overstayedToday { lines.append("The person stayed too long in an app earlier today.") }
 
         let use = state.use(of: talk.app, now: now.date)
-        if use.visits > 0, !state.hasNamelessUse {
+        if use.visits > 0, !state.hasGaps {
             lines.append("Visits to this app today: \(use.visits), together \(FactCheck.minutes(use.seconds)).")
         }
 

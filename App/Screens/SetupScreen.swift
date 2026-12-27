@@ -405,9 +405,11 @@ private struct TimeStep: View {
 
     private func note(_ settings: Choices, now: Date) -> String {
         guard store.state.isSetUp else { return "Then the door closes, and you get 3 short passes." }
-        if minutes < settings.freeMinutes { return "Less counts right away." }
+        if minutes < settings.freeMinutes { return "Less counts right away. You can take it back until tomorrow." }
+        if minutes > settings.freeMinutes, minutes <= settings.mostToday { return "Back to what it was, right away." }
         if minutes > settings.freeMinutes { return "More starts tomorrow." }
         if let next = settings.nextFreeMinutes { return "\(hours(next)) from tomorrow." }
+        if settings.canUndo { return "It was \(hours(settings.mostToday)). You can go back to that until tomorrow." }
         if let date = settings.nextRaise(now: now) {
             return "You can add more again on \(date.formatted(.dateTime.weekday(.wide).day().month()))."
         }

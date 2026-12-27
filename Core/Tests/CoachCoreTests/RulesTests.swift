@@ -152,7 +152,7 @@ import Testing
         state.advance(to: at(9, 12))
         #expect(state.passesLeft == 2)
         state.advance(to: at(10, 12))
-        #expect(state.passesLeft == 3, "a new day by the clock")
+        #expect(state.passesLeft == 2, "this day was started already")
     }
 
     @Test func clockSetBackDoesNotLockForLong() {

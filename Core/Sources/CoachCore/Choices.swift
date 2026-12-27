@@ -11,6 +11,8 @@ public struct Choices: Codable, Equatable, Sendable {
     public internal(set) var nextNight: Night?
     public internal(set) var nextFreeMinutes: Int?
     var lastRaise: Date?
+    /// The free time before it was lowered today. Until tomorrow, that can be undone.
+    var loweredFrom: Int?
 
     /// Letters, digits, spaces and a few signs, so a name can be nothing else.
     public static func cleanName(_ text: String) -> String {
@@ -30,7 +32,14 @@ public struct Choices: Codable, Equatable, Sendable {
     /// The most that can be chosen now.
     public func mostFreeMinutes(now: Date) -> Int {
         nextRaise(now: now) == nil
-            ? min(freeMinutes + Rules.freeStep, Rules.freeMinutes.upperBound) : freeMinutes
+            ? min(mostToday + Rules.freeStep, Rules.freeMinutes.upperBound) : mostToday
+    }
+
+    /// The most that counts at once: what it is, or was before it was lowered today.
+    public var mostToday: Int { max(freeMinutes, loweredFrom ?? 0) }
+
+    /// Whether today's lower choice can still be taken back.
+    public var canUndo: Bool { mostToday > freeMinutes
     }
 }
 
@@ -57,14 +66,15 @@ extension CoachState {
     /// Less counts at once. More comes tomorrow, one step at a time.
     public mutating func setFreeMinutes(_ minutes: Int, now: Date) {
         let minutes = min(max(minutes, Rules.freeMinutes.lowerBound), Rules.freeMinutes.upperBound)
-        guard isSetUp, minutes > settings.freeMinutes else {
+        guard isSetUp, minutes > settings.mostToday else {
+            if isSetUp { settings.loweredFrom = settings.mostToday }
             if minutes < settings.freeMinutes || !isSetUp { settings.nextFreeMinutes = nil }
             settings.freeMinutes = minutes
             limitVisits(now: now)
             return
         }
         guard settings.nextRaise(now: now) == nil else { return }
-        settings.nextFreeMinutes = min(minutes, settings.freeMinutes + Rules.freeStep)
+        settings.nextFreeMinutes = min(minutes, settings.mostToday + Rules.freeStep)
         settings.lastRaise = now
         note("More free time from tomorrow: \(settings.nextFreeMinutes ?? 0) min", now: now)
     }
@@ -82,6 +92,7 @@ extension CoachState {
         if let night = settings.nextNight { settings.night = night }
         if let minutes = settings.nextFreeMinutes { settings.freeMinutes = minutes }
         settings.nextNight = nil
+        settings.loweredFrom = nil
         settings.nextFreeMinutes = nil
     }
 }

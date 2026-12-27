@@ -13,6 +13,7 @@ struct CheckInScreen: View {
     @State private var text = ""
     @State private var pending: String?
     @State private var isReading = false
+    @State private var judging: Task<Void, Never>?
     @State private var decidedAt: Date?
     /// Set while the pass without the gatekeeper is waiting.
     @State private var waitEnd: Date?
@@ -68,6 +69,8 @@ struct CheckInScreen: View {
             Sounds.play(.knock)
             isTyping = true
         }
+        // Leaving takes the question back.
+        .onDisappear { judging?.cancel() }
         .onChange(of: store.state.gateCount) {
             // Stopped at the gate again: an old answer or an empty screen for
             // another app makes way for the door.
@@ -290,8 +293,9 @@ struct CheckInScreen: View {
             pending = reason
             isReading = true
         }
-        Task {
+        judging = Task {
             await judge(reason)
+            guard !Task.isCancelled else { return }
             if case .ask = talk.outcome { isTyping = true }
         }
     }
@@ -309,13 +313,16 @@ struct CheckInScreen: View {
         do {
             let answer = try await Gatekeeper.judge(reason, in: talk, state: store.state, maxMinutes: most, now: now)
             _ = await pause
+            guard !Task.isCancelled else { return }
             move {
                 talk.add(reason, answer: answer, state: store.state, maxMinutes: most, now: now.date)
                 pending = nil
             }
         } catch {
+            guard !Task.isCancelled else { return }
             store.note("The gatekeeper could not answer: \(error)")
             await waitInstead(reason, most: most)
+            guard !Task.isCancelled else { return }
         }
         if finding != nil {
             Sounds.play(.doubt)

@@ -57,6 +57,8 @@ struct DayRecord: Codable, Equatable, Sendable {
     var freeUsed: TimeInterval = 0
     /// Visits to each app, with or without a pass.
     var uses: [String: Use] = [:]
+    /// A closing was never reported.
+    var hasGaps = false
     /// Someone stayed past the end of the free time.
     var stayedPastFree = false
     /// Someone stayed in an app overnight, past a pass of the day before.

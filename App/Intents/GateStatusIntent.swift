@@ -5,7 +5,7 @@ import AppIntents
 struct GateStatusIntent: AppIntent {
     static let title: LocalizedStringResource = "Is the Gate Closed"
     static let description = IntentDescription(
-        "Answers yes if no pass is running. Use it with If and Open App."
+        "Answers yes if no free time is left and no pass is running. Use it with If and Open App."
     )
     static let supportedModes: IntentModes = .background
 

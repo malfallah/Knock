@@ -21,7 +21,8 @@ function unlock() {
     buffers[name] = fetch(`../assets/${name}.wav`).then(r => r.arrayBuffer()).then(b => new Promise((yes, no) => audio.decodeAudioData(b, yes, no))).catch(() => null)
   }
 }
-addEventListener('pointerdown', unlock); addEventListener('keydown', unlock)
+for (const kind of ['pointerdown', 'touchend', 'click']) addEventListener(kind, unlock, true)
+ addEventListener('keydown', unlock)
 async function play(name) {
   if (!state.sounds || !audio) return
   const buffer = await buffers[name]
@@ -58,7 +59,7 @@ const screens = {
     const passes = plural(3 - state.passes.filter(p => !p.emergency).length, 'pass', 'passes')
     const [title, detail] = {
       free: () => [hours(Math.ceil(g.left)) + ' left', 'Your free time today. No need to knock.'],
-      open: () => [passes + ' left', `Your free time is used up. Up to ${plural(g.most, 'minute')} each.`],
+      open: () => [passes + ' left', `Your free time is used up. Up to ${plural(g.most, 'minute')}${passes === '1 pass' ? '' : ' each'}.`],
       waiting: () => ['Closed until ' + clock(g.until), `A short rest between passes. ${passes} left.`],
       done: () => ['Closed until ' + clock(g.until), 'That was enough for today.'],
       bedtime: () => ['Closed until ' + clock(g.until), `${safe(state.keeper)} is asleep. You should be too.`],
@@ -80,7 +81,7 @@ const screens = {
     <div style="margin-top:8px">${APPS.filter(a => !state.apps.includes(a)).map(a => `<button type="button" class="row" aria-label="Add ${a}" data-act="add:${a}"><span>${a}</span><span style="color:var(--forest);font-size:24px">+</span></button>`).join('')}</div>`),
   time: () => step('How much time is free each day?', 'For all these apps together. I count, and stay out of your way.', `<div style="height:170px;margin:18px 0 8px">${openKeyhole(draft.free / 480, 0)}</div>
     <div class="stepper"><button type="button" aria-label="Less" data-act="turn:-15" ${draft.free <= 15 ? 'disabled' : ''}>−</button><b>${hours(draft.free)}</b><button type="button" aria-label="More" data-act="turn:15" ${draft.free >= mostFree() ? 'disabled' : ''}>+</button></div>
-    <p style="text-align:center">${!state.isSetUp ? 'Then the door closes, and you get 3 short passes.' : draft.free < state.free ? 'Less counts right away.' : draft.free > state.free ? 'More starts tomorrow.' : state.nextFree ? hours(state.nextFree) + ' from tomorrow.' : mostFree() === state.free ? 'You can add more again in a week.' : 'Less counts right away. More starts tomorrow, 15 minutes at a time, once a week.'}</p>`),
+    <p style="text-align:center">${!state.isSetUp ? 'Then the door closes, and you get 3 short passes.' : draft.free < state.free ? 'Less counts right away. You can take it back until tomorrow.' : draft.free > state.free && draft.free <= mostToday() ? 'Back to what it was, right away.' : draft.free > state.free ? 'More starts tomorrow.' : state.nextFree ? hours(state.nextFree) + ' from tomorrow.' : mostFree() === state.free ? 'You can add more again in a week.' : 'Less counts right away. More starts tomorrow, 15 minutes at a time, once a week.'}</p>`),
   night() {
     const time = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
     const long = clockOf(draft.night[1] - draft.night[0]), later = state.isSetUp && String(draft.night) !== String(state.night)
@@ -295,7 +296,7 @@ function leave() { clearInterval(timer); state.closed = true; inside = null; ove
 function controls() {
   const chip = (text, act) => `<button type="button" class="chip" data-act="${act}">${text}</button>`
   const say = place === 'talk' && talk && !talk.pending && !['allow', 'deny'].includes(talk.turns.at(-1)?.is)
-  const lines = ['Just bored', 'Reply to my sister about dinner', 'Check something quick', "It's my first time today", 'I only used it for 5 minutes']
+  const lines = ['Just bored', 'Reply to my sister about dinner', 'Check something quick', "It's my first time today", 'I only used it for 5 minutes today']
   sheet.innerHTML = `<h2>Demo controls</h2>${say ? `<div class="label">Say this</div><div class="chips">${lines.map(l => chip(l, 'say:' + l)).join('')}</div>` : ''}
     <div class="label">Jump to</div><div class="chips">${chip('Free time', 'jump:free')}${chip('Free time used up', 'jump:used')}${chip('Bedtime', 'jump:night')}${chip('Tomorrow', 'jump:next')}${chip('A grown tree', 'jump:grown')}${chip('Setup', 'jump:setup')}</div>
     <div class="label">Outside of Knock</div><div class="chips">${chip('Home Screen', 'phone')}</div>
@@ -316,7 +317,7 @@ function jump(to) {
   if (to === 'free' || to === 'used') move(noon)
   if (to === 'used') { s.used = s.free; s.visits = { [s.apps[0] || 'Instagram']: { count: 4, minutes: 52 } } }
   if (to === 'night') s.now = isNight() ? s.now : until(s.night[0])
-  if (to === 'grown') { s.tree ||= { goal, kept: 0 }; while (s.tree) { s.now = until(s.night[1]); Object.assign(s, { isLate: false, emergency: false }); advance() } }
+  if (to === 'grown') { s.tree ||= { goal, kept: 0 }; while (s.tree) { s.now = until(s.night[1]); s.emergency = false; advance() } }
   go('home')
 }
 
@@ -329,7 +330,7 @@ const acts = {
   change(to) { changing = true; go(to) },
   edit: to => go(to),
   go(to) { talk = null; go(to) },
-  finish() { play('key'); Object.assign(state, { isSetUp: true, used: 0, visits: {}, day: dayOf(state.now) }); go('home') },
+  finish() { play('key'); Object.assign(state, { isSetUp: true, used: 0, visits: {}, passes: [], reasons: [], emergency: false, day: dayOf(state.now) }); go('home') },
   keeper(name) { draft.keeper = name; draw(true) },
   drop(name) { state.apps = state.apps.filter(a => a !== name); draw(true) },
   add(name) { state.apps.push(name); draw(true) },
@@ -344,7 +345,7 @@ const acts = {
   emergency() { dialog('Use your emergency pass?', '5 minutes, once a day. Your tree does not grow today.', state.apps.map(a => button('Open ' + safe(a), 'urgent:' + safe(a), 'soft')).join('') + button('Cancel', 'hush')) },
   urgent(name) { start(name, 5, true); launch(name) },
   hush() { overlay.innerHTML = '' },
-  phone() { talk = null; place = 'phone'; draw() },
+  phone() { if (inside) leave(); talk = null; place = 'phone'; draw() },
   launch,
   leave() { leave(); state.isSetUp ? (place = 'phone', draw()) : go('door') },
   left() { leave(); state.isSetUp ? go('home') : go('door') },

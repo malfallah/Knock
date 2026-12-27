@@ -75,8 +75,19 @@ private func s(_ seconds: Double) -> Moment { at(10, 12, 0, seconds) }
         _ = state.appOpened("TikTok", via: "test", now: s(20))
         let first = state.appClosed("Instagram", now: s(20.1))
         let second = state.appClosed("TikTok", now: s(70))
-        #expect(first == 0)
+        #expect(first == nil, "opening the other app already ended it")
         #expect(second == 10)
+    }
+
+    @Test func switchingAppsDoesNotHideLateness() {
+        var state = newState()
+        state.startPass(for: instagram, minutes: 1, now: s(0))
+        _ = state.appOpened("Instagram", via: "test", now: s(1))
+        _ = state.appOpened("TikTok", via: "test", now: s(200))
+        #expect(state.signalTime(now: s(200).date) == nil)
+        let over = state.appClosed("Instagram", now: s(200.5))
+        #expect(over == 140.5)
+        #expect(!state.isTodayKept)
     }
 
     @Test func oneOpeningReportedTwiceCountsOnce() {

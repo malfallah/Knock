@@ -56,7 +56,9 @@ on opening: turn its **Is Opened** off.
 These things can only be seen on a real iPhone.
 
 - [ ] **Free time runs out:** set the free time to 15 minutes and use them up.
-      Knock should come to the front. If not, the alarm rings 5 seconds later.
+      Knock should come to the front. If not, the alarm rings 5 seconds later. Set
+      the free time back **on the same day**. From tomorrow, it only grows by 15
+      minutes a week.
 - [ ] **A pass ends:** the same should happen after a pass.
 - [ ] **Locked phone:** lock the phone inside an app for a few minutes. The free
       time should not go down.

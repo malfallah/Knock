@@ -296,19 +296,23 @@ struct Opening: View {
             isLit = true
             zoom = 14
             try? await Task.sleep(for: .seconds(0.6))
-            return whenDone()
+            if !Task.isCancelled { whenDone() }
+            return
         }
         try? await Task.sleep(for: .seconds(0.15))
         withAnimation(.smooth(duration: 0.75)) { isIn = true }
         try? await Task.sleep(for: .seconds(0.85))
+        guard !Task.isCancelled else { return }
         Sounds.play(.key)
         withAnimation(.smooth(duration: 0.35)) { isTurned = true }
         try? await Task.sleep(for: .seconds(0.5))
+        guard !Task.isCancelled else { return }
         Sounds.play(.open)
         withAnimation(.easeInOut(duration: 0.3)) { isLit = true }
         try? await Task.sleep(for: .seconds(0.2))
         withAnimation(.easeIn(duration: 0.75)) { zoom = 14 }
         try? await Task.sleep(for: .seconds(0.9))
-        whenDone()
+        // The screen may be gone, because the gate closed.
+        if !Task.isCancelled { whenDone() }
     }
 }

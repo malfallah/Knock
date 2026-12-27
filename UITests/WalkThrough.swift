@@ -240,6 +240,14 @@ final class WalkThrough: XCTestCase {
         expect("title", "Settings")
         XCTAssertEqual(app.buttons["Free time"].value as? String, "2 h 30 min a day")
 
+        // A slip can be undone the same day.
+        app.buttons["Free time"].tap()
+        for _ in 0..<2 { app.buttons["More"].tap() }
+        expect("minutes", "3 h")
+        app.buttons["Save"].tap()
+        expect("title", "Settings")
+        XCTAssertEqual(app.buttons["Free time"].value as? String, "3 h a day")
+
         app.buttons["Gatekeeper"].tap()
         app.buttons["Future Self"].tap()
         app.buttons["Save"].tap()
