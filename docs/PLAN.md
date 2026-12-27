@@ -12,7 +12,7 @@ or a no. Keeping your limits grows a tree.
 | Cost | Free: free Apple ID, no server, no paid AI |
 | Phone | iPhone 16 Pro, iOS 27.2.1 |
 | Language | English |
-| Blocking | Apple Shortcuts automations. No Foqos, no Family Controls |
+| Blocking | Two apps from one code base: **Time Coach** (Apple Shortcuts only) and **Coach + Foqos** (the free app Foqos is the lock) |
 | AI | Apple's on-device Foundation Models |
 | Gatekeeper | One strict personality, no setting |
 | Look | Original palette (sand and green), light chat, minimal, animated |
@@ -32,7 +32,7 @@ These live in one file, `Rules.swift`. The app shows them but cannot change them
 | Bedtime | 10:30 PM to 6:30 AM, every day |
 | Emergency pass | 1 a day, 5 minutes, works at bedtime |
 | New day starts | 6:30 AM |
-| Gated apps | Instagram, TikTok, YouTube |
+| Gated apps | Chosen by you. Starts with Instagram, TikTok, YouTube |
 
 ## How it works
 
@@ -45,19 +45,40 @@ These live in one file, `Rules.swift`. The app shows them but cannot change them
 4. The rules check the offer. **The rules always win over the AI.**
 5. "Open the door" starts the pass and opens the gated app. The automation runs
    again, sees the pass, and stays out of the way.
-6. A notification arrives when the pass ends.
+6. When the pass ends, the second action of the automation (`GuardIntent`)
+   brings our app to the front if you are still in the gated app. If iPhone does
+   not allow that, an alarm rings 5 seconds later until you answer it, and its
+   button opens our app. A notification replaces the alarm if alarms are off.
 7. A second automation runs when the app **is closed**, so we know if you
    stayed past the end.
 
+### With Foqos
+
+Foqos may use Apple's real app blocking, which a free Apple ID cannot. Its
+profile blocks the chosen apps all day. A pass is a **break** in Foqos.
+
+1. "Open the door" runs the shortcut "Time Coach Unlock" (Start Foqos Break).
+   Shortcuts calls back, and only then the pass starts and the app opens. If
+   Foqos reports an error, there is no pass and none is used up.
+2. When the pass ends, the guard is done and the automation goes on with "End
+   Foqos Break". Then `LockedIntent` takes back the alarm. If Foqos fails, the
+   alarm rings.
+3. Whenever our app comes to the front with the lock open and no pass running,
+   it runs "Time Coach Lock" by itself. After a failed try it waits a minute
+   and shows a button, so nobody is sent back and forth.
+4. Opening a gated app without a pass also ends a break, so a break started by
+   hand in Foqos does not help.
+5. Foqos allows 35 minutes of breaks a day. After that Apple's system blocks by
+   itself, whatever happens to our app.
+
 ### What it cannot do
 
-- It cannot close an app you are already in. The notification, and the tree not
-  growing, are the pressure to leave.
+- On its own, it cannot close an app. It can only come to the front or ring.
 - It cannot stop you turning off the automations or deleting the app. Optional
   help: block app deletion in Apple's Screen Time, with a passcode someone else
   sets.
-- Bedtime is only a gate. Optional help: turn on Apple's Downtime for the same
-  hours to get a real system block.
+- On its own, bedtime is only a gate. Optional help: Apple's Downtime for the
+  same hours.
 
 ## The gatekeeper
 
@@ -69,6 +90,8 @@ These live in one file, `Rules.swift`. The app shows them but cannot change them
   into a deny.
 - If no pass is possible (none left, still waiting, bedtime), the AI is not
   asked. The app says no and shows when to come back.
+- If the model refuses to read a reason, that counts as a question, so it is
+  never a way to the pass below.
 - If the AI is unavailable, the app says so and offers a 60 second wait for a
   pass of up to 5 minutes, within the same rules.
 - Nothing you type leaves the phone.
@@ -111,76 +134,33 @@ Motion.
 
 ## Code
 
-Swift and SwiftUI, one app target with no extensions, so it needs only one of
-the free account's limited app slots and no App Groups.
+Swift and SwiftUI. Two app targets share all code; the flag `FOQOS` picks the
+lock. No extensions, so an app needs only one of the free account's limited app
+slots and no App Groups.
 
 ```
 project.yml            XcodeGen project, so no Mac is needed to edit it
 Core/                  Swift package, no Apple UI: rules, passes, days, tree
 Core/Tests/            unit tests
-App/Intents/           GateIntent (opened), LeaveIntent (closed)
-App/Gatekeeper/        AI session, instructions, fallback
-App/Screens/           one file per screen
-App/Art/               door, sky, tree
+App/Door.swift         opens and closes the way in, alone or with Foqos
+App/EndSignal.swift    the alarm at the end of a pass
+App/Intents/           the actions for Shortcuts
+App/Gatekeeper/        AI session, instructions, test of 40 reasons
+App/Screens/           the screens and drawings
+UITests/               a walk through every screen
 .github/workflows/     test, build, upload the unsigned .ipa
 ```
 
 Data is saved as one JSON file on the phone.
 
-## Steps
-
-Each step ends with something to install and check.
-
-### 0. Prove it works (do this before anything else)
-
-A tiny app with one screen and both intents. Go on only if these pass:
-
-- [ ] GitHub Actions builds an unsigned `.ipa` with the Xcode 27 runner
-- [ ] It installs from Windows or Linux with a free Apple ID on this iOS version
-- [ ] Opening Instagram brings our app to the front, 20 times out of 20, without
-      iPhone asking anything. Include tries after swiping our app away and after
-      restarting the phone
-- [ ] With a pass running, Instagram opens and stays open
-- [ ] The "is closed" automation runs and records the time
-- [ ] What "is closed" does when the phone is locked, or Control Center is opened,
-      inside the app. The tree depends on this number, so step 2 must not trust
-      a single close event
-- [ ] The on-device AI answers in airplane mode
-- [ ] Given a short list of earlier reasons, the AI spots a reworded repeat
-- [ ] One automation can cover several apps, or we need one per app
-- [ ] The app can be refreshed after 7 days without losing data
-
-**If installing fails:** try another sideloading tool, and if none support this
-iOS version, wait or use the paid account.
-**If opening is unreliable:** stop and reconsider the paid account ($99 a year),
-which allows real blocking.
-
-### 1. Rules
-`Core` with tests: daily minutes, passes, waits, bedtime across midnight, day
-change, clock or time zone changes, emergency pass.
-
-### 2. Gate and passes
-Home, Pass running, Bedtime and Rules screens, notifications, saving.
-
-### 3. Gatekeeper
-Check in screen with light chat, the AI and same-day memory, plus a list of
-about 40 test reasons (good, weak, repeated, reworded, and attempts to trick it)
-to tune the instructions.
-
-### 4. Tree
-Plant, Tree, Grove, and the nightly growth.
-
-### 5. Finish
-Setup screen, animations, app icon, accessibility, and an install guide.
-
 ## Main risks
 
 | Risk | Plan |
 |---|---|
-| Sideloading tools lag behind new iOS versions | Tested in step 0; keep the `.ipa` tool-independent |
+| Sideloading tools lag behind new iOS versions | Works on iOS 27.2.1; keep the `.ipa` tool-independent |
 | Free installs expire every 7 days | Refresh with the sideloading tool; reminder on day 6 |
-| Gated app flashes before the gate appears | Judged from a screen recording in step 0; cannot be fully removed |
-| The AI misses a reworded repeat | Tested in step 0; the wait and daily limits still apply |
+| Gated app flashes before the gate appears | Cannot be fully removed alone. With Foqos the app is covered |
+| The AI misses a reworded repeat | Test of 40 reasons in the app; the wait and daily limits still apply |
 | The AI is talked into a pass | Rules cap the damage at 3 passes and 30 minutes a day |
 | Private repository build minutes run out | Test `Core` on Linux; use Mac builds only when needed |
 
@@ -198,10 +178,7 @@ Every step is checked before it is handed over:
 ## Status
 
 - Design and rules: approved.
-- Step 0: built and reviewed. Next: try it on the iPhone, see `docs/STEP0.md`.
-
-## Still to confirm
-
-1. Windows or Linux, for the install guide
-2. Whether the app can be installed next to the two other sideloaded apps (a
-   free Apple ID allows three)
+- On the phone, the test app showed: free install, both automations, passes and
+  the signal at the end work.
+- Both full apps are built. What only a phone can show is the list in
+  `docs/INSTALL.md`, step 5.

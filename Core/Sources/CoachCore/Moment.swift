@@ -21,7 +21,7 @@ public struct Moment: Sendable {
     }
 
     /// A number for the coach's day, one higher every day. A day starts at 6:30 AM.
-    var day: Int {
+    public var day: Int {
         var gregorian = Calendar(identifier: .gregorian)
         gregorian.timeZone = calendar.timeZone
         let midnight = gregorian.startOfDay(for: date)
