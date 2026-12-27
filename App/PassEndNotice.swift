@@ -5,13 +5,18 @@ import UserNotifications
 enum PassEndNotice {
     private static let id = "pass-end"
 
+    /// Asks once. iOS remembers the answer and does not show the question again.
+    static func askPermission() async {
+        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+    }
+
     /// Returns a problem to show, or nil if the notification is set.
     static func schedule(at end: Date) async -> String? {
         let center = UNUserNotificationCenter.current()
+        guard await center.notificationSettings().authorizationStatus == .authorized else {
+            return "No notification at the end of the pass: notifications are off for Time Coach"
+        }
         do {
-            guard try await center.requestAuthorization(options: [.alert, .sound]) else {
-                return "Notifications are off for Time Coach"
-            }
             let content = UNMutableNotificationContent()
             content.title = "Time's up"
             content.body = "Your pass has ended. Close the app now."

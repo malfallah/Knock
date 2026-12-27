@@ -34,6 +34,7 @@ struct ProbeScreen: View {
         .onChange(of: store.state.waitingApp, initial: true) { _, app in
             if let app { chosenApp = app }
         }
+        .task { await PassEndNotice.askPermission() }
         .alert("Something went wrong", isPresented: hasProblem) {
             Button("OK") {}
         } message: {
@@ -107,12 +108,20 @@ struct ProbeScreen: View {
         isStarting = true
         defer { isStarting = false }
         let app = chosenApp
-        // Ask for notifications first, so the question does not eat into the pass.
-        let end = Date.now.addingTimeInterval(TimeInterval(minutes * 60))
-        if let problem = await PassEndNotice.schedule(at: end) { store.note(problem) }
         // The pass must be saved before the app opens, or the gate stops it again.
         store.startPass(minutes: minutes)
+        scheduleNotice()
         if await !open(app) { endPass() }
+    }
+
+    /// Runs on its own, so a problem with notifications never holds up a pass.
+    private func scheduleNotice() {
+        guard let pass = store.state.pass else { return }
+        Task {
+            if let problem = await PassEndNotice.schedule(at: pass.end) { store.note(problem) }
+            // The pass may have been ended in the meantime.
+            if store.state.pass != pass { PassEndNotice.cancel() }
+        }
     }
 
     @discardableResult

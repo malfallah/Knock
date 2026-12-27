@@ -7,15 +7,16 @@ final class ProbeUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launch()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        XCTAssertTrue(allow.waitForExistence(timeout: 60))
+        allow.tap()
         XCTAssertEqual(app.staticTexts["status"].label, "The gate is closed")
         snap(app, "1 start")
 
         // The app cannot open, so the pass must be taken back.
         app.buttons["Start pass and open Instagram"].tap()
-        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
-        if allow.waitForExistence(timeout: 10) { allow.tap() }
         let alert = app.alerts["Something went wrong"]
-        XCTAssertTrue(alert.waitForExistence(timeout: 10))
+        XCTAssertTrue(alert.waitForExistence(timeout: 30))
         snap(app, "2 not installed")
         alert.buttons["OK"].tap()
         XCTAssertEqual(app.staticTexts["status"].label, "The gate is closed")

@@ -39,6 +39,7 @@ struct QuietButton: ButtonStyle {
         configuration.label
             .font(.subheadline.weight(.semibold))
             .frame(minHeight: 44)
+            .contentShape(.rect)
             .foregroundStyle(Color.forest)
             .opacity(isEnabled ? (configuration.isPressed ? 0.6 : 1) : 0.4)
     }
