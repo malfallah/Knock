@@ -18,6 +18,6 @@ struct GateStatusIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<Bool> {
-        .result(value: ProbeStore.shared.appOpened(app, via: "backup"))
+        .result(value: CoachStore.shared.change { $0.appOpened(app, via: "backup", now: Clock.now) })
     }
 }

@@ -1,0 +1,147 @@
+import Foundation
+
+/// What the model said, before the rules had their say.
+public struct Answer: Equatable, Sendable {
+    public enum Decision: Sendable { case ask, deny, allow }
+
+    let decision: Decision
+    let minutes: Int
+    let isRepeat: Bool
+    let reply: String
+
+    public init(decision: Decision, minutes: Int, isRepeat: Bool, reply: String) {
+        self.decision = decision
+        self.minutes = minutes
+        self.isRepeat = isRepeat
+        self.reply = reply
+    }
+
+    /// For the test of the model.
+    public var summary: String {
+        "\(isRepeat ? "repeat" : "new"), \(decision), \(minutes) min: \(reply)"
+    }
+}
+
+/// One check in: what was said so far, and what came out of it.
+public struct Conversation: Sendable {
+    public enum Outcome: Equatable, Sendable {
+        case ask(String)
+        case deny(String)
+        case allow(minutes: Int, String)
+    }
+
+    public struct Turn: Equatable, Sendable {
+        public let reason: String
+        public let outcome: Outcome
+    }
+
+    /// Longer text is cut. It keeps the memory small enough for the model.
+    static let reasonLimit = 140
+
+    public let id = UUID()
+    public let app: GatedApp
+    public private(set) var turns: [Turn] = []
+
+    public init(app: GatedApp) {
+        self.app = app
+    }
+
+    public var outcome: Outcome? { turns.last?.outcome }
+    public var isDecided: Bool {
+        switch outcome {
+        case nil, .ask: false
+        case .deny, .allow: true
+        }
+    }
+
+    public static func clean(_ reason: String) -> String {
+        let words = reason.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return String(words.prefix(reasonLimit))
+    }
+
+    /// Adds a reason and the model's answer to it. The rules always win.
+    public mutating func add(_ reason: String, answer: Answer, state: CoachState, maxMinutes: Int) {
+        guard !isDecided else { return }
+        let reason = Self.clean(reason)
+        let earlier = sameReason(as: turns.first?.reason ?? reason, in: state)
+        let isRepeat = answer.isRepeat || earlier != nil
+        let asked = turns.count
+        let outcome: Outcome
+
+        switch answer.decision {
+        // A repeated reason is challenged once before it can get a pass.
+        case .allow where isRepeat && asked == 0:
+            outcome = .ask(Self.challenge(earlier))
+        case .allow:
+            var most = min(maxMinutes, Rules.longestPass)
+            if isRepeat || state.overstayedToday { most = min(most, Rules.shortPass) }
+            let minutes = min(max(1, answer.minutes), max(1, most))
+            // The model may have promised another number of minutes.
+            let reply = Self.short(answer.reply)
+            let isSafe = !reply.isEmpty && (minutes == answer.minutes || !reply.contains(where: \.isNumber))
+            outcome = .allow(minutes: minutes, isSafe ? reply : "Do that one thing, then come back.")
+        case .ask where asked < Rules.questions:
+            let reply = Self.short(answer.reply)
+            outcome = .ask(reply.isEmpty ? "What exactly will you do, and when are you done?" : reply)
+        case .ask:
+            outcome = .deny("That is still not a clear reason. Come back when you have one.")
+        case .deny:
+            let reply = Self.short(answer.reply)
+            outcome = .deny(reply.isEmpty ? "That can wait. Come back with a clear reason." : reply)
+        }
+        turns.append(Turn(reason: reason, outcome: outcome))
+    }
+
+    /// For when the model cannot answer: a short pass after a wait on screen.
+    public mutating func allowWithoutModel(_ reason: String, maxMinutes: Int) {
+        guard !isDecided else { return }
+        turns.append(Turn(
+            reason: Self.clean(reason),
+            outcome: .allow(minutes: max(1, min(maxMinutes, Rules.shortPass)), "Do that one thing, then come back.")
+        ))
+    }
+
+    /// What to remember for today. Nil if nothing was said.
+    public func record(now: Date) -> CheckInRecord? {
+        guard let outcome else { return nil }
+        let reasons = turns.map(\.reason)
+        return switch outcome {
+        case .ask: CheckInRecord(id: id, date: now, app: app.name, reasons: reasons, decision: .unfinished)
+        case .deny: CheckInRecord(id: id, date: now, app: app.name, reasons: reasons, decision: .denied)
+        case .allow(let minutes, _):
+            CheckInRecord(id: id, date: now, app: app.name, reasons: reasons, decision: .allowed, minutes: minutes)
+        }
+    }
+
+    // MARK: Helpers
+
+    /// An earlier check in today that began with the same words.
+    private func sameReason(as reason: String, in state: CoachState) -> CheckInRecord? {
+        let words = Self.plain(reason)
+        guard !words.isEmpty else { return nil }
+        return state.checkIns.last { $0.id != id && $0.reasons.first.map(Self.plain) == words }
+    }
+
+    private static func plain(_ text: String) -> [String] {
+        text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
+    }
+
+    private static func challenge(_ earlier: CheckInRecord?) -> String {
+        guard let earlier else { return "You already asked for that today. What's different now?" }
+        let time = earlier.date.formatted(date: .omitted, time: .shortened)
+        return "You said the same at \(time). What's different now?"
+    }
+
+    /// At most two sentences, on one line.
+    static func short(_ reply: String) -> String {
+        let text = reply.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        var ends = 0
+        for i in text.indices where ".!?".contains(text[i]) {
+            let next = text.index(after: i)
+            guard next == text.endIndex || text[next] == " " else { continue }
+            ends += 1
+            if ends == 2 { return String(text[..<next]) }
+        }
+        return String(text.prefix(200))
+    }
+}

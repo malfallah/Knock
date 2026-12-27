@@ -6,11 +6,13 @@ struct CoachApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ProbeScreen()
+            RootScreen()
                 .preferredColorScheme(.light)
+                .onOpenURL { url in Task { await Door.shared.handle(url) } }
+                .task { await Refresh.remind() }
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
-            if phase == .active { ProbeStore.shared.cameToFront() }
+            if phase == .active { Task { await Door.shared.cameToFront() } }
         }
     }
 }

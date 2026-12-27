@@ -20,35 +20,54 @@ jobs:
   ipa:
     runs-on: xcode-27
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: TimeCoach
+            intents: 4
+          - app: TimeCoachFoqos
+            intents: 5
+    env:
+      APP: ${{ matrix.app }}
     steps:
       - uses: actions/checkout@v5
       - run: xcodebuild -version && (which xcodegen || brew install xcodegen) && xcodegen
       - name: Build without signing
         run: |
           set -o pipefail
-          xcodebuild build -project ScreenTimeCoach.xcodeproj -scheme ScreenTimeCoach \
+          xcodebuild build -project ScreenTimeCoach.xcodeproj -scheme "$APP" \
             -configuration Release -destination "generic/platform=iOS" \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO | tee build.log
           if grep -E "(^|[^a-z])warning:" build.log; then echo "The build has warnings"; exit 1; fi
       - name: Pack and check the .ipa
         run: |
-          app=build/Build/Products/Release-iphoneos/ScreenTimeCoach.app
+          app="build/Build/Products/Release-iphoneos/$APP.app"
           test -d "$app/Metadata.appintents"
-          grep -o -E '"(GateIntent|GateStatusIntent|LeaveIntent)"' "$app/Metadata.appintents/extract.actionsdata" | sort -u | tee intents.txt
-          test "$(wc -l < intents.txt)" -eq 3
-          lipo -archs "$app/ScreenTimeCoach" | grep -x arm64
+          grep -o -E '"(GateIntent|GateStatusIntent|GuardIntent|LeaveIntent|LockedIntent)"' "$app/Metadata.appintents/extract.actionsdata" | sort -u | tee intents.txt
+          test "$(wc -l < intents.txt)" -eq ${{ matrix.intents }}
+          lipo -archs "$app/$APP" | grep -x arm64
+          test -f "$app/Outfit-Regular.ttf" && test -f "$app/Outfit-SemiBold.ttf"
+          # The switches for the walkthrough must not be in the app for the phone.
+          if strings "$app/$APP" | grep COACH_; then exit 1; fi
           plutil -p "$app/Info.plist"
           mkdir -p out/Payload && cp -R "$app" out/Payload/
-          (cd out && zip -qry ScreenTimeCoach.ipa Payload && unzip -l ScreenTimeCoach.ipa)
+          (cd out && zip -qry "$APP.ipa" Payload && unzip -l "$APP.ipa")
       - uses: actions/upload-artifact@v5
         with:
-          name: ScreenTimeCoach-ipa
-          path: out/ScreenTimeCoach.ipa
+          name: ${{ matrix.app }}-ipa
+          path: out/${{ matrix.app }}.ipa
           if-no-files-found: error
 
   walkthrough:
     runs-on: xcode-27
-    timeout-minutes: 40
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [TimeCoach, TimeCoachFoqos]
+    env:
+      APP: ${{ matrix.app }}
     steps:
       - uses: actions/checkout@v5
       - run: (which xcodegen || brew install xcodegen) && xcodegen
@@ -64,7 +83,7 @@ jobs:
           xcrun simctl boot "$id"
       - name: Build for the simulator
         run: |
-          xcodebuild build-for-testing -project ScreenTimeCoach.xcodeproj -scheme ScreenTimeCoach \
+          xcodebuild build-for-testing -project ScreenTimeCoach.xcodeproj -scheme "$APP" \
             -destination "id=$SIMULATOR" -derivedDataPath build -quiet
       - name: Wait for the simulator
         run: |
@@ -73,7 +92,7 @@ jobs:
           sleep 120
       - name: Walk through the app
         run: |
-          xcodebuild test-without-building -project ScreenTimeCoach.xcodeproj -scheme ScreenTimeCoach \
+          xcodebuild test-without-building -project ScreenTimeCoach.xcodeproj -scheme "$APP" \
             -destination "id=$SIMULATOR" -derivedDataPath build -resultBundlePath result.xcresult \
             -collect-test-diagnostics never -quiet
       - name: Show results and collect screenshots
@@ -81,9 +100,15 @@ jobs:
         run: |
           xcrun xcresulttool get test-results tests --path result.xcresult
           xcrun xcresulttool export attachments --path result.xcresult --output-path shots
-          for f in shots/*.txt; do [ -e "$f" ] || continue; echo "::group::$f"; cat "$f"; echo "::endgroup::"; done
+          cat shots/manifest.json
+          # Small copies as text, so the screens can be checked from the log alone.
+          for f in shots/*.png; do
+            [ -e "$f" ] || continue
+            sips -Z 640 -s format jpeg -s formatOptions 45 "$f" --out small.jpg >/dev/null
+            echo "SHOT $(basename "$f") $(base64 -i small.jpg | tr -d '\n')"
+          done
       - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: screenshots
+          name: ${{ matrix.app }}-screenshots
           path: shots

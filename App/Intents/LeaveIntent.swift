@@ -15,7 +15,7 @@ struct LeaveIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        ProbeStore.shared.appClosed(app)
+        CoachStore.shared.change { _ = $0.appClosed(app, now: Clock.now) }
         await EndSignal.shared.finish()
         return .result()
     }

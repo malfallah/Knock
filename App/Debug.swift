@@ -1,0 +1,49 @@
+import CoachCore
+import Foundation
+
+/// The time, and switches for the walkthrough on a simulator. The switches do
+/// not exist in the app that goes on a phone.
+enum Clock {
+    static var now: Moment { Moment(.now.addingTimeInterval(offset)) }
+
+    #if DEBUG
+    private static let offset: TimeInterval = {
+        guard let text = Switches["COACH_HOUR"], let hour = Int(text),
+            let date = Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: .now)
+        else { return 0 }
+        return date.timeIntervalSinceNow
+    }()
+    #else
+    private static let offset: TimeInterval = 0
+    #endif
+}
+
+#if DEBUG
+enum Switches {
+    static subscript(_ name: String) -> String? { ProcessInfo.processInfo.environment[name] }
+
+    /// Starts from a made up history.
+    static func sample(_ now: Moment) -> CoachState? {
+        guard let text = Switches["COACH_DAYS"], let days = Int(text) else { return nil }
+        let start = now.date.addingTimeInterval(TimeInterval(-days * 86_400))
+        var state = CoachState(now: Moment(start))
+        for day in 0...days {
+            let then = Moment(start.addingTimeInterval(TimeInterval(day * 86_400)))
+            state.advance(to: then)
+            if state.tree == nil { state.plant(goal: 7, now: then) }
+        }
+        return state
+    }
+
+    /// A gatekeeper that follows a script: the model does not run on a simulator.
+    static func answer(to reason: String) -> Answer? {
+        guard Switches["COACH_SCRIPT"] != nil else { return nil }
+        let reply = String(reason.drop { $0 != " " }.dropFirst())
+        return switch reason.prefix { $0 != " " } {
+        case "allow": Answer(decision: .allow, minutes: 6, isRepeat: false, reply: reply)
+        case "deny": Answer(decision: .deny, minutes: 0, isRepeat: false, reply: reply)
+        default: Answer(decision: .ask, minutes: 0, isRepeat: false, reply: reply)
+        }
+    }
+}
+#endif

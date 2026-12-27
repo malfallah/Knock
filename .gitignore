@@ -3,4 +3,4 @@ build/
 *.xcodeproj/
 .DS_Store
 xcuserdata/
-App/Info.plist
+Generated/

@@ -33,7 +33,7 @@ final class EndSignal {
         let earlier = queue
         queue = Task {
             await earlier?.value
-            if let problem = await Self.apply(end) { ProbeStore.shared.note(problem) }
+            if let problem = await Self.apply(end) { CoachStore.shared.note(problem) }
         }
     }
 
@@ -56,7 +56,7 @@ final class EndSignal {
                 .authorizationStatus == .authorized
             else { return "No signal at the end of the pass: alarms and notifications are off" }
             try await setNotice(at: end)
-            return "Alarms are off for Time Coach, using a notification"
+            return "Alarms are off for \(Variant.name), using a notification"
         } catch {
             return "The signal at the end of the pass failed: \(error)"
         }
@@ -116,7 +116,7 @@ struct LeaveFromAlarmIntent: LiveActivityIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        ProbeStore.shared.note("The alarm was answered, Time Coach opens")
+        CoachStore.shared.note("The alarm was answered")
         return .result()
     }
 }

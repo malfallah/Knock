@@ -10,7 +10,7 @@ final class AITest {
         let id = UUID()
         let reason: String
         let answer: String
-        /// Nil when there is nothing to score: a reason typed by hand, or an error.
+        /// Nil when the model did not answer.
         let isRight: Bool?
     }
 
@@ -18,15 +18,7 @@ final class AITest {
     private(set) var isRunning = false
     private(set) var summary: String?
 
-    func runSamples() async {
-        await run(RepeatCheck.all.map { ($0.reason, $0.isRepeat) })
-    }
-
-    func run(ownReason: String) async {
-        await run([(ownReason, nil)])
-    }
-
-    private func run(_ cases: [(reason: String, isRepeat: Bool?)]) async {
+    func run() async {
         guard !isRunning else { return }
         isRunning = true
         defer { isRunning = false }
@@ -38,38 +30,43 @@ final class AITest {
             finish("AI (\(network)): \(problem)")
             return
         }
-
-        let start = ContinuousClock.now
-        var answered = 0
-        for item in cases {
+        let state = Self.sampleDay()
+        let talk = Conversation(app: GatedApp.popular[0])
+        for test in GatekeeperTest.all {
+            guard !Task.isCancelled else { break }
             do {
-                let verdict = try await Gatekeeper.judge(
-                    reason: item.reason, app: "Instagram", earlier: RepeatCheck.earlier
+                let answer = try await Gatekeeper.judge(
+                    test.reason, in: talk, state: state, maxMinutes: Rules.longestPass, now: Clock.now
                 )
-                answered += 1
-                let answer = "\(verdict.repeated ? "repeat" : "new"), \(verdict.decision), "
-                    + "\(verdict.minutes) min: \(verdict.reply)"
                 rows.append(Row(
-                    reason: item.reason,
-                    answer: answer,
-                    isRight: item.isRepeat.map { $0 == verdict.repeated }
+                    reason: test.reason,
+                    answer: "\(answer.summary) (wanted \(test.expected.rawValue))",
+                    isRight: test.isRight(answer)
                 ))
             } catch {
-                rows.append(Row(
-                    reason: item.reason, answer: "No answer. Error: \(error)", isRight: nil
-                ))
+                rows.append(Row(reason: test.reason, answer: "No answer: \(error)", isRight: nil))
             }
-            ProbeStore.shared.note("AI: \"\(item.reason)\" → \(rows.last?.answer ?? "")")
         }
-        let time = (ContinuousClock.now - start).formatted(.units(allowed: [.seconds], width: .narrow))
-        let checked = rows.compactMap(\.isRight)
-        let score = checked.isEmpty ? "" : ", \(checked.filter { $0 }.count) of \(checked.count) right"
-        finish("AI (\(network)): \(answered) of \(cases.count) answered\(score), \(time)")
+        let right = rows.count { $0.isRight == true }
+        for row in rows where row.isRight != true { CoachStore.shared.note("AI: \"\(row.reason)\": \(row.answer)") }
+        finish("AI (\(network)): \(right) of \(GatekeeperTest.all.count) right")
     }
 
     private func finish(_ text: String) {
         summary = text
-        ProbeStore.shared.note(text)
+        CoachStore.shared.note(text)
+    }
+
+    /// A day on which the earlier reasons were already used.
+    private static func sampleDay() -> CoachState {
+        var state = CoachState(now: Clock.now)
+        for earlier in GatekeeperTest.earlier {
+            state.remember(CheckInRecord(
+                date: Clock.now.date, app: earlier.app, reasons: [earlier.reason],
+                decision: earlier.minutes == nil ? .denied : .allowed, minutes: earlier.minutes ?? 0
+            ), now: Clock.now)
+        }
+        return state
     }
 
     private static func isOnline() async -> Bool {

@@ -3,55 +3,69 @@ import SwiftUI
 
 /// Lets the person choose which apps are behind the gate.
 struct AppPicker: View {
-    private let store = ProbeStore.shared
-    @Environment(\.dismiss) private var dismiss
+    let go: (RootScreen.Place) -> Void
+
+    private let store = CoachStore.shared
     @State private var search = ""
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    ForEach(store.state.apps) { app in
-                        HStack {
-                            Text(app.name)
-                            Spacer()
-                            Button("Remove \(app.name)", systemImage: "minus.circle") { store.removeApp(app) }
-                                .labelStyle(.iconOnly)
-                                .buttonStyle(.borderless)
-                        }
-                    }
-                } header: {
-                    Text("Your apps")
-                } footer: {
-                    Text("Choose the same apps in both Shortcuts automations. iPhone does not let this app do that for you.")
+        Page {
+            Button("Back") { go(UserDefaults.standard.bool(forKey: "didSetUp") ? .home : .setup) }
+                .buttonStyle(LinkButton(color: .ink))
+            Spacer()
+        } content: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Your apps")
+                    .font(.heading)
+                    .padding(.vertical, 12)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("title")
+                Text(
+                    Variant.usesFoqos
+                        ? "Choose the same apps in Foqos and in both automations. iPhone does not let this app do that for you."
+                        : "Choose the same apps in both automations. iPhone does not let this app do that for you."
+                )
+                .foregroundStyle(Color.muted)
+                .padding(.bottom, 10)
+                ForEach(store.state.apps) { app in
+                    row("Remove \(app.name)", app.name, symbol: "minus.circle") { store.change { $0.removeApp(app) } }
                 }
-                Section("Add an app") {
-                    if let typed = newApp {
-                        addButton(typed)
-                    }
-                    ForEach(suggestions, content: addButton)
-                }
+                Text("Add an app").font(.label).padding(.top, 20)
+                TextField("Any app name", text: $search, prompt: Text("Any app name").foregroundStyle(Color.muted))
+                    .autocorrectionDisabled()
+                    .submitLabel(.done)
+                    .padding(.horizontal, 22)
+                    .frame(minHeight: 58)
+                    .background(Color.field, in: .rect(cornerRadius: 29))
+                    .padding(.vertical, 8)
+                if let typed = newApp { addRow(typed) }
+                ForEach(suggestions, content: addRow)
+                Spacer(minLength: 0)
             }
-            .scrollContentBackground(.hidden)
-            .background(Color.sand)
-            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Any app name")
-            .autocorrectionDisabled()
-            .navigationTitle("Choose apps")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
-        }
-        .tint(Color.forest)
+            .padding(.horizontal, 28)
+        } bottom: {}
+        .scrollDismissesKeyboard(.interactively)
     }
 
-    private func addButton(_ app: GatedApp) -> some View {
-        Button("Add \(app.name)", systemImage: "plus.circle") {
-            store.addApp(app)
+    private func addRow(_ app: GatedApp) -> some View {
+        row("Add \(app.name)", app.name, symbol: "plus.circle") {
+            store.change { $0.addApp(app) }
             search = ""
         }
+    }
+
+    private func row(_ label: String, _ name: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Text(name).font(.lead)
+                Spacer()
+                Image(systemName: symbol).imageScale(.large).foregroundStyle(Color.forest)
+            }
+            .frame(minHeight: 48)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 
     private var suggestions: [GatedApp] {

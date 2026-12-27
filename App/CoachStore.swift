@@ -2,13 +2,13 @@ import CoachCore
 import Foundation
 import Observation
 
-/// The one place that holds and saves the state. The screen and both
+/// The one place that holds and saves the state. The screens and the
 /// automations run in the same process and share it.
 @MainActor @Observable
-final class ProbeStore {
-    static let shared = ProbeStore(file: .documentsDirectory.appending(path: "probe.json"))
+final class CoachStore {
+    static let shared = CoachStore(file: .documentsDirectory.appending(path: "coach.json"))
 
-    private(set) var state: ProbeState
+    private(set) var state: CoachState
     /// Set when saving or loading failed, so a problem is never silent.
     private(set) var storageProblem: String?
 
@@ -18,14 +18,22 @@ final class ProbeStore {
 
     init(file: URL) {
         self.file = file
-        state = ProbeState(now: .now)
+        state = CoachState(now: Clock.now)
+        #if DEBUG
+        if Switches["COACH_RESET"] != nil { try? FileManager.default.removeItem(at: file) }
+        if let sample = Switches.sample(Clock.now) {
+            state = sample
+            save()
+            return
+        }
+        #endif
         guard FileManager.default.fileExists(atPath: file.path) else {
             save()
             return
         }
         do {
             let data = try Data(contentsOf: file)
-            if let saved = try? JSONDecoder().decode(ProbeState.self, from: data) {
+            if let saved = try? JSONDecoder().decode(CoachState.self, from: data) {
                 state = saved
             } else {
                 try setAsideDamagedFile()
@@ -36,44 +44,23 @@ final class ProbeStore {
         }
     }
 
-    func appOpened(_ app: String?, via route: String) -> Bool {
-        change { $0.appOpened(app, via: route, now: .now) }
-    }
-
-    func appClosed(_ app: String?) {
-        change { _ = $0.appClosed(app, now: .now) }
-    }
-
-    func cameToFront() {
-        change { $0.cameToFront(now: .now) }
-    }
-
-    func frontRefused(_ reason: String) {
-        change { $0.frontRefused(reason, now: .now) }
-    }
-
-    func addApp(_ app: GatedApp) {
-        change { $0.addApp(app) }
-    }
-
-    func removeApp(_ app: GatedApp) {
-        change { $0.removeApp(app) }
-    }
-
-    func startPass(minutes: Int) {
-        change { $0.startPass(minutes: minutes, now: .now) }
-    }
-
-    func endPass() {
-        change { $0.endPass(now: .now) }
+    /// Every change goes through here: it is saved, and the signal at the end
+    /// of the pass is kept up to date.
+    @discardableResult
+    func change<Result>(_ update: (inout CoachState) -> Result) -> Result {
+        let before = state
+        var changed = state
+        let result = update(&changed)
+        if changed != before {
+            state = changed
+            save()
+        }
+        EndSignal.shared.update(to: state.signalTime(now: Clock.now.date))
+        return result
     }
 
     func note(_ text: String) {
-        change { $0.note(text, now: .now) }
-    }
-
-    func resetCounts() {
-        change { $0.resetCounts(now: .now) }
+        change { $0.note(text, now: Clock.now.date) }
     }
 
     /// Keeps the damaged file for a look later, and starts again.
@@ -81,15 +68,8 @@ final class ProbeStore {
         let copy = file.deletingPathExtension().appendingPathExtension("damaged.json")
         try? FileManager.default.removeItem(at: copy)
         try FileManager.default.moveItem(at: file, to: copy)
-        note("Saved data was damaged. Started again with new data")
-    }
-
-    private func change<Result>(_ update: (inout ProbeState) -> Result) -> Result {
-        let before = state
-        let result = update(&state)
-        if state != before { save() }
-        EndSignal.shared.update(to: state.signalTime(now: .now))
-        return result
+        state.note("Saved data was damaged. Started again with new data", now: Clock.now.date)
+        save()
     }
 
     private func save() {
