@@ -184,7 +184,7 @@ struct HomeScreen: View {
                 .buttonStyle(BigButton(kind: .outline))
         }
         .background {
-            Scenery(sunHeight: left / pass.end.timeIntervalSince(pass.start), growth: store.state.tree?.growth ?? 0)
+            Scenery(sunHeight: left / pass.end.timeIntervalSince(pass.start), growth: store.state.tree?.growth ?? 0, lift: 0.15)
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
         }

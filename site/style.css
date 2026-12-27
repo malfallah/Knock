@@ -1,0 +1,60 @@
+@font-face { font-family: Outfit; src: url(assets/Outfit-Regular.ttf); font-display: swap }
+@font-face { font-family: Outfit; font-weight: 600; src: url(assets/Outfit-SemiBold.ttf); font-display: swap }
+* { box-sizing: border-box }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100% }
+body { margin: 0; background: #F2ECDF; color: #1F2A22; font: 19px/1.5 Outfit, -apple-system, sans-serif }
+a { color: inherit }
+:focus-visible { outline: 3px solid #C2603A; outline-offset: 3px; border-radius: 6px }
+h1, h2, h3 { font-weight: 600; line-height: 1.1; margin: 0; text-wrap: balance }
+h1 { font-size: clamp(44px, 6.4vw, 84px) }
+h2 { font-size: clamp(32px, 4.2vw, 52px) }
+h3 { font-size: 23px; margin-top: 20px }
+p { text-wrap: pretty }
+img { display: block; max-width: 100%; height: auto }
+.hero { position: relative; background: #FBE9C6; overflow: hidden }
+.hills { position: absolute; inset: 0; width: 100%; height: 100% }
+nav { position: relative; display: flex; justify-content: space-between; align-items: center; max-width: 1180px; margin: auto; padding: 22px 28px }
+nav a { text-decoration: none; min-height: 44px; display: flex; align-items: center; gap: 12px }
+.brand { font-weight: 600; font-size: 23px } .brand img { border-radius: 10px }
+.wrap { position: relative; display: grid; grid-template-columns: 1fr 390px; gap: 56px; align-items: start; max-width: 1180px; margin: auto; padding: 24px 28px 90px }
+.words { padding-top: 60px }
+.words p { font-size: 22px; max-width: 26em; margin: 24px 0 0 }
+.buttons { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 34px !important }
+.button { display: inline-flex; align-items: center; justify-content: center; min-height: 58px; padding: 0 28px; border-radius: 29px; background: #2F5D46; color: #fff; text-decoration: none; font-weight: 600; font-size: 18px }
+.button.light { background: #FFFDF8; color: #1F2A22 }
+.button:hover { filter: brightness(1.06) }
+.wrap .knox { display: none }
+.device { width: 390px; height: 800px; border-radius: 58px; border: 11px solid #16291F; background: #F2ECDF; overflow: hidden; box-shadow: 0 30px 70px #16291f59 }
+.device iframe { width: 100%; height: 100%; border: 0; display: block }
+section { max-width: 1180px; margin: auto; padding: 96px 28px 0 }
+.lead { font-size: 22px; max-width: 33em; color: #46513F }
+.lines { list-style: none; padding: 0; margin: 44px 0 0; max-width: 860px }
+.lines li { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 20px 0; align-items: center }
+.lines q { quotes: none; background: #CBD8C0; border-radius: 24px 24px 7px 24px; padding: 13px 20px; justify-self: end }
+.lines b { font-weight: 600; font-size: 24px; line-height: 1.25 }
+.lines .yes { color: #2F5D46 } .lines .no { color: #A84D2B }
+.note { color: #5A6353 }
+.day ol { list-style: none; padding: 0; margin: 44px 0 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 30px }
+.day img, .split img { border-radius: 30px; width: 100%; box-shadow: 0 10px 34px #1f2a2224 }
+.day p { margin: 8px 0 0; color: #46513F }
+.split { display: grid; grid-template-columns: 1fr 320px; gap: 80px; align-items: center }
+.split.other { grid-template-columns: 320px 1fr }
+.honest dl { display: grid; grid-template-columns: 1fr 1fr; gap: 34px 60px; margin: 40px 0 0 }
+.honest dt { font-weight: 600; font-size: 22px } .honest dd { margin: 6px 0 0; color: #46513F }
+footer { max-width: 1180px; margin: 96px auto 0; padding: 0 28px 48px; font-size: 16px; color: #5A6353 }
+@media (max-width: 960px) {
+  /* On a phone, the demo opens as a whole page instead. */
+  .device { display: none }
+  .hills circle { display: none }
+  .wrap { grid-template-columns: 1fr; gap: 20px; padding-bottom: 50px }
+  .wrap .knox { display: block; height: 250px; margin: auto; overflow: visible }
+  .words { padding-top: 26px }
+  .button { flex: 1 1 auto }
+  section { padding-top: 72px }
+  .lines li { grid-template-columns: 1fr; gap: 10px } .lines q { justify-self: end }
+  .day ol { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; margin-inline: -28px; padding: 0 28px 24px; gap: 20px }
+  .day li { flex: 0 0 236px; scroll-snap-align: center }
+  .split, .split.other { grid-template-columns: 1fr; gap: 36px } .split img { max-width: 290px; margin: auto } .split.other img { order: 2 }
+  .honest dl { grid-template-columns: 1fr }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } }

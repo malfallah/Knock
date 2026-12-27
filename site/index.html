@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Knock: your apps have a door now</title>
+<meta name="description" content="A free iPhone app that gives your apps some free time each day, and then a gatekeeper who asks what for. Everything stays on the phone.">
+<meta name="theme-color" content="#FBE9C6">
+<meta property="og:title" content="Knock">
+<meta property="og:description" content="Your apps have a door now. Try it in the browser.">
+<link rel="icon" href="assets/icon.png">
+<link rel="apple-touch-icon" href="assets/icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="hero">
+  <svg class="hills" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <circle cx="836" cy="190" r="74" fill="#F2C879"/>
+    <path d="M0 610Q360 470 720 570T1440 520V900H0z" fill="#9DB98E"/>
+    <path d="M0 740Q400 620 800 720T1440 690V900H0z" fill="#5F8A63"/>
+  </svg>
+  <nav><a class="brand" href="./"><img src="assets/icon.png" alt="" width="40" height="40">Knock</a><a href="https://github.com/malfallah/Screen-Time-Coach">GitHub</a></nav>
+  <div class="wrap">
+    <div class="words">
+      <h1>Your apps have a door now.</h1>
+      <p>You get free time every day. When it is used up, Knox asks what you want inside, and decides.</p>
+      <p class="buttons"><a class="button" href="demo/">Try it here</a><a class="button light" href="https://github.com/malfallah/Screen-Time-Coach/blob/HEAD/docs/INSTALL.md">Put it on an iPhone</a></p>
+    </div>
+    <svg class="knox" viewBox="0 0 240 280" role="img" aria-label="Knox, listening"><ellipse class="shadow" cx="120" cy="268" rx="54" ry="6.5" fill="#1F2A22" opacity=".13"/><g class="all"><g class="sway"><path d="M120 22a80 80 0 0 1 46 145l26 66q4 13-10 13H58q-14 0-10-13l26-66A80 80 0 0 1 120 22z" fill="#2F5D46"/><path d="M122 38a64 64 0 0 1 34 117" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="5" stroke-linecap="round"/><g class="eyes"><circle cx="91" cy="96" r="20" fill="#FFFDF8"/><g class="pupils"><circle cx="91" cy="96" r="10" fill="#1F2A22"/><circle cx="94.5" cy="93" r="3" fill="#fff"/></g><circle cx="149" cy="96" r="20" fill="#FFFDF8"/><g class="pupils"><circle cx="149" cy="96" r="10" fill="#1F2A22"/><circle cx="152.5" cy="93" r="3" fill="#fff"/></g></g><path d="M107 134q13 9 26 0" fill="none" stroke="#FFFDF8" stroke-width="5.5" stroke-linecap="round"/></g></g></svg>
+    <div class="device"><iframe src="demo/?start=used" title="Knock, playable demo" loading="lazy" allow="autoplay"></iframe></div>
+  </div>
+</header>
+
+<main>
+  <section class="talk">
+    <h2>Say it in your own words</h2>
+    <p class="lead">The model that comes with your iPhone reads the reason. It works offline, costs nothing, and nobody else sees it.</p>
+    <ul class="lines">
+      <li><q>Reply to my sister about dinner</q><b class="yes">Go on, Sam. 4 minutes.</b></li>
+      <li><q>Just bored</q><b class="no">Not now, Sam.</b></li>
+      <li><q>Check something quick</q><b>Check what exactly?</b></li>
+      <li><q>It's my first time today</q><b class="no">That's not true, Sam. I saw 4 visits, 52 minutes.</b></li>
+    </ul>
+    <p class="note">Try these in <a href="demo/?start=used">the demo</a>. The demo answers with simple rules; the real app thinks for itself.</p>
+  </section>
+
+  <section class="day">
+    <h2>One day with Knock</h2>
+    <ol>
+      <li><img src="assets/home-free.jpg" alt="Home screen with sunny hills seen through a keyhole and the free time left" loading="lazy"><h3>Free time first</h3><p>3 hours for all your chosen apps together, or what you set. No questions.</p></li>
+      <li><img src="assets/knock.jpg" alt="Knox asking: What for, Sam?" loading="lazy"><h3>Then you knock</h3><p>3 passes, up to 10 minutes each, with 15 minutes between them.</p></li>
+      <li><img src="assets/pass.jpg" alt="Hills with a sun that shows how much of the pass is left" loading="lazy"><h3>The sun sets</h3><p>When it is down, the pass is over and an alarm rings, also in silent mode.</p></li>
+      <li><img src="assets/bedtime.jpg" alt="Knox asleep on a dark green screen" loading="lazy"><h3>Good night</h3><p>At bedtime the door closes, even with free time left.</p></li>
+    </ol>
+  </section>
+
+  <section class="split">
+    <div>
+      <h2>Knox knows what it saw</h2>
+      <p class="lead">What you say about your use is compared with what really happened. The app says so only when the numbers clearly differ. If something merely sounds off, it says why, and you can answer.</p>
+      <p>A doubt alone never closes the door.</p>
+    </div>
+    <img src="assets/untrue.jpg" alt="Knox with a raised eyebrow. You said: 1 minute. I saw: 52 minutes today." loading="lazy">
+  </section>
+
+  <section class="split other">
+    <img src="assets/tree.jpg" alt="A tree with four of seven branches in leaf" loading="lazy">
+    <div>
+      <h2>Keep your limits, grow a tree</h2>
+      <p class="lead">One branch for each day you leave on time. Miss a day, and the tree waits. It never dies. Finished trees turn coral, gold or pink, and stay in your grove.</p>
+    </div>
+  </section>
+
+  <section class="honest">
+    <h2>What to know first</h2>
+    <dl>
+      <div><dt>It is not in the App Store</dt><dd>You install it yourself with a free Apple ID and refresh it every 7 days.</dd></div>
+      <div><dt>It needs iOS 27</dt><dd>And an iPhone with Apple Intelligence for the gatekeeper.</dd></div>
+      <div><dt>It is a door, not a wall</dt><dd>Two automations in Shortcuts bring Knock to the front. You can switch them off. It helps people who want to be stopped.</dd></div>
+      <div><dt>Nothing leaves the phone</dt><dd>No account, no server, no tracking. The app talks to nobody.</dd></div>
+    </dl>
+    <p class="buttons"><a class="button" href="demo/">Try it here</a><a class="button light" href="https://github.com/malfallah/Screen-Time-Coach">See the code</a></p>
+  </section>
+</main>
+<footer><p>Knock is a personal project and is not connected to Apple or to any of the apps it guards. Font: Outfit, <a href="assets/OFL.txt">Open Font License</a>.</p></footer>
+</body>
+</html>

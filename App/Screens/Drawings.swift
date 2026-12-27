@@ -158,6 +158,8 @@ struct Scenery: View {
     var growth = 0.0
     /// Where the tree stands, from 0 to 1.
     var treeX = 0.08
+    /// Moves the land up, to make room for text below it.
+    var lift = 0.0
 
     var body: some View {
         GeometryReader { space in
@@ -166,16 +168,17 @@ struct Scenery: View {
                 Color.sky
                 Circle().fill(Color.sun)
                     .frame(width: w * 0.28, height: w * 0.28)
-                    .position(x: w * 0.63, y: h * (0.56 - 0.32 * sunHeight))
-                wave(w, h, from: 0.55, 0.48, 0.53, 0.58, 0.49).fill(Color.farHill)
-                wave(w, h, from: 0.66, 0.6, 0.65, 0.7, 0.63).fill(Color.nearHill)
+                    .position(x: w * 0.63, y: h * (0.56 - lift - (0.32 - lift * 0.6) * sunHeight))
+                wave(w, h, from: 0.55 - lift, 0.48 - lift, 0.53 - lift, 0.58 - lift, 0.49 - lift).fill(Color.farHill)
+                wave(w, h, from: 0.66 - lift, 0.6 - lift, 0.65 - lift, 0.7 - lift, 0.63 - lift).fill(Color.nearHill)
                 if growth > 0 {
                     let scale = w * 0.42 / TreeDrawing.size.width
                     TreeDrawing(growth: growth)
                         .scaleEffect(scale, anchor: .topLeading)
-                        .offset(x: w * treeX, y: h * 0.655 - TreeDrawing.size.height * scale)
+                        .offset(x: w * treeX, y: h * (0.655 - lift) - TreeDrawing.size.height * scale)
                 }
-                LinearGradient(colors: [.forest.opacity(0), .forest], startPoint: .init(x: 0.5, y: 0.66), endPoint: .bottom)
+                LinearGradient(colors: [.forest.opacity(0), .forest], startPoint: .init(x: 0.5, y: 0.66 - lift),
+                    endPoint: .init(x: 0.5, y: 1 - lift * 2))
             }
         }
     }
@@ -191,7 +194,6 @@ struct Scenery: View {
         }
     }
 }
-
 
 /// The sprout on the planting screen.
 struct Sprout: View {

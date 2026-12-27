@@ -60,6 +60,7 @@ struct Knox: View {
     @State private var isBlinking = false
     @State private var look = 0.0
 
+    private var shake: Double { mood == .no || mood == .doubt ? 1 : 0 }
     private var moves: Bool { !reduceMotion && !isStill }
 
     var body: some View {
@@ -87,19 +88,15 @@ struct Knox: View {
                 view.offset(x: pose.x, y: pose.y)
             } keyframes: { _ in
                 KeyframeTrack(\.x) {
-                    if mood == .no || mood == .doubt {
-                        CubicKeyframe(-11, duration: 0.08)
-                        CubicKeyframe(10, duration: 0.1)
-                        CubicKeyframe(-7, duration: 0.1)
-                        CubicKeyframe(4, duration: 0.1)
-                        CubicKeyframe(0, duration: 0.1)
-                    }
+                    CubicKeyframe(-11 * shake, duration: 0.08)
+                    CubicKeyframe(10 * shake, duration: 0.1)
+                    CubicKeyframe(-7 * shake, duration: 0.1)
+                    CubicKeyframe(4 * shake, duration: 0.1)
+                    CubicKeyframe(0, duration: 0.1)
                 }
                 KeyframeTrack(\.y) {
-                    if mood == .yes {
-                        CubicKeyframe(-24, duration: 0.2)
-                        CubicKeyframe(0, duration: 0.24)
-                    }
+                    CubicKeyframe(mood == .yes ? -24 : 0, duration: 0.2)
+                    CubicKeyframe(0, duration: 0.24)
                 }
             }
             if mood == .asleep { snore }
@@ -282,7 +279,7 @@ struct Opening: View {
                         y: center.y + (isIn ? 60 : 190) * scale
                     )
                     .opacity(isLit ? 0 : 1)
-                Scenery(sunHeight: 1, growth: growth)
+                Scenery(sunHeight: 1, growth: growth, lift: 0.15)
                     .mask { Keyhole(zoom: zoom).frame(width: width, height: height).position(center) }
                     .opacity(isLit ? 1 : 0)
             }
