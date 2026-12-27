@@ -22,7 +22,9 @@ struct RulesScreen: View {
                 rule(Rules.waitBetweenPasses, "minutes between passes")
                 Divider().padding(.top, 6)
                 VStack(alignment: .leading, spacing: 2) {
-                    row("Bedtime", "10:30 PM to 6:30 AM")
+                    row("Bedtime", "\(clock(Rules.bedtimeStart)) to \(clock(Rules.bedtimeEnd))")
+                    row("Emergency pass", "\(Rules.emergencyMinutes) minutes, once a day")
+                    row("The gatekeeper asks", "\(Rules.questions) times at most")
                     link("Your apps", .apps)
                     link("Setup", .setup)
                 }
@@ -36,6 +38,10 @@ struct RulesScreen: View {
                 .foregroundStyle(Color.muted)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    private func clock(_ minute: Int) -> String {
+        Calendar.current.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: .now)?.clock ?? ""
     }
 
     private func rule(_ number: Int, _ text: String) -> some View {

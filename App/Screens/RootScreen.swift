@@ -16,7 +16,16 @@ struct RootScreen: View {
             let now = Clock.now
             let gate = store.state.gate(at: now)
             screen(gate, now: now)
-                .onChange(of: now.day, initial: true) { store.change { $0.advance(to: now) } }
+                .onChange(of: now.day, initial: true) { old, new in
+                    store.change { $0.advance(to: now) }
+                    // Yesterday's answers are not valid today.
+                    if old != new, didSetUp { go(.home) }
+                }
+                .onChange(of: store.state.gateCount) {
+                    // Stopped at the gate: show the door, not what was left open
+                    // before. A talk that is not decided decides for itself.
+                    if didSetUp, !isTalking { go(.home) }
+                }
                 .onChange(of: door.needsLock) { _, needsLock in
                     if needsLock { Task { await door.passEnded() } }
                 }
@@ -54,6 +63,10 @@ struct RootScreen: View {
 
     private func go(_ next: Place) {
         withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) { place = next }
+    }
+
+    private var isTalking: Bool {
+        if case .checkIn = place { true } else { false }
     }
 
     private func isOpen(_ gate: Gate) -> Bool {

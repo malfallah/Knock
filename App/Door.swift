@@ -51,7 +51,8 @@ final class Door {
 
     /// Goes back into the app during a pass.
     func reopen(_ pass: Pass) async {
-        if Variant.usesFoqos, !store.state.isUnlocked {
+        if Variant.usesFoqos {
+            // Foqos may have locked by itself. Asking again does no harm.
             await unlock()
         } else {
             await openApp(of: pass)
@@ -133,7 +134,7 @@ final class Door {
             } else if case .running(let pass) = store.state.gate(at: Clock.now) {
                 await openApp(of: pass)
             } else {
-                problem = "Opening Foqos took too long. Try again. Your pass was not used."
+                problem = "Opening Foqos took too long."
                 await lockIfNeeded()
             }
         case "locked":

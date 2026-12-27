@@ -12,6 +12,7 @@ struct CheckInScreen: View {
     @State private var talk: Conversation
     @State private var text = ""
     @State private var pending: String?
+    @State private var decidedAt: Date?
     /// Set while the pass without the gatekeeper is waiting.
     @State private var waitEnd: Date?
     @FocusState private var isTyping: Bool
@@ -52,6 +53,10 @@ struct CheckInScreen: View {
         .onAppear {
             Gatekeeper.warmUp()
             isTyping = true
+        }
+        .onChange(of: store.state.gateCount) {
+            // Stopped at the gate again: an old answer makes way for the door.
+            if talk.isDecided { go(.home) }
         }
         .sensoryFeedback(trigger: talk.turns.count) { _, _ in
             switch talk.outcome {
@@ -113,7 +118,7 @@ struct CheckInScreen: View {
         if let waitEnd {
             TimelineView(.periodic(from: .now, by: 1)) { time in
                 let left = max(0, Int(waitEnd.timeIntervalSince(time.date).rounded(.up)))
-                heading("The gatekeeper can't answer now.", "Wait here with the thought for \(left) seconds.")
+                heading("The gatekeeper can't answer now.", "Wait here with the thought for \(count(left, "second")).")
             }
         } else if pending != nil {
             heading("Thinking…", nil)
@@ -145,10 +150,15 @@ struct CheckInScreen: View {
         case .allow(let minutes, _):
             Button("Open the door") {
                 go(.home)
-                Task { await door.open(app, minutes: minutes) }
+                if let decidedAt, Clock.now.date.timeIntervalSince(decidedAt) > 300 {
+                    door.problem = "That answer is a while ago. Check in again."
+                } else {
+                    Task { await door.open(app, minutes: minutes) }
+                }
             }
             .buttonStyle(BigButton())
         case .deny:
+            EmergencyButton { go(.home) }
             Button("See your tree") { go(.tree) }.buttonStyle(BigButton())
         case nil, .ask:
             if waitEnd == nil { field }
@@ -211,6 +221,7 @@ struct CheckInScreen: View {
             store.note("The gatekeeper could not answer: \(error)")
             await waitInstead(reason, most: most)
         }
+        if talk.isDecided { decidedAt = Clock.now.date }
         if let record = talk.record(now: Clock.now.date) { store.change { $0.remember(record, now: Clock.now) } }
     }
 

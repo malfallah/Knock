@@ -30,7 +30,7 @@ These live in one file, `Rules.swift`. The app shows them but cannot change them
 | Wait between passes | 15 minutes |
 | Follow-up questions | 2, then the gatekeeper must decide |
 | Bedtime | 10:30 PM to 6:30 AM, every day |
-| Emergency pass | 1 a day, 5 minutes, works at bedtime |
+| Emergency pass | 1 a day, 5 minutes. Offered at bedtime, after a no, and when no pass is possible |
 | New day starts | 6:30 AM |
 | Gated apps | Chosen by you. Starts with Instagram, TikTok, YouTube |
 
@@ -68,7 +68,8 @@ profile blocks the chosen apps all day. A pass is a **break** in Foqos.
    and shows a button, so nobody is sent back and forth.
 4. Opening a gated app without a pass also ends a break, so a break started by
    hand in Foqos does not help.
-5. Foqos allows 35 minutes of breaks a day. After that Apple's system blocks by
+5. Foqos allows 50 minutes of breaks a day: 30, 5 for the emergency pass, and 15
+   because Apple needs at least that much to end a break after midnight. After that Apple's system blocks by
    itself, whatever happens to our app.
 
 ### What it cannot do
@@ -114,7 +115,7 @@ work twice.
 - Staying past a pass earlier today makes the next pass shorter.
 - Code enforces the important part: a pass for a repeated reason is at most 5
   minutes. The AI marks `repeated` in its answer, and exact repeats are also
-  caught by code.
+  caught by code. A pass that was allowed but never used does not count as asked.
 - Memory is wiped at 6:30 AM. It never leaves the phone.
 
 ## The tree

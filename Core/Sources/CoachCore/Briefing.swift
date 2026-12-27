@@ -16,7 +16,10 @@ public enum Briefing {
         if state.overstayedToday { lines.append("The person stayed too long in an app earlier today.") }
 
         lines.append("")
-        let earlier = state.checkIns.filter { $0.id != talk.id }
+        let earlier = state.checkIns.filter {
+            // A pass that was never used is not worth mentioning.
+            $0.id != talk.id && ($0.decision != .allowed || $0.passID != nil)
+        }
         if earlier.isEmpty {
             lines.append("Nothing was asked before today.")
         } else {
@@ -62,7 +65,7 @@ public enum Briefing {
         case .unfinished: "left without an answer"
         case .allowed:
             "allowed \(record.minutes) minutes"
-                + (pass.map { $0.over > Rules.grace ? ", stayed too long" : ", left on time" } ?? ", not used")
+                + (pass.map { $0.over > Rules.grace ? ", stayed too long" : ", left on time" } ?? "")
         }
         return "- \(clock(record.date)), \(record.app). Reason: \(reasons). Decision: \(result)."
     }

@@ -83,6 +83,19 @@ private func state(asked reason: String, _ decision: CheckInRecord.Decision = .d
         #expect(state.checkIns.first?.decision == .allowed)
     }
 
+    @Test func repeatIsFoundLaterInTheTalkToo() {
+        let state = state(asked: "Reply to Sam")
+        guard case .allow(5, _) = outcome([("hi", ask), ("Reply to Sam", allow(9))], state: state) else {
+            Issue.record("wrong"); return
+        }
+        #expect(outcome([("hi", ask), ("yes", allow(9))], state: CoachCoreTests.state(asked: "yes")) == .allow(minutes: 9, "Fair."))
+    }
+
+    @Test func hugeLettersAreCut() {
+        let text = Conversation.clean("a" + String(repeating: "\u{301}", count: 50_000))
+        #expect(text.unicodeScalars.count == Conversation.scalarLimit)
+    }
+
     @Test func reasonWithoutLettersIsNotARepeat() {
         guard case .allow = outcome([("🙂", allow(2))], state: state(asked: "👍")) else { Issue.record("wrong"); return }
     }
@@ -138,10 +151,13 @@ private func state(asked reason: String, _ decision: CheckInRecord.Decision = .d
         #expect(text.contains("You may ask one question"))
     }
 
-    @Test func allowedButNotOpenedIsNotUsed() {
+    @Test func allowedButNeverUsedIsNoRepeat() {
         let state = state(asked: "Reply to Sam", .allowed)
-        let text = Briefing.memory(state.checkIns, state: state)
-        #expect(text.first?.contains("not used") == true)
+        #expect(outcome([("Reply to Sam", allow(8))], state: state) == .allow(minutes: 8, "Fair."))
+        let text = Briefing.text(
+            for: Conversation(app: reddit), reason: "a", state: state, maxMinutes: 10, now: at(10, 13)
+        )
+        #expect(text.contains("Nothing was asked before today"))
     }
 
     @Test func manyRecordsStaySmall() {

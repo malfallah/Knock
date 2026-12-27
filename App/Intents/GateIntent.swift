@@ -26,7 +26,8 @@ struct GateIntent: AppIntent {
             try await continueInForeground(alwaysConfirm: false)
         } catch {
             store.change { $0.frontRefused("\(error)", now: Clock.now.date) }
-            throw error
+            // With Foqos, the next action must still run: it locks the app.
+            if !Variant.usesFoqos { throw error }
         }
         return .result()
     }

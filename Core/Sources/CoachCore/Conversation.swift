@@ -37,6 +37,10 @@ public struct Conversation: Sendable {
 
     /// Longer text is cut. It keeps the memory small enough for the model.
     static let reasonLimit = 140
+    /// One letter can carry thousands of accents, so its parts count too.
+    static let scalarLimit = 300
+    /// Shorter answers, like "yes please", are only compared as the first reason.
+    static let wordsToCompare = 3
 
     public let id = UUID()
     public let app: GatedApp
@@ -56,14 +60,14 @@ public struct Conversation: Sendable {
 
     public static func clean(_ reason: String) -> String {
         let words = reason.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        return String(words.prefix(reasonLimit))
+        return String(String(words.prefix(reasonLimit)).unicodeScalars.prefix(scalarLimit))
     }
 
     /// Adds a reason and the model's answer to it. The rules always win.
     public mutating func add(_ reason: String, answer: Answer, state: CoachState, maxMinutes: Int) {
         guard !isDecided else { return }
         let reason = Self.clean(reason)
-        let earlier = sameReason(as: turns.first?.reason ?? reason, in: state)
+        let earlier = sameReason(turns.map(\.reason) + [reason], in: state)
         let isRepeat = answer.isRepeat || earlier != nil
         let asked = turns.count
         let outcome: Outcome
@@ -115,11 +119,16 @@ public struct Conversation: Sendable {
 
     // MARK: Helpers
 
-    /// An earlier check in today that began with the same words.
-    private func sameReason(as reason: String, in state: CoachState) -> CheckInRecord? {
-        let words = Self.plain(reason)
-        guard !words.isEmpty else { return nil }
-        return state.checkIns.last { $0.id != id && $0.reasons.first.map(Self.plain) == words }
+    /// An earlier check in today with the same words. An allowed pass that was
+    /// never used does not count: trying again is honest.
+    private func sameReason(_ reasons: [String], in state: CoachState) -> CheckInRecord? {
+        let new = reasons.map(Self.plain)
+        return state.checkIns.last { record in
+            guard record.id != id, record.decision != .allowed || record.passID != nil else { return false }
+            let old = record.reasons.map(Self.plain)
+            if let first = new.first, !first.isEmpty, first == old.first { return true }
+            return new.contains { $0.count >= Self.wordsToCompare && old.contains($0) }
+        }
     }
 
     private static func plain(_ text: String) -> [String] {

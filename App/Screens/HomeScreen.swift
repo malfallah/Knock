@@ -9,7 +9,7 @@ struct HomeScreen: View {
 
     private let store = CoachStore.shared
     private let door = Door.shared
-    @State private var isAskingEmergency = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Page(background: isNight ? .night : .sand, ink: isNight ? .sand : .ink) {
@@ -22,7 +22,7 @@ struct HomeScreen: View {
             VStack(spacing: 0) {
                 Spacer(minLength: 8)
                 DoorDrawing(view: view, openness: pass == nil ? 0 : 1, growth: store.state.tree?.growth ?? 0)
-                    .animation(.smooth(duration: 1.2), value: pass?.id)
+                    .animation(reduceMotion ? nil : .smooth(duration: 1.2), value: pass?.id)
                     .accessibilityElement()
                     .accessibilityLabel(doorLabel)
                 Spacer(minLength: 24)
@@ -46,17 +46,6 @@ struct HomeScreen: View {
             buttons
         }
         .buttonStyle(LinkButton(color: isNight ? .sand : .muted))
-        .confirmationDialog(
-            "Use your emergency pass?", isPresented: $isAskingEmergency, titleVisibility: .visible
-        ) {
-            ForEach(store.state.apps) { app in
-                Button("Open \(app.name)") {
-                    Task { await door.open(app, minutes: Rules.emergencyMinutes, isEmergency: true) }
-                }
-            }
-        } message: {
-            Text("\(Rules.emergencyMinutes) minutes, once a day. Your tree does not grow today.")
-        }
     }
 
     @ViewBuilder
@@ -76,17 +65,11 @@ struct HomeScreen: View {
                 .buttonStyle(BigButton())
                 .disabled(door.isOpening)
         case .waiting, .done:
-            if canUseEmergency {
-                Button("Emergency pass, 1 left") { isAskingEmergency = true }
-            }
+            EmergencyButton()
             Button("See your tree") { go(.tree) }
                 .buttonStyle(BigButton(kind: .soft))
         case .bedtime:
-            if canUseEmergency {
-                Button("Emergency pass, 1 left") { isAskingEmergency = true }
-                    .buttonStyle(BigButton(kind: .outline))
-                    .disabled(door.isOpening)
-            }
+            EmergencyButton().buttonStyle(BigButton(kind: .outline))
         }
     }
 
@@ -99,8 +82,6 @@ struct HomeScreen: View {
             go(.apps)
         }
     }
-
-    private var canUseEmergency: Bool { store.state.hasEmergencyPass && !store.state.apps.isEmpty }
 
     private var pass: Pass? {
         if case .running(let pass) = gate { pass } else { nil }
@@ -136,11 +117,37 @@ struct HomeScreen: View {
             store.state.app(of: pass)?.url == nil
                 ? "Open \(pass.app) yourself now" : "The sun sets when your pass ends"
         case .open(let most):
-            "\(count(store.state.passesLeft, "pass", "passes")), up to \(count(most, "minute")) each"
+            "\(count(store.state.passesLeft, "pass", "passes")), up to \(count(most, "minute"))\(store.state.passesLeft == 1 ? "" : " each")"
         case .waiting:
             "A short rest between passes. \(count(store.state.passesLeft, "pass", "passes")) left."
         case .done: "That was enough for today."
         case .bedtime: "No passes at night. Sleep well."
+        }
+    }
+}
+
+/// Asks which app the emergency pass is for. Shows nothing once it is used.
+struct EmergencyButton: View {
+    var whenOpened: () -> Void = {}
+
+    private let store = CoachStore.shared
+    private let door = Door.shared
+    @State private var isAsking = false
+
+    var body: some View {
+        if store.state.hasEmergencyPass, !store.state.apps.isEmpty {
+            Button("Emergency pass, 1 left") { isAsking = true }
+                .disabled(door.isOpening)
+                .confirmationDialog("Use your emergency pass?", isPresented: $isAsking, titleVisibility: .visible) {
+                    ForEach(store.state.apps) { app in
+                        Button("Open \(app.name)") {
+                            whenOpened()
+                            Task { await door.open(app, minutes: Rules.emergencyMinutes, isEmergency: true) }
+                        }
+                    }
+                } message: {
+                    Text("\(Rules.emergencyMinutes) minutes, once a day. Your tree does not grow today.")
+                }
         }
     }
 }

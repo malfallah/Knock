@@ -20,7 +20,7 @@ struct CheckUpScreen: View {
                     .padding(.vertical, 12)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("title")
-                Text("Gate closed \(store.state.gateCount) times, came to the front \(store.state.frontCount) times")
+                Text("Gate closed \(count(store.state.gateCount, "time")), came to the front \(count(store.state.frontCount, "time"))")
                 if let expiry = Refresh.expiry {
                     Text("Refresh this app before \(expiry.formatted(date: .abbreviated, time: .shortened))")
                 }

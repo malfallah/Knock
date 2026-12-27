@@ -83,7 +83,7 @@ struct SetupScreen: View {
                 lines: [
                     "Install Foqos from the App Store, allow Screen Time, and add a profile with the same apps. Choose Manual.",
                     "Schedule: every day, 6:30 AM to 6:25 AM.",
-                    "Allow Timed Breaks: on, 35 minutes. Allow Multiple Breaks: on.",
+                    "Allow Timed Breaks: on, 50 minutes. Allow Multiple Breaks: on.",
                     "Prevent App Deletion: on. Prevent New App Installs: off, or this app cannot be refreshed.",
                     "Start the profile by hand today. From tomorrow it starts by itself.",
                 ],
@@ -94,7 +94,7 @@ struct SetupScreen: View {
                 lines: [
                     "Time Coach Unlock, with one action: Start Foqos Break.",
                     "Time Coach Lock, with one action: End Foqos Break.",
-                    "The names must be exactly like this.",
+                    "The names must be exactly like this. Turn off Show When Run in both actions, if you see it.",
                 ],
                 button: shortcuts
             ))

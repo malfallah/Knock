@@ -30,13 +30,13 @@ final class AITest {
             finish("AI (\(network)): \(problem)")
             return
         }
-        let state = Self.sampleDay()
+        let (state, now) = Self.sampleDay()
         let talk = Conversation(app: GatedApp.popular[0])
         for test in GatekeeperTest.all {
             guard !Task.isCancelled else { break }
             do {
                 let answer = try await Gatekeeper.judge(
-                    test.reason, in: talk, state: state, maxMinutes: Rules.longestPass, now: Clock.now
+                    test.reason, in: talk, state: state, maxMinutes: Rules.longestPass, now: now
                 )
                 rows.append(Row(
                     reason: test.reason,
@@ -57,16 +57,21 @@ final class AITest {
         CoachStore.shared.note(text)
     }
 
-    /// A day on which the earlier reasons were already used.
-    private static func sampleDay() -> CoachState {
-        var state = CoachState(now: Clock.now)
-        for earlier in GatekeeperTest.earlier {
+    /// An afternoon on which the earlier reasons were already used.
+    private static func sampleDay() -> (CoachState, Moment) {
+        let noon = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: .now) ?? .now
+        var state = CoachState(now: Moment(noon))
+        for (i, earlier) in GatekeeperTest.earlier.enumerated() {
+            let time = Moment(noon.addingTimeInterval(TimeInterval(i * 3600)))
             state.remember(CheckInRecord(
-                date: Clock.now.date, app: earlier.app, reasons: [earlier.reason],
+                date: time.date, app: earlier.app, reasons: [earlier.reason],
                 decision: earlier.minutes == nil ? .denied : .allowed, minutes: earlier.minutes ?? 0
-            ), now: Clock.now)
+            ), now: time)
+            if let minutes = earlier.minutes, let app = GatedApp(named: earlier.app) {
+                state.startPass(for: app, minutes: minutes, now: time)
+            }
         }
-        return state
+        return (state, Moment(noon.addingTimeInterval(4 * 3600)))
     }
 
     private static func isOnline() async -> Bool {
