@@ -33,6 +33,7 @@ public struct CoachState: Codable, Equatable, Sendable {
     /// The same app opening again within this time is one opening reported twice.
     static let doubleReportLimit: TimeInterval = 1
     static let grantTimeLimit: TimeInterval = 120
+    static let clockCorrection: TimeInterval = 300
     static let logLimit = 300
 
     public let createdAt: Date
@@ -125,8 +126,9 @@ public struct CoachState: Codable, Equatable, Sendable {
         if let last = today.normalPasses.map(\.end).max() {
             let wait = TimeInterval(Rules.waitBetweenPasses * 60)
             let next = last.addingTimeInterval(wait)
-            // A longer wait than the rule means the clock was changed. Ignore it.
-            if next > now.date, next.timeIntervalSince(now.date) <= wait {
+            // iPhone corrects its clock by a little now and then, and the wait still
+            // holds. A much longer wait means the clock was changed. Ignore it.
+            if next > now.date, next.timeIntervalSince(now.date) <= wait + Self.clockCorrection {
                 return next < bedtime ? .waiting(until: next) : .done(until: now.nextMorning)
             }
         }

@@ -165,6 +165,14 @@ import Testing
         #expect(state.gate(at: at(10, 12)) == .open(maxMinutes: 10))
     }
 
+    @Test func aSmallClockCorrectionDoesNotSkipTheWait() {
+        var state = newState()
+        state.startPass(for: instagram, minutes: 5, now: at(10, 12))
+        #expect(state.gate(at: at(10, 12, 5)) == .waiting(until: at(10, 12, 20).date))
+        state.finishPass(now: at(10, 12, 1).date)
+        #expect(state.gate(at: at(10, 11, 59)) == .waiting(until: at(10, 12, 16).date))
+    }
+
     @Test func jumpingBackAndForthDoesNotGrowTheTreeTwice() {
         var state = newState()
         state.plant(goal: 7, now: at(10, 12))

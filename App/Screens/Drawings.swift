@@ -209,9 +209,12 @@ struct DoorDrawing: View {
             .fill(Color.farHill)
         hill(from: 276, point(100, 242), point(180, 270), point(260, 298), point(310, 262), bottom: 344)
             .fill(Color.nearHill)
-        TreeDrawing(growth: growth)
-            .scaleEffect(0.37, anchor: .topLeading)
-            .offset(x: 88, y: 166)
+        // A trunk without a single leaf would look like a mistake.
+        if growth > 0 {
+            TreeDrawing(growth: growth)
+                .scaleEffect(0.37, anchor: .topLeading)
+                .offset(x: 88, y: 166)
+        }
     }
 }
 

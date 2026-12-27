@@ -100,7 +100,8 @@ struct HomeScreen: View {
 
     private var doorLabel: String {
         isNight ? "Night sky with a moon through an arch"
-            : pass == nil ? "A closed door" : "An open door with your tree behind it"
+            : pass == nil ? "A closed door"
+            : (store.state.tree?.growth ?? 0) > 0 ? "An open door with your tree behind it" : "An open door"
     }
 
     private var title: String {
