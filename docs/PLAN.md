@@ -18,7 +18,7 @@ or a no. Keeping your limits grows a tree.
 | Look | Original palette (sand and green), light chat, minimal, animated |
 | Not included | Friends, focus timer, points, accounts, analytics |
 
-### Rules (defaults, awaiting confirmation)
+### Rules (confirmed)
 
 These live in one file, `Rules.swift`. The app shows them but cannot change them.
 
@@ -179,8 +179,23 @@ Setup screen, animations, app icon, accessibility, and an install guide.
 | The AI is talked into a pass | Rules cap the damage at 3 passes and 30 minutes a day |
 | Private repository build minutes run out | Test `Core` on Linux; use Mac builds only when needed |
 
+## Checking the work
+
+Every step is checked before it is handed over:
+
+1. Unit tests and a clean build with no warnings on GitHub Actions.
+2. A **new, independent subagent** reviews the code against this plan and looks
+   for bugs. It gets the plan and the code, not the author's reasoning.
+3. Every real finding is fixed, then the tests and the review run again.
+4. What only an iPhone can show is listed as a short checklist for the owner,
+   and never reported as working before it was tried.
+
+## Status
+
+- Design and rules: approved.
+- Next: step 0, the test app. Approved, not started.
+
 ## Still to confirm
 
-1. The rules, bedtime and app list above
-2. The exact iOS version (Settings > General > About)
-3. Windows or Linux, for the install guide
+1. The exact iOS version (Settings > General > About)
+2. Windows or Linux, for the install guide
