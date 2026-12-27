@@ -55,8 +55,9 @@ struct CheckInScreen: View {
             isTyping = true
         }
         .onChange(of: store.state.gateCount) {
-            // Stopped at the gate again: an old answer makes way for the door.
-            if talk.isDecided { go(.home) }
+            // Stopped at the gate again: an old answer or an empty screen for
+            // another app makes way for the door.
+            if talk.isDecided || (talk.turns.isEmpty && pending == nil) { go(.home) }
         }
         .sensoryFeedback(trigger: talk.turns.count) { _, _ in
             switch talk.outcome {

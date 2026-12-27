@@ -104,7 +104,7 @@ struct SetupScreen: View {
             lines: [
                 "In Shortcuts, tap Automation, then the plus, then App. Choose your apps, Is Opened and Run Immediately.",
                 Variant.usesFoqos
-                    ? "Add these actions in this order: Check the Gate, Guard Until the Pass Ends, End Foqos Break, Confirm the Lock."
+                    ? "Add these actions in this order: Check the Gate, Guard Until the Pass Ends, End Foqos Break, Confirm the Lock. Turn off Show When Run in End Foqos Break, if you see it."
                     : "Add these actions in this order: Check the Gate, Guard Until the Pass Ends.",
                 "Set App to Shortcut Input in the actions that have it.",
             ],

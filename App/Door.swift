@@ -78,8 +78,11 @@ final class Door {
 
     var needsLock: Bool {
         guard store.state.isUnlocked, !isOpening else { return false }
-        if case .running = store.state.gate(at: Clock.now) { return false }
-        return true
+        return !isPassRunning
+    }
+
+    private var isPassRunning: Bool {
+        if case .running = store.state.gate(at: Clock.now) { true } else { false }
     }
 
     private func unlock() async {
@@ -140,10 +143,12 @@ final class Door {
         case "locked":
             store.change { $0.setUnlocked(false, now: Clock.now.date) }
         case "unlocked-failed":
+            let isPassRunning = self.isPassRunning
             store.change {
                 _ = $0.takeGrant(now: Clock.now.date)
-                // With an error, Foqos never opened. After a cancel we cannot know.
-                if message != nil { $0.setUnlocked(false, now: Clock.now.date) }
+                // With an error, Foqos did not open now. It may still be open
+                // from before during a pass, and after a cancel we cannot know.
+                if message != nil, !isPassRunning { $0.setUnlocked(false, now: Clock.now.date) }
                 $0.note("Foqos did not open: \(message ?? "canceled")", now: Clock.now.date)
             }
             problem = "Foqos did not open. \(message ?? "")"
@@ -173,9 +178,10 @@ final class Door {
             URLQueryItem(name: "x-error", value: "\(Variant.urlScheme)://\(host)-failed"),
         ]
         guard let url = link.url, await UIApplication.shared.open(url) else {
+            let isPassRunning = self.isPassRunning
             store.change {
                 _ = $0.takeGrant(now: Clock.now.date)
-                if host == "unlocked" { $0.setUnlocked(false, now: Clock.now.date) }
+                if host == "unlocked", !isPassRunning { $0.setUnlocked(false, now: Clock.now.date) }
             }
             problem = "The Shortcuts app could not be opened."
             return

@@ -45,6 +45,8 @@ public struct Conversation: Sendable {
     public let id = UUID()
     public let app: GatedApp
     public private(set) var turns: [Turn] = []
+    /// Once a repeat, the whole talk stays one.
+    private var isRepeat = false
 
     public init(app: GatedApp) {
         self.app = app
@@ -68,7 +70,7 @@ public struct Conversation: Sendable {
         guard !isDecided else { return }
         let reason = Self.clean(reason)
         let earlier = sameReason(turns.map(\.reason) + [reason], in: state)
-        let isRepeat = answer.isRepeat || earlier != nil
+        isRepeat = isRepeat || answer.isRepeat || earlier != nil
         let asked = turns.count
         let outcome: Outcome
 

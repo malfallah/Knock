@@ -31,7 +31,10 @@ other's way. Foqos comes from the App Store, so it does not count.
 
 Then open the app. Its **Set up once** screen shows the steps below in short.
 
-## 2. Choose your apps
+## 2. Allow alarms and choose your apps
+
+Tap **Allow** under "Allow alarms and notifications" and accept both questions.
+Without this, nothing rings when your time is up.
 
 Tap **Choose apps** in the coach. You can pick any app, also one that is not in
 the list. iPhone does not let a free app read or change the choice you make in
@@ -95,6 +98,8 @@ If the check-up later shows "App with no name", make one automation for each app
 and type its name there.
 
 ## 5. Try it
+
+Tap **Done** in the coach first.
 
 Do this once. **Rules > Setup > Check-up** shows what happened, and "Share log"
 sends all of it. These points can only be seen on a real iPhone.

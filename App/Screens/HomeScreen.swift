@@ -57,7 +57,8 @@ struct HomeScreen: View {
         switch gate {
         case .running(let pass):
             Button("Open \(pass.app)") { Task { await door.reopen(pass) } }
-                .disabled(store.state.app(of: pass)?.url == nil)
+                // With Foqos this also lifts the block, if it closed too early.
+                .disabled(!Variant.usesFoqos && store.state.app(of: pass)?.url == nil)
             Button("Finish early") { Task { await door.finish() } }
                 .buttonStyle(BigButton(kind: .soft))
         case .open:

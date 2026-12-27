@@ -83,6 +83,11 @@ private func state(asked reason: String, _ decision: CheckInRecord.Decision = .d
         #expect(state.checkIns.first?.decision == .allowed)
     }
 
+    @Test func repeatStaysShortWhenOnlyTheModelSawIt() {
+        let result = outcome([("Sam wrote", allow(10, isRepeat: true)), ("He changed the place", allow(10))])
+        guard case .allow(5, _) = result else { Issue.record("wrong"); return }
+    }
+
     @Test func repeatIsFoundLaterInTheTalkToo() {
         let state = state(asked: "Reply to Sam")
         guard case .allow(5, _) = outcome([("hi", ask), ("Reply to Sam", allow(9))], state: state) else {
