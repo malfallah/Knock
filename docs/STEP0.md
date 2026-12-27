@@ -25,6 +25,17 @@ not the real design yet.
 If a tool says it does not support your iOS version, stop there and note which
 tool and version. That is a result too.
 
+### Already using SideStore or LiveContainer?
+
+- **Install Time Coach as a real app, not inside LiveContainer.** iPhone does not
+  see apps inside LiveContainer as separate apps, so we expect its actions to be
+  missing in Shortcuts. The AI test can still be tried there.
+- For the same reason, a gated app must be a real app too.
+- A free Apple ID allows three sideloaded apps. LiveContainer counts as one.
+- "No valid pairing file": make a new one on the computer with
+  [idevice_pair](https://github.com/jkcoxson/idevice_pair), choose only **Remote
+  pairing**, and pick that file in SideStore.
+
 ## 2. Make the automations
 
 In **Shortcuts > Automation**, make two for Instagram. Choose **Run

@@ -10,7 +10,7 @@ or a no. Keeping your limits grows a tree.
 | Topic | Choice |
 |---|---|
 | Cost | Free: free Apple ID, no server, no paid AI |
-| Phone | iPhone 16 family, latest iOS (assumed iOS 27) |
+| Phone | iPhone 16 Pro, iOS 27.2.1 |
 | Language | English |
 | Blocking | Apple Shortcuts automations. No Foqos, no Family Controls |
 | AI | Apple's on-device Foundation Models |
@@ -202,5 +202,6 @@ Every step is checked before it is handed over:
 
 ## Still to confirm
 
-1. The exact iOS version (Settings > General > About)
-2. Windows or Linux, for the install guide
+1. Windows or Linux, for the install guide
+2. Whether the app can be installed next to the two other sideloaded apps (a
+   free Apple ID allows three)
