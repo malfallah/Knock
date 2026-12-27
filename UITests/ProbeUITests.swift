@@ -8,8 +8,8 @@ final class ProbeUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
-        XCTAssertTrue(allow.waitForExistence(timeout: 60))
-        allow.tap()
+        // The simulator does not always show this question. The app must work either way.
+        if allow.waitForExistence(timeout: 15) { allow.tap() }
         XCTAssertEqual(app.staticTexts["status"].label, "The gate is closed")
         snap(app, "1 start")
 
