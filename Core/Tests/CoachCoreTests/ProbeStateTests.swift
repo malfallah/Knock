@@ -144,6 +144,29 @@ private func at(_ seconds: TimeInterval) -> Date { t0.addingTimeInterval(seconds
         #expect(state.gateCount == 1)
         state.cameToFront(now: at(0.5))
         #expect(state.frontCount == 1)
+        _ = state.appOpened("Instagram", via: "test", now: at(0.9))
+        #expect(state.gateCount == 1)
+    }
+
+    @Test func doubleReportDuringPassKeepsVisit() {
+        var state = ProbeState(now: t0)
+        state.startPass(minutes: 1, now: t0)
+        _ = state.appOpened("Instagram", via: "test", now: at(1))
+        let second = state.appOpened("Instagram", via: "test", now: at(1.2))
+        #expect(!second)
+        #expect(!state.log.contains { $0.text.contains("never reported") })
+        let over = state.appClosed("Instagram", now: at(90))
+        #expect(over == 30)
+    }
+
+    @Test func doubleReportAcrossTheEndKeepsVisitAndGate() {
+        var state = ProbeState(now: t0)
+        state.startPass(minutes: 1, now: t0)
+        _ = state.appOpened("Instagram", via: "test", now: at(59.8))
+        let second = state.appOpened("Instagram", via: "test", now: at(60.2))
+        #expect(second)
+        let over = state.appClosed("Instagram", now: at(61))
+        #expect(over == 1)
     }
 
     @Test func quickRealOpeningsAreCountedApart() {

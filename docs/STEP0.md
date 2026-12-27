@@ -13,10 +13,12 @@ not the real design yet.
    consider making a separate one just for this.
    - **Windows:** [Sideloadly](https://sideloadly.io). Connect the phone by
      cable, drop in the `.ipa`, and start.
-   - **Linux:** [iloader](https://github.com/nab138/iloader) puts SideStore on
-     the phone. Then open the `.ipa` in SideStore.
+   - **Linux:** [iloader](https://github.com/nab138/iloader). Install `usbmuxd`,
+     connect the phone by cable, and use its option to import any IPA. You do
+     not need SideStore for this test.
 3. On the iPhone, trust your Apple ID in Settings > General > VPN & Device
    Management. Turn on Settings > Privacy & Security > Developer Mode.
+   Do both before opening the app.
 4. Open **Time Coach** and allow notifications. Write down the "Data kept
    since" date.
 
@@ -39,9 +41,9 @@ Every result appears in the app under "What happened". "Share the list" sends
 all of it.
 
 - [ ] **Gate:** tap "Set back to 0". Open Instagram 20 times and count yourself,
-      because an automation that never runs cannot be counted by the app. Swipe
-      Time Coach away before some tries, and restart the phone once. If iPhone
-      asks you anything on the way, that try failed.
+      starting with 3 tries. If iPhone asks you anything, stop and use the backup
+      below. An automation that never runs cannot be counted by the app. Swipe
+      Time Coach away before some tries, and restart the phone once.
 - [ ] **Flash:** record the screen once. How long is Instagram visible?
 - [ ] **Pass:** start a 2 minute pass. Instagram should open and stay open.
 - [ ] **End of pass:** stay past the end. The notification should appear. Close
@@ -52,8 +54,9 @@ all of it.
 - [ ] **One for several apps:** add TikTok and YouTube to the "Is Opened"
       automation, and use **Shortcut Input** as the App. The list shows what
       Shortcuts sent.
-- [ ] **After 7 days:** refresh the app. The "Data kept since" date must be the
-      same.
+- [ ] **After 7 days:** install again over the old app, with the same tool and
+      the same Apple ID. Do not delete the app first. The "Data kept since" date
+      must be the same.
 
 ## If the gate is not reliable
 

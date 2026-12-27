@@ -41,5 +41,10 @@ final class ProbeUITests: XCTestCase {
         shot.name = name
         shot.lifetime = .keepAlways
         add(shot)
+        // The same screen as text, so it can be read in the build log.
+        let text = XCTAttachment(string: app.debugDescription)
+        text.name = "\(name).txt"
+        text.lifetime = .keepAlways
+        add(text)
     }
 }

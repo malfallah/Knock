@@ -26,7 +26,7 @@ public struct ProbeState: Codable, Equatable, Sendable {
     /// A reaction slower than this was probably the person opening our app by hand.
     static let frontTimeLimit: TimeInterval = 3
     /// The same app opening again within this time is one opening reported twice.
-    static let doubleReportLimit: TimeInterval = 2
+    static let doubleReportLimit: TimeInterval = 1
     static let logLimit = 300
 
     public let createdAt: Date
@@ -41,9 +41,10 @@ public struct ProbeState: Codable, Equatable, Sendable {
     public private(set) var log: [LogEntry] = []
 
     private var visits: [String: Visit] = [:]
-    private var frontRequest: FrontRequest?
+    private var frontRequestedAt: Date?
+    private var lastOpening: Opening?
 
-    private struct FrontRequest: Codable, Equatable, Sendable {
+    private struct Opening: Codable, Equatable, Sendable {
         let app: String
         let date: Date
     }
@@ -57,22 +58,26 @@ public struct ProbeState: Codable, Equatable, Sendable {
     /// A gated app was opened. Returns true if our app must come to the front.
     public mutating func appOpened(_ shortcutText: String?, via route: String, now: Date) -> Bool {
         let key = Self.key(shortcutText)
-        if visits.removeValue(forKey: key) != nil {
+        let isDouble = lastOpening.map {
+            $0.app == key && (0..<Self.doubleReportLimit).contains(now.timeIntervalSince($0.date))
+        } ?? false
+        if isDouble {
+            note("\(key) reported twice, counted once (\(route))", now: now)
+        } else {
+            lastOpening = Opening(app: key, date: now)
+        }
+        if !isDouble, visits.removeValue(forKey: key) != nil {
             note("\(key) opened again, but its last closing was never reported", now: now)
         }
         if let pass, pass.isRunning(at: now) {
             visits[key] = Visit(passEnd: pass.end)
-            note("\(key) opened, pass running, stayed out of the way (\(route))", now: now)
+            if !isDouble { note("\(key) opened, pass running, stayed out of the way (\(route))", now: now) }
             return false
         }
+        if isDouble { return true }
         waitingApp = GatedApp(shortcutText: shortcutText)
-        if let frontRequest, frontRequest.app == key,
-           (0..<Self.doubleReportLimit).contains(now.timeIntervalSince(frontRequest.date)) {
-            note("\(key) reported twice, counted once (\(route))", now: now)
-            return true
-        }
         gateCount += 1
-        frontRequest = FrontRequest(app: key, date: now)
+        frontRequestedAt = now
         note("\(key) opened, no pass, gate closed (\(route))", now: now)
         return true
     }
@@ -98,9 +103,9 @@ public struct ProbeState: Codable, Equatable, Sendable {
 
     /// Our app is now on screen.
     public mutating func cameToFront(now: Date) {
-        guard let request = frontRequest else { return }
-        frontRequest = nil
-        let delay = now.timeIntervalSince(request.date)
+        guard let requested = frontRequestedAt else { return }
+        frontRequestedAt = nil
+        let delay = now.timeIntervalSince(requested)
         if (0...Self.frontTimeLimit).contains(delay) {
             frontCount += 1
             note("Our app came to the front \(Self.seconds(delay)) after the automation reached it", now: now)
@@ -111,7 +116,7 @@ public struct ProbeState: Codable, Equatable, Sendable {
 
     /// iPhone refused to show our app. Opening it by hand later must not count.
     public mutating func frontRefused(_ reason: String, now: Date) {
-        frontRequest = nil
+        frontRequestedAt = nil
         note("iPhone refused to bring our app to the front: \(reason)", now: now)
     }
 
@@ -139,7 +144,8 @@ public struct ProbeState: Codable, Equatable, Sendable {
     public mutating func resetCounts(now: Date) {
         gateCount = 0
         frontCount = 0
-        frontRequest = nil
+        frontRequestedAt = nil
+        lastOpening = nil
         note("Counts set back to 0", now: now)
     }
 

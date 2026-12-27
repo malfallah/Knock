@@ -66,15 +66,11 @@ jobs:
         run: |
           xcodebuild build-for-testing -project ScreenTimeCoach.xcodeproj -scheme ScreenTimeCoach \
             -destination "id=$SIMULATOR" -derivedDataPath build -quiet
-      - name: Wait until the simulator is calm
+      - name: Wait for the simulator
         run: |
           xcrun simctl bootstatus "$SIMULATOR"
-          for i in $(seq 20); do
-            load=$(sysctl -n vm.loadavg | awk '{print int($2)}')
-            echo "load $load"
-            if [ "$load" -lt 6 ]; then break; fi
-            sleep 15
-          done
+          # Right after the start the simulator is too busy to open an app in time.
+          sleep 120
       - name: Walk through the app
         run: |
           xcodebuild test-without-building -project ScreenTimeCoach.xcodeproj -scheme ScreenTimeCoach \
@@ -85,7 +81,7 @@ jobs:
         run: |
           xcrun xcresulttool get test-results tests --path result.xcresult
           xcrun xcresulttool export attachments --path result.xcresult --output-path shots
-          for f in shots/*.txt; do echo "::group::$f"; cat "$f"; echo "::endgroup::"; done
+          for f in shots/*.txt; do [ -e "$f" ] || continue; echo "::group::$f"; cat "$f"; echo "::endgroup::"; done
       - uses: actions/upload-artifact@v5
         if: always()
         with:
