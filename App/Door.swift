@@ -132,6 +132,9 @@ final class Door {
                 await start(grant.app, minutes: grant.minutes, isEmergency: grant.isEmergency)
             } else if case .running(let pass) = store.state.gate(at: Clock.now) {
                 await openApp(of: pass)
+            } else {
+                problem = "Opening Foqos took too long. Try again. Your pass was not used."
+                await lockIfNeeded()
             }
         case "locked":
             store.change { $0.setUnlocked(false, now: Clock.now.date) }
