@@ -1,4 +1,4 @@
-name: ScreenTimeCoach
+name: Knock
 options:
   bundleIdPrefix: app.screentimecoach
   deploymentTarget:
@@ -10,10 +10,10 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
-    MARKETING_VERSION: "1.0"
-    CURRENT_PROJECT_VERSION: "3"
-targetTemplates:
-  App:
+    MARKETING_VERSION: "2.0"
+    CURRENT_PROJECT_VERSION: "4"
+targets:
+  Knock:
     type: application
     platform: iOS
     sources: [App]
@@ -21,68 +21,34 @@ targetTemplates:
       - package: CoachCore
     settings:
       base:
+        # Kept from the first version, so the app replaces it and the
+        # automations in Shortcuts go on working.
+        PRODUCT_BUNDLE_IDENTIFIER: app.screentimecoach.gate
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
     info:
-      path: Generated/${target_name}.plist
+      path: Generated/Knock.plist
       properties:
-        CFBundleDisplayName: ${name}
+        CFBundleDisplayName: Knock
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        CFBundleURLTypes:
-          - CFBundleURLName: ${scheme}
-            CFBundleURLSchemes: ["${scheme}"]
         NSAlarmKitUsageDescription: An alarm rings when your time in an app is up.
         UIAppFonts: [Outfit-Regular.ttf, Outfit-SemiBold.ttf]
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-  UITests:
+  KnockTests:
     type: bundle.ui-testing
     platform: iOS
     sources: [UITests]
+    dependencies: [target: Knock]
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-targets:
-  # Works on its own.
-  TimeCoach:
-    templates: [App]
-    templateAttributes: {name: Time Coach, scheme: timecoach}
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.screentimecoach.gate
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-  # Uses Foqos as the lock.
-  TimeCoachFoqos:
-    templates: [App]
-    templateAttributes: {name: Coach + Foqos, scheme: timecoachfoqos}
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.screentimecoach.foqos
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIconFoqos
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) FOQOS
-  TimeCoachTests:
-    templates: [UITests]
-    dependencies: [target: TimeCoach]
-    settings:
-      base:
         PRODUCT_BUNDLE_IDENTIFIER: app.screentimecoach.gate.uitests
-  TimeCoachFoqosTests:
-    templates: [UITests]
-    dependencies: [target: TimeCoachFoqos]
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.screentimecoach.foqos.uitests
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) FOQOS
 schemes:
-  TimeCoach:
+  Knock:
     build:
-      targets: {TimeCoach: all, TimeCoachTests: [test]}
+      targets: {Knock: all, KnockTests: [test]}
     test:
       debugEnabled: false
-      targets: [TimeCoachTests]
-  TimeCoachFoqos:
-    build:
-      targets: {TimeCoachFoqos: all, TimeCoachFoqosTests: [test]}
-    test:
-      debugEnabled: false
-      targets: [TimeCoachFoqosTests]
+      targets: [KnockTests]

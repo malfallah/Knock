@@ -6,7 +6,7 @@ private func outcome(
     _ answers: [(String, Answer)], state: CoachState = newState(), most: Int = 10
 ) -> Conversation.Outcome? {
     var talk = Conversation(app: instagram)
-    for (reason, answer) in answers { talk.add(reason, answer: answer, state: state, maxMinutes: most) }
+    for (reason, answer) in answers { talk.add(reason, answer: answer, state: state, maxMinutes: most, now: at(10, 13).date) }
     return talk.outcome
 }
 
@@ -72,11 +72,11 @@ private func state(asked reason: String, _ decision: CheckInRecord.Decision = .d
     @Test func ownEarlierTurnsAreNotARepeat() {
         var state = newState()
         var talk = Conversation(app: instagram)
-        talk.add("Reply to Sam", answer: ask, state: state, maxMinutes: 10)
+        talk.add("Reply to Sam", answer: ask, state: state, maxMinutes: 10, now: at(10, 13).date)
         state.remember(talk.record(now: at(10, 12).date)!, now: at(10, 12))
         let text = Briefing.text(for: talk, reason: "Dinner", state: state, maxMinutes: 10, now: at(10, 12))
         #expect(text.contains("Nothing was asked before today"))
-        talk.add("Dinner", answer: allow(8), state: state, maxMinutes: 10)
+        talk.add("Dinner", answer: allow(8), state: state, maxMinutes: 10, now: at(10, 13).date)
         #expect(talk.outcome == .allow(minutes: 8, "Fair."))
         state.remember(talk.record(now: at(10, 12).date)!, now: at(10, 12))
         #expect(state.checkIns.count == 1)
@@ -129,9 +129,9 @@ private func state(asked reason: String, _ decision: CheckInRecord.Decision = .d
     @Test func recordsWhatHappened() {
         var talk = Conversation(app: instagram)
         #expect(talk.record(now: at(10, 12).date) == nil)
-        talk.add("a", answer: ask, state: newState(), maxMinutes: 10)
+        talk.add("a", answer: ask, state: newState(), maxMinutes: 10, now: at(10, 13).date)
         #expect(talk.record(now: at(10, 12).date)?.decision == .unfinished)
-        talk.add("b", answer: allow(4), state: newState(), maxMinutes: 10)
+        talk.add("b", answer: allow(4), state: newState(), maxMinutes: 10, now: at(10, 13).date)
         let record = talk.record(now: at(10, 12).date)
         #expect(record?.decision == .allowed)
         #expect(record?.minutes == 4)
@@ -149,7 +149,7 @@ private func state(asked reason: String, _ decision: CheckInRecord.Decision = .d
             for: Conversation(app: reddit), reason: "Read news", state: state, maxMinutes: 10, now: at(10, 13)
         )
         #expect(text.contains("App: Reddit"))
-        #expect(text.contains("25 minutes, 2 passes"))
+        #expect(text.contains("Left today: 2 passes"))
         #expect(text.contains("Reason: Reply to Sam. Decision: allowed 5 minutes, stayed too long."))
         #expect(text.contains("stayed too long in an app earlier"))
         #expect(text.contains("Person: Read news"))
@@ -190,7 +190,7 @@ private func state(asked reason: String, _ decision: CheckInRecord.Decision = .d
 
     @Test func forcesADecisionInTheEnd() {
         var talk = Conversation(app: reddit)
-        for _ in 0..<2 { talk.add("a", answer: ask, state: newState(), maxMinutes: 10) }
+        for _ in 0..<2 { talk.add("a", answer: ask, state: newState(), maxMinutes: 10, now: at(10, 13).date) }
         let text = Briefing.text(for: talk, reason: "b", state: newState(), maxMinutes: 10, now: at(10, 12))
         #expect(text.contains("You must decide now"))
         #expect(text.contains("You: Checking what?"))

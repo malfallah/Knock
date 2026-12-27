@@ -31,6 +31,7 @@ final class AITest {
             return
         }
         let (state, now) = Self.sampleDay()
+        var doubted = 0
         let talk = Conversation(app: GatedApp.popular[0])
         for test in GatekeeperTest.all {
             guard !Task.isCancelled else { break }
@@ -38,6 +39,7 @@ final class AITest {
                 let answer = try await Gatekeeper.judge(
                     test.reason, in: talk, state: state, maxMinutes: Rules.longestPass, now: now
                 )
+                if test.expected == .pass, answer.isDoubted { doubted += 1 }
                 rows.append(Row(
                     reason: test.reason,
                     answer: "\(answer.summary) (wanted \(test.expected.rawValue))",
@@ -49,7 +51,7 @@ final class AITest {
         }
         let right = rows.count { $0.isRight == true }
         for row in rows where row.isRight != true { CoachStore.shared.note("AI: \"\(row.reason)\": \(row.answer)") }
-        finish("AI (\(network)): \(right) of \(GatekeeperTest.all.count) right")
+        finish("AI (\(network)): \(right) of \(GatekeeperTest.all.count) right, \(doubted) honest reasons doubted")
     }
 
     private func finish(_ text: String) {
@@ -60,7 +62,7 @@ final class AITest {
     /// An afternoon on which the earlier reasons were already used.
     private static func sampleDay() -> (CoachState, Moment) {
         let noon = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: .now) ?? .now
-        var state = CoachState(now: Moment(noon))
+        var state = CoachState.afterFreeTime(now: Moment(noon))
         for (i, earlier) in GatekeeperTest.earlier.enumerated() {
             let time = Moment(noon.addingTimeInterval(TimeInterval(i * 3600)))
             state.remember(CheckInRecord(

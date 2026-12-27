@@ -1,7 +1,7 @@
 import CoachCore
 import SwiftUI
 
-/// The door, and the one thing to do now.
+/// How things stand, and the one thing to do now.
 struct HomeScreen: View {
     let gate: Gate
     let now: Moment
@@ -9,35 +9,28 @@ struct HomeScreen: View {
 
     private let store = CoachStore.shared
     private let door = Door.shared
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        if case .running(let pass) = gate { inside(pass) } else { outside }
+    }
+
+    // MARK: At the door
+
+    private var outside: some View {
         Page(background: isNight ? .night : .sand, ink: isNight ? .sand : .ink) {
-            if pass == nil {
-                Button("Tree") { go(.tree) }
-                Spacer()
-                Button("Rules") { go(.rules) }
-            }
+            Button("Tree") { go(.tree) }
+            Spacer()
+            Button("Settings") { go(.settings) }
         } content: {
             VStack(spacing: 0) {
                 Spacer(minLength: 8)
-                DoorDrawing(view: view, openness: pass == nil ? 0 : 1, growth: store.state.tree?.growth ?? 0)
-                    .animation(reduceMotion ? nil : .smooth(duration: 1.2), value: pass?.id)
-                    .accessibilityElement()
-                    .accessibilityLabel(doorLabel)
-                Spacer(minLength: 24)
-                Text(title)
-                    .font(.heading)
-                    .contentTransition(.numericText())
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("title")
-                Text(detail)
-                    .foregroundStyle(isNight ? .sand : Color.muted)
-                    .padding(.top, 8)
-                    .accessibilityIdentifier("detail")
-                if let problem = store.storageProblem {
-                    Text(problem).padding(.top, 8)
+                picture.frame(maxHeight: 330)
+                Spacer(minLength: 20)
+                if !store.state.settings.userName.isEmpty {
+                    Text("Hi \(store.state.settings.userName)").foregroundStyle(isNight ? .soft : Color.muted).padding(.bottom, 2)
                 }
+                headline(title, detail, color: isNight ? .soft : .muted)
+                if let problem { warning(problem) }
             }
             .multilineTextAlignment(.center)
             .padding(.horizontal, 28)
@@ -49,81 +42,151 @@ struct HomeScreen: View {
     }
 
     @ViewBuilder
-    private var buttons: some View {
-        if door.needsLock {
-            Button("Lock with Foqos") { Task { await door.lockIfNeeded() } }
-                .buttonStyle(BigButton(kind: isNight ? .outline : .soft))
-        }
+    private var picture: some View {
         switch gate {
-        case .running(let pass):
-            Button("Open \(pass.app)") { Task { await door.reopen(pass) } }
-                // With Foqos this also lifts the block, if it closed too early.
-                .disabled(!Variant.usesFoqos && store.state.app(of: pass)?.url == nil)
-            Button("Finish early") { Task { await door.finish() } }
-                .buttonStyle(BigButton(kind: .soft))
-        case .open:
-            Button("Check in") { checkIn() }
-                .buttonStyle(BigButton())
-                .disabled(door.isOpening)
-        case .waiting, .done:
-            EmergencyButton()
-            Button("See your tree") { go(.tree) }
-                .buttonStyle(BigButton(kind: .soft))
-        case .bedtime:
-            EmergencyButton().buttonStyle(BigButton(kind: .outline))
+        case .free(let left):
+            Window(
+                sunHeight: left / Double(max(1, store.state.settings.freeMinutes * 60)),
+                growth: store.state.tree?.growth ?? 0
+            )
+            .accessibilityElement()
+            .accessibilityLabel("An open keyhole with sunny hills behind it")
+        case .open: Knox(showsLock: true)
+        case .bedtime: Knox(mood: .asleep, tint: .nightFrame)
+        default: Knox(mood: .asleep)
         }
     }
 
-    private func checkIn() {
+    private func headline(_ title: String, _ detail: String, color: Color) -> some View {
+        Group {
+            Text(title)
+                .font(.heading)
+                .contentTransition(.numericText())
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("title")
+            Text(detail)
+                .foregroundStyle(color)
+                .padding(.top, 8)
+                .accessibilityIdentifier("detail")
+        }
+    }
+
+    @ViewBuilder
+    private var buttons: some View {
+        switch gate {
+        case .open:
+            Button("Knock") { knock() }.buttonStyle(BigButton())
+        case .free:
+            Button("See your tree") { go(.tree) }.buttonStyle(BigButton(kind: .soft))
+        case .bedtime:
+            EmergencyButton().buttonStyle(BigButton(kind: .outline))
+        default:
+            EmergencyButton()
+            Button("See your tree") { go(.tree) }.buttonStyle(BigButton(kind: .soft))
+        }
+    }
+
+    private func knock() {
         let state = store.state
         let last = state.pass.flatMap { state.app(of: $0) }
         if let app = state.waitingApp ?? state.apps.first(where: { $0 == last }) ?? state.apps.first {
             go(.checkIn(app))
         } else {
-            go(.apps)
+            go(.edit(.apps))
         }
-    }
-
-    private var pass: Pass? {
-        if case .running(let pass) = gate { pass } else { nil }
     }
 
     private var isNight: Bool {
         if case .bedtime = gate { true } else { false }
     }
 
-    private var view: DoorDrawing.View {
-        guard !isNight else { return .night }
-        guard let pass else { return .day(sunHeight: 0.6) }
-        return .day(sunHeight: pass.end.timeIntervalSince(now.date) / pass.end.timeIntervalSince(pass.start))
-    }
-
-    private var doorLabel: String {
-        isNight ? "Night sky with a moon through an arch"
-            : pass == nil ? "A closed door"
-            : (store.state.tree?.growth ?? 0) > 0 ? "An open door with your tree behind it" : "An open door"
-    }
-
     private var title: String {
         switch gate {
-        case .running(let pass): count(Int((pass.end.timeIntervalSince(now.date) / 60).rounded(.up)), "minute") + " left"
-        case .open: count(store.state.minutesLeft, "minute") + " left"
-        case .waiting(let date): "Closed until \(date.clock)"
-        case .done(let date), .bedtime(let date): "Closed until \(date.clock)"
+        case .free(let left): hours(Int((left / 60).rounded(.up))) + " left"
+        case .open: count(store.state.passesLeft, "pass", "passes") + " left"
+        case .waiting(let date), .done(let date), .bedtime(let date): "Closed until \(date.clock)"
+        case .running: ""
         }
     }
 
     private var detail: String {
         switch gate {
-        case .running(let pass):
-            store.state.app(of: pass)?.url == nil
-                ? "Open \(pass.app) yourself now" : "The sun sets when your pass ends"
-        case .open(let most):
-            "\(count(store.state.passesLeft, "pass", "passes")), up to \(count(most, "minute"))\(store.state.passesLeft == 1 ? "" : " each")"
-        case .waiting:
-            "A short rest between passes. \(count(store.state.passesLeft, "pass", "passes")) left."
+        case .free: "Your free time today. No need to knock."
+        case .open(let most): "Your free time is used up. Up to \(count(most, "minute"))\(store.state.passesLeft == 1 ? "" : " each")."
+        case .waiting: "A short rest between passes. \(count(store.state.passesLeft, "pass", "passes")) left."
         case .done: "That was enough for today."
-        case .bedtime: "No passes at night. Sleep well."
+        case .bedtime: "\(store.state.settings.keeperName) is asleep. You should be too."
+        case .running: ""
+        }
+    }
+
+    // MARK: Problems
+
+    private struct Problem {
+        let text: String
+        var step: SetupStep?
+    }
+
+    private var problem: Problem? {
+        if let text = store.storageProblem { return Problem(text: text) }
+        if let signal = door.signal, signal != .alarm {
+            return Problem(text: "Alarms are off, so nothing rings when your time is up.", step: .alarm)
+        }
+        return switch store.state.doorProblem {
+        case .neverOpened: Problem(text: "Your door is not connected yet.", step: .door)
+        case .neverClosed: Problem(text: "I can't see yet when you close an app.", step: .door)
+        case .closingWrong: Problem(text: "One automation is set up wrong.", step: .door)
+        case nil: nil
+        }
+    }
+
+    private func warning(_ problem: Problem) -> some View {
+        Button {
+            if let step = problem.step { go(.edit(step)) }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Color.alert)
+                Text(problem.text).multilineTextAlignment(.leading)
+                if problem.step != nil { Text("Fix").font(.label) }
+            }
+            .foregroundStyle(Color.ink)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(Color.field, in: .rect(cornerRadius: 22))
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 16)
+        .accessibilityIdentifier("warning")
+    }
+
+    // MARK: Inside
+
+    private func inside(_ pass: Pass) -> some View {
+        let app = store.state.app(of: pass)
+        let left = pass.end.timeIntervalSince(now.date)
+        return Page(background: .clear, ink: .white) {} content: {
+            VStack(spacing: 0) {
+                Spacer(minLength: 200)
+                headline(
+                    count(Int((left / 60).rounded(.up)), "minute") + " left",
+                    app?.url == nil ? "Open \(pass.app) yourself now." : "The sun sets when your pass ends.",
+                    color: .soft
+                )
+            }
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 28)
+            .padding(.bottom, 12)
+        } bottom: {
+            if let app, app.url != nil {
+                Button("Open \(pass.app)") { Task { await door.show(app) } }.buttonStyle(BigButton(kind: .soft))
+            }
+            Button("Finish early") { store.change { $0.finishPass(now: Clock.now.date) } }
+                .buttonStyle(BigButton(kind: .outline))
+        }
+        .background {
+            Scenery(sunHeight: left / pass.end.timeIntervalSince(pass.start), growth: store.state.tree?.growth ?? 0)
+                .ignoresSafeArea()
+                .accessibilityHidden(true)
         }
     }
 }
@@ -139,12 +202,11 @@ struct EmergencyButton: View {
     var body: some View {
         if store.state.hasEmergencyPass, !store.state.apps.isEmpty {
             Button("Emergency pass, 1 left") { isAsking = true }
-                .disabled(door.isOpening)
                 .confirmationDialog("Use your emergency pass?", isPresented: $isAsking, titleVisibility: .visible) {
                     ForEach(store.state.apps) { app in
                         Button("Open \(app.name)") {
                             whenOpened()
-                            Task { await door.open(app, minutes: Rules.emergencyMinutes, isEmergency: true) }
+                            door.open(app, minutes: Rules.emergencyMinutes, isEmergency: true)
                         }
                     }
                 } message: {

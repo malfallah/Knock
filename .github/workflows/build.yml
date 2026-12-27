@@ -1,7 +1,7 @@
 name: Build
 on:
   push:
-    paths-ignore: ["**.md"]
+    paths-ignore: ["**.md", "site/**", "docs/**", ".github/workflows/site.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,7 +17,6 @@ jobs:
       - uses: actions/checkout@v5
       - run: swift test --package-path Core -Xswiftc -warnings-as-errors
 
-  # Mac machines are scarce, so one job does both apps.
   ipa:
     runs-on: xcode-27
     timeout-minutes: 30
@@ -27,40 +26,27 @@ jobs:
       - name: Build without signing
         run: |
           set -o pipefail
-          for app in TimeCoach TimeCoachFoqos; do
-            xcodebuild build -project ScreenTimeCoach.xcodeproj -scheme "$app" \
-              -configuration Release -destination "generic/platform=iOS" \
-              -derivedDataPath build CODE_SIGNING_ALLOWED=NO | tee "$app.log"
-          done
-          if grep -E "(^|[^a-z])warning:" ./*.log; then echo "The build has warnings"; exit 1; fi
-      - name: Pack and check the .ipa files
+          xcodebuild build -project Knock.xcodeproj -scheme Knock \
+            -configuration Release -destination "generic/platform=iOS" \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO | tee build.log
+          if grep -E "(^|[^a-z])warning:" build.log; then echo "The build has warnings"; exit 1; fi
+      - name: Pack and check the .ipa file
         run: |
-          pack() {
-            app="build/Build/Products/Release-iphoneos/$1.app"
-            test -d "$app/Metadata.appintents"
-            grep -o -E '"(GateIntent|GateStatusIntent|GuardIntent|LeaveIntent|LockedIntent)"' "$app/Metadata.appintents/extract.actionsdata" | sort -u | tee intents.txt
-            test "$(wc -l < intents.txt)" -eq "$2"
-            lipo -archs "$app/$1" | grep -x arm64
-            test -f "$app/Outfit-Regular.ttf"
-            test -f "$app/Outfit-SemiBold.ttf"
-            # The switches for the walkthrough must not be in the app for the phone.
-            if strings "$app/$1" | grep COACH_; then exit 1; fi
-            plutil -p "$app/Info.plist"
-            mkdir -p "$1/Payload"
-            cp -R "$app" "$1/Payload/"
-            (cd "$1" && zip -qry "$1.ipa" Payload && unzip -l "$1.ipa")
-          }
-          pack TimeCoach 4
-          pack TimeCoachFoqos 5
+          app=build/Build/Products/Release-iphoneos/Knock.app
+          test -d "$app/Metadata.appintents"
+          grep -o -E '"(GateIntent|GateStatusIntent|GuardIntent|LeaveIntent)"' "$app/Metadata.appintents/extract.actionsdata" | sort -u | tee intents.txt
+          test "$(wc -l < intents.txt)" -eq 4
+          lipo -archs "$app/Knock" | grep -x arm64
+          for file in Outfit-Regular.ttf Outfit-SemiBold.ttf knock.wav yes.wav no.wav key.wav open.wav doubt.wav; do test -f "$app/$file"; done
+          # The switches for the walkthrough must not be in the app for the phone.
+          if strings "$app/Knock" | grep COACH_; then exit 1; fi
+          plutil -p "$app/Info.plist"
+          mkdir Payload && cp -R "$app" Payload/
+          zip -qry Knock.ipa Payload && unzip -l Knock.ipa
       - uses: actions/upload-artifact@v5
         with:
-          name: TimeCoach-ipa
-          path: TimeCoach/TimeCoach.ipa
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v5
-        with:
-          name: TimeCoachFoqos-ipa
-          path: TimeCoachFoqos/TimeCoachFoqos.ipa
+          name: Knock-ipa
+          path: Knock.ipa
           if-no-files-found: error
 
   walkthrough:
@@ -81,38 +67,29 @@ jobs:
           xcrun simctl boot "$id"
       - name: Build for the simulator
         run: |
-          for app in TimeCoach TimeCoachFoqos; do
-            xcodebuild build-for-testing -project ScreenTimeCoach.xcodeproj -scheme "$app" \
-              -destination "id=$SIMULATOR" -derivedDataPath build -quiet
-          done
+          xcodebuild build-for-testing -project Knock.xcodeproj -scheme Knock \
+            -destination "id=$SIMULATOR" -derivedDataPath build -quiet
       - name: Wait for the simulator
         run: |
           xcrun simctl bootstatus "$SIMULATOR"
           # Right after the start the simulator is too busy to open an app in time.
           sleep 120
-      - name: Walk through both apps
+      - name: Walk through the app
         run: |
-          failed=0
-          for app in TimeCoach TimeCoachFoqos; do
-            xcodebuild test-without-building -project ScreenTimeCoach.xcodeproj -scheme "$app" \
-              -destination "id=$SIMULATOR" -derivedDataPath build -resultBundlePath "$app.xcresult" \
-              -collect-test-diagnostics never -quiet || failed=1
-          done
-          exit $failed
+          xcodebuild test-without-building -project Knock.xcodeproj -scheme Knock \
+            -destination "id=$SIMULATOR" -derivedDataPath build -resultBundlePath Knock.xcresult \
+            -collect-test-diagnostics never -quiet
       - name: Show results and collect screenshots
         if: always()
         run: |
-          for app in TimeCoach TimeCoachFoqos; do
-            echo "RESULTS $app"
-            xcrun xcresulttool get test-results tests --path "$app.xcresult"
-            xcrun xcresulttool export attachments --path "$app.xcresult" --output-path "shots/$app"
-            cat "shots/$app/manifest.json"
-            # Small copies as text, so the screens can be checked from the log alone.
-            for f in "shots/$app"/*.png; do
-              [ -e "$f" ] || continue
-              sips -Z 640 -s format jpeg -s formatOptions 45 "$f" --out small.jpg >/dev/null
-              echo "SHOT $app/$(basename "$f") $(base64 -i small.jpg | tr -d '\n')"
-            done
+          xcrun xcresulttool get test-results tests --path Knock.xcresult
+          xcrun xcresulttool export attachments --path Knock.xcresult --output-path shots
+          cat shots/manifest.json
+          # Small copies as text, so the screens can be checked from the log alone.
+          for f in shots/*.png; do
+            [ -e "$f" ] || continue
+            sips -Z 1000 -s format jpeg -s formatOptions 60 "$f" --out small.jpg >/dev/null
+            echo "SHOT Knock/$(basename "$f") $(base64 -i small.jpg | tr -d '\n')"
           done
       - uses: actions/upload-artifact@v5
         if: always()

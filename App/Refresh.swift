@@ -24,7 +24,7 @@ enum Refresh {
         let left = expiry.addingTimeInterval(-86_400).timeIntervalSinceNow
         guard left > 0 else { return }
         let content = UNMutableNotificationContent()
-        content.title = "Refresh \(Variant.name)"
+        content.title = "Refresh Knock"
         content.body = "It stops opening tomorrow. Refresh it in the app you installed it with. Your tree stays."
         content.sound = .default
         try? await center.add(UNNotificationRequest(

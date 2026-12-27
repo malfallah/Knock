@@ -9,18 +9,17 @@ import Testing
         #expect(at(11, 0, 0).day == at(10, 23, 59).day)
     }
 
-    @Test func bedtimeCrossesMidnight() {
-        #expect(!at(10, 22, 29).isBedtime)
-        #expect(at(10, 22, 30).isBedtime)
-        #expect(at(11, 3).isBedtime)
-        #expect(at(11, 6, 29).isBedtime)
-        #expect(!at(11, 6, 30).isBedtime)
-    }
-
-    @Test func nextMorning() {
-        #expect(at(10, 12).nextMorning == at(11, 6, 30).date)
-        #expect(at(10, 23).nextMorning == at(11, 6, 30).date)
-        #expect(at(11, 2).nextMorning == at(11, 6, 30).date)
+    @Test func nightCrossesMidnightOrNot() {
+        for (night, inside, outside) in [
+            (Night.standard, [1350, 1439, 0, 389], [390, 1349, 720]),
+            (Night(start: 60, end: 540), [60, 539], [59, 540, 1439]),
+        ] {
+            for minute in inside { #expect(night.contains(minute)) }
+            for minute in outside { #expect(!night.contains(minute)) }
+            #expect(night.length == 480)
+        }
+        #expect(!Night(start: 60, end: 60).isAllowed)
+        #expect(!Night(start: 60, end: 59).isAllowed)
     }
 
     @Test(arguments: ["America/New_York", "Asia/Tokyo", "Pacific/Auckland", "Pacific/Honolulu", "Asia/Kolkata", "UTC"])
@@ -61,7 +60,6 @@ import Testing
             #expect(pass != nil)
         }
         #expect(state.passesLeft == 0)
-        #expect(state.minutesLeft == 24)
         #expect(state.gate(at: at(10, 15)) == .done(until: at(11, 6, 30).date))
         let fourth = state.startPass(for: instagram, minutes: 2, now: at(10, 15))
         #expect(fourth == nil)
@@ -88,11 +86,10 @@ import Testing
         #expect(state.gate(at: at(10, 22, 18)) == .done(until: at(11, 6, 30).date))
     }
 
-    @Test func finishingEarlyGivesMinutesBack() {
+    @Test func finishingEarlyStartsTheWait() {
         var state = newState()
         state.startPass(for: instagram, minutes: 10, now: at(10, 12))
         state.finishPass(now: at(10, 12, 3, 20).date)
-        #expect(state.minutesLeft == 26)
         #expect(state.passesLeft == 2)
         #expect(state.gate(at: at(10, 12, 4)) == .waiting(until: at(10, 12, 18, 20).date))
     }
@@ -130,7 +127,6 @@ import Testing
         #expect(!state.hasEmergencyPass)
         #expect(!state.isTodayKept)
         #expect(state.passesLeft == 3)
-        #expect(state.minutesLeft == 30)
         let again = state.startPass(for: instagram, minutes: 5, isEmergency: true, now: at(11, 2))
         #expect(again == nil)
     }
@@ -191,7 +187,7 @@ import Testing
         state.startPass(for: instagram, minutes: 5, isEmergency: true, now: at(14, 1, 58, month: 3))
         #expect(state.pass?.end == at(14, 1, 58, month: 3).date.addingTimeInterval(300))
         #expect(at(14, 6, 30, month: 3).day == at(13, 12, month: 3).day + 1)
-        #expect(at(14, 1, 58, month: 3).nextMorning == at(14, 6, 30, month: 3).date)
+        #expect(state.gate(at: at(14, 3, 10, month: 3)) == .bedtime(until: at(14, 6, 30, month: 3).date))
     }
 }
 

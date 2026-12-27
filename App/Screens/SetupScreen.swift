@@ -1,127 +1,632 @@
 import CoachCore
 import SwiftUI
 
-/// What the person has to do once, because iPhone does not let an app do it.
+/// The choices, one on each screen. The settings open the same screens later.
+enum SetupStep: Int, CaseIterable {
+    case welcome, names, apps, time, night, alarm, door, done
+
+    static let key = "setupStep"
+    static let numbered: [SetupStep] = [.names, .apps, .time, .night, .alarm, .door]
+}
+
+/// What is typed or turned before it is saved.
+struct Draft: Equatable {
+    var userName: String
+    var keeperName: String
+    var minutes: Int
+    var night: Night
+
+    @MainActor
+    init() {
+        let settings = CoachStore.shared.state.settings
+        userName = settings.userName
+        keeperName = settings.keeperName
+        minutes = settings.freeMinutes
+        night = settings.nextNight ?? settings.night
+    }
+
+    @MainActor
+    func save(_ step: SetupStep) {
+        CoachStore.shared.change { state in
+            switch step {
+            case .names:
+                state.setUserName(userName)
+                state.setKeeperName(keeperName)
+            case .time: state.setFreeMinutes(minutes, now: Clock.now.date)
+            case .night: state.setNight(night)
+            default: break
+            }
+        }
+    }
+}
+
+/// The first start. It remembers the step, because the way leads through Shortcuts.
 struct SetupScreen: View {
-    @Binding var didSetUp: Bool
     let go: (RootScreen.Place) -> Void
 
     private let store = CoachStore.shared
-    @Environment(\.openURL) private var openURL
+    private let door = Door.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(SetupStep.key) private var saved = 0
+    @State private var draft = Draft()
+    /// A choice opened from the last screen leads back there.
+    @State private var isChanging = false
+
+    private var step: SetupStep { SetupStep(rawValue: saved) ?? .welcome }
 
     var body: some View {
-        Page {
-            if didSetUp { Button("Back") { go(.rules) }.buttonStyle(LinkButton(color: .ink)) }
-            Spacer()
-            Button("Check-up") { go(.checkUp) }.buttonStyle(LinkButton())
-        } content: {
-            VStack(alignment: .leading, spacing: 26) {
-                Text("Set up once")
+        switch step {
+        case .welcome: welcome
+        case .done: summary
+        default:
+            StepPage(step: step, draft: $draft) {
+                Button("Back") { move(to: isChanging ? .done : SetupStep(rawValue: saved - 1) ?? .welcome) }
+                Spacer()
+                dots
+                Spacer()
+                // As wide as the other side, so the dots are in the middle.
+                Button("Back") {}.hidden()
+            } bottom: {
+                Button(nextTitle, action: next)
+                    .buttonStyle(BigButton(kind: step == .night ? .outline : .main))
+                    .disabled((step == .apps && store.state.apps.isEmpty) || (step == .night && !draft.night.isAllowed))
+            }
+            .id(step)
+            .transition(.opacity)
+        }
+    }
+
+    private var nextTitle: String {
+        if isChanging { return "Done" }
+        return switch step {
+        case .alarm where door.signal != .alarm: "Next without alarms"
+        case .door where store.state.doorProblem != nil: "Do this later"
+        default: "Next"
+        }
+    }
+
+    private func next() {
+        draft.save(step)
+        move(to: isChanging ? .done : SetupStep(rawValue: saved + 1) ?? .done)
+    }
+
+    private func move(to next: SetupStep) {
+        withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) {
+            if next == .done { isChanging = false }
+            // Going back does not keep what was not saved.
+            draft = Draft()
+            saved = next.rawValue
+        }
+    }
+
+    private var dots: some View {
+        HStack(spacing: 7) {
+            ForEach(SetupStep.numbered, id: \.self) { other in
+                Capsule()
+                    .fill(
+                        other.rawValue > step.rawValue ? (step == .night ? Color.nightFrame : .soft)
+                            : step == .night ? .sun : .forest
+                    )
+                    .frame(width: other == step ? 24 : 8, height: 8)
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel("Step \(step.rawValue) of \(SetupStep.numbered.count)")
+    }
+
+    private var welcome: some View {
+        Page {} content: {
+            VStack(spacing: 10) {
+                Spacer(minLength: 8)
+                Knox().frame(maxHeight: 300)
+                Spacer(minLength: 8)
+                Text("Hi, I'm Knox.")
                     .font(.heading)
-                    .padding(.top, 12)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("title")
-                ForEach(Array(steps.enumerated()), id: \.offset) { i, step in view(step, number: i + 1) }
+                Text("Your apps are free for a while each day. After that, you knock and tell me why.")
+                    .font(.lead)
+                    .foregroundStyle(Color.muted)
+            }
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 28)
+            .padding(.bottom, 16)
+        } bottom: {
+            Button("Start") {
+                Sounds.play(.knock)
+                move(to: .names)
+            }
+            .buttonStyle(BigButton())
+        }
+    }
+
+    private var summary: some View {
+        let state = store.state
+        return Page {} content: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(state.settings.userName.isEmpty ? "You're all set" : "You're all set, \(state.settings.userName)")
+                    .font(.heading)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("title")
+                Text("Tap anything to change it.").foregroundStyle(Color.muted).padding(.bottom, 14)
+                Card {
+                    choice("Gatekeeper", state.settings.keeperName, .names)
+                    choice("Apps", state.apps.map(\.name).formatted(), .apps)
+                    choice("Free time", hours(state.settings.freeMinutes) + " a day", .time)
+                    choice("Bedtime", state.settings.night.text, .night)
+                    choice("Alarm", door.signal == .alarm ? "On" : "Off", .alarm)
+                    choice("Door", state.doorProblem == nil ? "Working" : "Not finished", .door)
+                }
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 28)
+            .padding(.horizontal, 24)
+            .padding(.top, 8)
         } bottom: {
-            Button("Done") {
-                didSetUp = true
+            Button("Close the door") {
+                Sounds.play(.key)
+                store.change { $0.finishSetup(now: Clock.now) }
+                saved = 0
                 go(.home)
             }
             .buttonStyle(BigButton())
         }
     }
 
-    private struct Step {
-        let title: String
-        var lines: [String] = []
-        var button: (title: String, action: () -> Void)?
-        /// Nil when the app cannot tell.
-        var isDone: Bool?
+    private func choice(_ title: String, _ value: String, _ step: SetupStep) -> some View {
+        SettingRow(title: title, value: value) {
+            isChanging = true
+            draft = Draft()
+            withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) { saved = step.rawValue }
+        }
     }
+}
 
-    private func view(_ step: Step, number: Int) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 14) {
-            Group {
-                if step.isDone == true {
-                    Image(systemName: "checkmark").font(.title3.weight(.bold)).accessibilityLabel("Done")
-                } else {
-                    Text("\(number)").font(.number(26))
+/// One choice, opened from the settings.
+struct EditScreen: View {
+    let step: SetupStep
+    let go: (RootScreen.Place) -> Void
+
+    @State private var draft = Draft()
+    @State private var original = Draft()
+
+    var body: some View {
+        StepPage(step: step, draft: $draft) {
+            Button("Back") { go(.settings) }
+            Spacer()
+        } bottom: {
+            if [.names, .time, .night].contains(step) {
+                Button("Save") {
+                    draft.save(step)
+                    go(.settings)
                 }
-            }
-            .foregroundStyle(Color.forest)
-            .frame(width: 30, alignment: .leading)
-            VStack(alignment: .leading, spacing: 8) {
-                Text(step.title).font(.button)
-                ForEach(step.lines, id: \.self) { Text($0).foregroundStyle(Color.muted) }
-                if let button = step.button {
-                    Button(button.title, action: button.action)
-                        .buttonStyle(LinkButton(color: .forest))
-                        .fontWeight(.semibold)
-                        .padding(.leading, -10)
-                }
+                .buttonStyle(BigButton(kind: step == .night ? .outline : .main))
+                .disabled(draft == original || !draft.night.isAllowed)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
+}
 
-    private var steps: [Step] {
-        let shortcuts = ("Open Shortcuts", { open("shortcuts://") })
-        var steps = [
-            Step(title: "Choose your apps", button: ("Choose apps", { go(.apps) })),
-            Step(
-                title: "Allow alarms and notifications",
-                lines: ["The alarm rings when your time is up."],
-                button: ("Allow", { Task { await EndSignal.askPermission(); await Refresh.remind() } })
-            ),
-        ]
-        if Variant.usesFoqos {
-            steps.append(Step(
-                title: "Make a profile in Foqos",
-                lines: [
-                    "Install Foqos from the App Store, allow Screen Time, and add a profile with the same apps. Choose Manual.",
-                    "Schedule: every day, 6:30 AM to 6:25 AM.",
-                    "Allow Timed Breaks: on, 50 minutes. Allow Multiple Breaks: on.",
-                    "Prevent App Deletion: on. Prevent New App Installs: off, or this app cannot be refreshed.",
-                    "Start the profile by hand today. From tomorrow it starts by itself.",
-                ],
-                button: ("Get Foqos", { open("https://apps.apple.com/app/id6736793117") })
-            ))
-            steps.append(Step(
-                title: "Make two shortcuts",
-                lines: [
-                    "Time Coach Unlock, with one action: Start Foqos Break.",
-                    "Time Coach Lock, with one action: End Foqos Break.",
-                    "The names must be exactly like this. Turn off Show When Run in both actions, if you see it.",
-                ],
-                button: shortcuts
-            ))
+/// The content of one step.
+private struct StepPage<Top: View, Bottom: View>: View {
+    let step: SetupStep
+    @Binding var draft: Draft
+    @ViewBuilder let top: Top
+    @ViewBuilder let bottom: Bottom
+
+    private var isNight: Bool { step == .night }
+
+    var body: some View {
+        Page(background: isNight ? .night : .sand, ink: isNight ? .sand : .ink) {
+            top
+        } content: {
+            VStack(alignment: .leading, spacing: 0) {
+                switch step {
+                case .names: NamesStep(draft: $draft)
+                case .apps: AppsStep()
+                case .time: TimeStep(minutes: $draft.minutes)
+                case .night: NightStep(night: $draft.night)
+                case .alarm: AlarmStep()
+                default: DoorStep()
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 28)
+            .padding(.top, 8)
+        } bottom: {
+            bottom
         }
-        steps.append(Step(
-            title: "Automation: app is opened",
-            lines: [
-                "In Shortcuts, tap Automation, then the plus, then App. Choose your apps, Is Opened and Run Immediately.",
-                Variant.usesFoqos
-                    ? "Add these actions in this order: Check the Gate, Guard Until the Pass Ends, End Foqos Break, Confirm the Lock. Turn off Show When Run in End Foqos Break, if you see it."
-                    : "Add these actions in this order: Check the Gate, Guard Until the Pass Ends.",
-                "Set App to Shortcut Input in the actions that have it.",
-            ],
-            button: shortcuts, isDone: store.state.hasSeenOpening
-        ))
-        steps.append(Step(
-            title: "Automation: app is closed",
-            lines: [
-                "The same apps, but Is Closed and Run Immediately.",
-                "Add one action: Record Leaving. Set App to Shortcut Input.",
-            ],
-            button: shortcuts, isDone: store.state.hasSeenClosing
-        ))
-        return steps
+        .buttonStyle(LinkButton(color: isNight ? .sand : .muted))
+        .scrollDismissesKeyboard(.interactively)
+    }
+}
+
+private struct Title: View {
+    let text: String
+    var detail: String?
+    var color = Color.muted
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(text)
+                .font(.number(31))
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("title")
+            if let detail { Text(detail).foregroundStyle(color) }
+        }
+        .padding(.bottom, 18)
+    }
+}
+
+/// A rounded text field.
+private struct Field: View {
+    let prompt: String
+    @Binding var text: String
+
+    var body: some View {
+        TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(Color.muted))
+            .autocorrectionDisabled()
+            .submitLabel(.done)
+            .padding(.horizontal, 22)
+            .frame(minHeight: 56)
+            .background(Color.field, in: .rect(cornerRadius: 28))
+    }
+}
+
+// MARK: Steps
+
+private struct NamesStep: View {
+    @Binding var draft: Draft
+
+    var body: some View {
+        Knox().frame(height: 130).frame(maxWidth: .infinity).padding(.bottom, 14)
+        Title(text: "Who is who?", detail: "Your name stays on this phone.")
+        Text("Your name").font(.label).padding(.bottom, 8)
+        Field(prompt: "What should I call you?", text: limited($draft.userName))
+            .textContentType(.givenName)
+            .padding(.bottom, 20)
+        Text("Your gatekeeper").font(.label).padding(.bottom, 8)
+        Flow {
+            ForEach(Rules.keeperNames, id: \.self) { name in
+                Button { draft.keeperName = name } label: { Chip(text: name, isOn: draft.keeperName == name) }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(draft.keeperName == name ? .isSelected : [])
+            }
+        }
+        .padding(.bottom, 10)
+        Field(prompt: "Or your own", text: Binding {
+            Rules.keeperNames.contains(draft.keeperName) ? "" : draft.keeperName
+        } set: { draft.keeperName = String($0.prefix(Rules.nameLimit)) })
     }
 
-    private func open(_ link: String) {
-        if let url = URL(string: link) { openURL(url) }
+    private func limited(_ text: Binding<String>) -> Binding<String> {
+        Binding { text.wrappedValue } set: { text.wrappedValue = String($0.prefix(Rules.nameLimit)) }
+    }
+}
+
+private struct AppsStep: View {
+    private let store = CoachStore.shared
+    @State private var search = ""
+
+    var body: some View {
+        Title(text: "Which apps need a door?")
+        if !store.state.apps.isEmpty {
+            Flow {
+                ForEach(store.state.apps) { app in
+                    Button { store.change { $0.removeApp(app) } } label: { Chip(text: app.name, symbol: "xmark") }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Remove \(app.name)")
+                }
+            }
+            .padding(.bottom, 14)
+        }
+        Field(prompt: "Any app name", text: $search).padding(.bottom, 6)
+        if let typed = newApp { row(typed) }
+        ForEach(suggestions, content: row)
+        if store.state.isSetUp {
+            Text("Choose the same apps in both automations. iPhone does not let me do that for you.")
+                .font(.small)
+                .foregroundStyle(Color.muted)
+                .padding(.top, 12)
+        }
+    }
+
+    private func row(_ app: GatedApp) -> some View {
+        Button {
+            store.change { $0.addApp(app) }
+            search = ""
+        } label: {
+            HStack {
+                Text(app.name).font(.lead)
+                Spacer()
+                Image(systemName: "plus.circle").imageScale(.large).foregroundStyle(Color.forest)
+            }
+            .frame(minHeight: 48)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Add \(app.name)")
+    }
+
+    private var suggestions: [GatedApp] {
+        GatedApp.popular.filter { !isChosen($0) && (search.isEmpty || $0.name.localizedStandardContains(search)) }
+    }
+
+    /// The typed name, when it is not in one of the lists already.
+    private var newApp: GatedApp? {
+        guard let app = GatedApp(named: search), !isChosen(app), !suggestions.contains(app) else { return nil }
+        return app
+    }
+
+    private func isChosen(_ app: GatedApp) -> Bool { store.state.apps.contains { $0.id == app.id } }
+}
+
+private struct TimeStep: View {
+    @Binding var minutes: Int
+
+    private let store = CoachStore.shared
+
+    var body: some View {
+        let state = store.state
+        let now = Clock.now.date
+        let most = state.isSetUp ? state.settings.mostFreeMinutes(now: now) : Rules.freeMinutes.upperBound
+        Title(text: "How much time is free each day?", detail: "For all these apps together. I count, and stay out of your way.")
+        Window(sunHeight: Double(minutes) / Double(Rules.freeMinutes.upperBound), growth: 0)
+            .frame(height: 190)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+        HStack {
+            turn("minus", "Less", by: -Rules.freeStep).disabled(minutes <= Rules.freeMinutes.lowerBound)
+            Text(hours(minutes))
+                .font(.number(34))
+                .contentTransition(.numericText())
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("minutes")
+            turn("plus", "More", by: Rules.freeStep).disabled(minutes >= most)
+        }
+        Text(note(state.settings, now: now))
+            .foregroundStyle(Color.muted)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 12)
+    }
+
+    private func turn(_ symbol: String, _ label: String, by step: Int) -> some View {
+        Button { withAnimation(.snappy) { minutes += step } } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(Color.ink)
+                .frame(width: 58, height: 58)
+                .background(Color.soft, in: .circle)
+        }
+        .buttonRepeatBehavior(.enabled)
+        .accessibilityLabel(label)
+    }
+
+    private func note(_ settings: Choices, now: Date) -> String {
+        guard store.state.isSetUp else { return "Then the door closes, and you get 3 short passes." }
+        if minutes < settings.freeMinutes { return "Less counts right away." }
+        if minutes > settings.freeMinutes { return "More starts tomorrow." }
+        if let next = settings.nextFreeMinutes { return "\(hours(next)) from tomorrow." }
+        if let date = settings.nextRaise(now: now) {
+            return "You can add more again on \(date.formatted(.dateTime.weekday(.wide).day().month()))."
+        }
+        return "Less counts right away. More starts tomorrow, 15 minutes at a time, once a week."
+    }
+}
+
+private struct NightStep: View {
+    @Binding var night: Night
+
+    private let store = CoachStore.shared
+
+    var body: some View {
+        Title(text: "When do you sleep?", detail: "The door stays shut all night, even with free time left.", color: .soft)
+        MoonDrawing().frame(maxWidth: .infinity).frame(height: 160).padding(.vertical, 18)
+        HStack(spacing: 12) {
+            clock("Bedtime", $night.start)
+            clock("Wake up", $night.end)
+        }
+        Text(note)
+            .foregroundStyle(Color.soft)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 16)
+    }
+
+    private var note: String {
+        if !night.isAllowed { return "Choose between 1 and 16 hours." }
+        let quiet = hours(night.length) + " of quiet"
+        guard store.state.isSetUp, night != store.state.settings.night else { return quiet }
+        return quiet + ", from tomorrow. Tonight stays as it is."
+    }
+
+    private func clock(_ title: String, _ minute: Binding<Int>) -> some View {
+        VStack(spacing: 6) {
+            Text(title).font(.small).foregroundStyle(Color.soft)
+            DatePicker(title, selection: Binding { Night.date(minute.wrappedValue) } set: {
+                let time = Calendar.current.dateComponents([.hour, .minute], from: $0)
+                minute.wrappedValue = (time.hour ?? 0) * 60 + (time.minute ?? 0)
+            }, displayedComponents: .hourAndMinute)
+            .labelsHidden()
+            .tint(.sun)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 16)
+        .background(Color.nightSky, in: .rect(cornerRadius: 22))
+    }
+}
+
+private struct AlarmStep: View {
+    private let door = Door.shared
+    @Environment(\.openURL) private var openURL
+    @State private var wasAsked = false
+
+    var body: some View {
+        Title(text: "Let it ring when time is up", detail: "The alarm tells you when to leave, also in silent mode.")
+        ClockDrawing().frame(height: 190).frame(maxWidth: .infinity).padding(.vertical, 26)
+        if door.signal == .alarm {
+            Label("Alarms are on", systemImage: "checkmark.circle.fill")
+                .font(.label)
+                .foregroundStyle(Color.forest)
+                .frame(maxWidth: .infinity)
+        } else if wasAsked {
+            Text("Alarms are off. Without them, nothing may tell you that your time is up.")
+                .foregroundStyle(Color.muted)
+                .padding(.bottom, 12)
+            Button("Open iPhone Settings") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+            }
+            .buttonStyle(BigButton(kind: .soft))
+        } else {
+            Button("Allow alarms") {
+                Task {
+                    await EndSignal.askPermission()
+                    await door.checkSignal()
+                    await Refresh.remind()
+                    wasAsked = true
+                }
+            }
+            .buttonStyle(BigButton(kind: .soft))
+        }
+    }
+}
+
+/// The part that iPhone does not let an app do: two automations in Shortcuts.
+private struct DoorStep: View {
+    /// iCloud links to the two finished automations. Without them, the steps are shown.
+    private static let openingLink: URL? = nil
+    private static let closingLink: URL? = nil
+
+    private let store = CoachStore.shared
+    @Environment(\.openURL) private var openURL
+    @State private var shown: Int?
+
+    var body: some View {
+        let state = store.state
+        Title(text: "Hang the door", detail: "Shortcuts tells me when you open and close these apps. Make two automations there.")
+        Flow {
+            ForEach(state.apps) { Chip(text: $0.name) }
+        }
+        .padding(.bottom, 14)
+        Card {
+            part(1, "When an app opens", isDone: state.hasSeenOpening, link: Self.openingLink, steps: [
+                "Automation, plus sign, App. Pick your apps.",
+                "Choose Is Opened only, and Run Immediately.",
+                "Add Check the Gate, then Guard Until the Pass Ends.",
+                "In both, set App to Shortcut Input.",
+            ])
+            part(2, "When an app closes", isDone: state.hasSeenClosing && !state.isClosingWrong, link: Self.closingLink, steps: [
+                "Automation, plus sign, App. Pick the same apps.",
+                "Choose Is Closed only, and Run Immediately.",
+                "Add Record Leaving. Set App to Shortcut Input.",
+            ])
+        }
+        if state.isClosingWrong {
+            Text("The closing automation also runs when an app opens. Open it in Shortcuts and turn Is Opened off.")
+                .font(.label)
+                .foregroundStyle(Color.alert)
+                .padding(.top, 14)
+                .accessibilityIdentifier("door-problem")
+        }
+        Text(
+            state.doorProblem == nil ? "The door works."
+                : "Then try it: open \(state.apps.first?.name ?? "one of the apps"), close it, and come back. The ticks appear by themselves."
+        )
+        .foregroundStyle(Color.muted)
+        .padding(.vertical, 14)
+        Button("Open Shortcuts") {
+            if let url = URL(string: "shortcuts://") { openURL(url) }
+        }
+        .buttonStyle(BigButton(kind: .soft))
+    }
+
+    @ViewBuilder
+    private func part(_ number: Int, _ title: String, isDone: Bool, link: URL?, steps: [String]) -> some View {
+        let isOpen = shown.map { $0 == number } ?? (number == (store.state.hasSeenOpening ? 2 : 1))
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                Button { withAnimation(.snappy) { shown = isOpen ? 0 : number } } label: {
+                    HStack {
+                        Text(title).font(.label)
+                        Spacer(minLength: 4)
+                        if isDone {
+                            Image(systemName: "checkmark.circle.fill")
+                                .imageScale(.large)
+                                .foregroundStyle(Color.forest)
+                                .accessibilityLabel("Done")
+                        } else {
+                            Image(systemName: isOpen ? "chevron.up" : "chevron.down").foregroundStyle(Color.muted)
+                        }
+                    }
+                    .frame(minHeight: 54)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                if let link, !isDone {
+                    Button("Add") { openURL(link) }.buttonStyle(LinkButton(color: .forest)).fontWeight(.semibold)
+                }
+            }
+            if isOpen {
+                VStack(alignment: .leading, spacing: 7) {
+                    ForEach(Array(steps.enumerated()), id: \.offset) { i, step in
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text("\(i + 1)").foregroundStyle(Color.forest)
+                            Text(step).foregroundStyle(Color.muted)
+                        }
+                    }
+                }
+                .font(.custom("Outfit-Regular", size: 16, relativeTo: .body))
+                .padding(.bottom, 14)
+            }
+        }
+    }
+}
+
+// MARK: Small drawings
+
+private struct MoonDrawing: View {
+    var body: some View {
+        Drawing(size: CGSize(width: 250, height: 160)) {
+            Path { path in
+                path.addArc(center: point(125, 140), radius: 110, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
+            }
+            .stroke(Color.nightFrame, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+            ForEach([15.0, 235.0], id: \.self) { x in
+                Circle().fill(Color.sun).frame(width: 26, height: 26).position(x: x, y: 140)
+            }
+            Circle().fill(Color.sun).frame(width: 68, height: 68).position(x: 120, y: 100)
+            Circle().fill(Color.night).frame(width: 62, height: 62).position(x: 141, y: 88)
+            ForEach([point(74, 84), point(182, 76), point(168, 124)], id: \.x) { star in
+                Circle().fill(Color.sand).frame(width: 5, height: 5).position(star)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+private struct ClockDrawing: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isRinging = false
+
+    var body: some View {
+        Drawing(size: CGSize(width: 170, height: 170)) {
+            Circle().fill(Color.field).stroke(Color.forest, lineWidth: 9).frame(width: 116, height: 116).position(x: 85, y: 92)
+            Path { path in path.addLines([point(85, 60), point(85, 94), point(107, 108)]) }
+                .stroke(Color.forest, style: StrokeStyle(lineWidth: 8, lineCap: .round, lineJoin: .round))
+            Path { path in
+                path.move(to: point(22, 52))
+                path.addQuadCurve(to: point(52, 24), control: point(28, 30))
+                path.move(to: point(148, 52))
+                path.addQuadCurve(to: point(118, 24), control: point(142, 30))
+            }
+            .stroke(Color.sun, style: StrokeStyle(lineWidth: 11, lineCap: .round))
+        }
+        .rotationEffect(.degrees(isRinging ? 3 : reduceMotion ? 0 : -3))
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 0.12).repeatForever(autoreverses: true)) { isRinging = true }
+        }
+        .accessibilityHidden(true)
     }
 }

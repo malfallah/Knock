@@ -8,17 +8,27 @@ public struct Answer: Equatable, Sendable {
     let minutes: Int
     let isRepeat: Bool
     let reply: String
+    /// A sentence our records may know better.
+    let claim: Claim?
+    /// Why the model thinks this is a lie. Empty if it does not.
+    let doubt: String
 
-    public init(decision: Decision, minutes: Int, isRepeat: Bool, reply: String) {
+    public init(
+        decision: Decision, minutes: Int, isRepeat: Bool, reply: String, claim: Claim? = nil, doubt: String = ""
+    ) {
+        self.claim = claim
+        self.doubt = doubt
         self.decision = decision
         self.minutes = minutes
         self.isRepeat = isRepeat
         self.reply = reply
     }
 
+    public var isDoubted: Bool { !doubt.isEmpty }
+
     /// For the test of the model.
     public var summary: String {
-        "\(isRepeat ? "repeat" : "new"), \(decision), \(minutes) min: \(reply)"
+        "\(isRepeat ? "repeat" : "new"), \(decision), \(minutes) min\(doubt.isEmpty ? "" : ", doubted: \(doubt)"): \(reply)"
     }
 }
 
@@ -33,6 +43,8 @@ public struct Conversation: Sendable {
     public struct Turn: Equatable, Sendable {
         public let reason: String
         public let outcome: Outcome
+        /// Set only when something about the reason was wrong.
+        public let finding: Finding?
     }
 
     /// Longer text is cut. It keeps the memory small enough for the model.
@@ -47,6 +59,7 @@ public struct Conversation: Sendable {
     public private(set) var turns: [Turn] = []
     /// Once a repeat, the whole talk stays one.
     private var isRepeat = false
+    private var wasUntrue: Bool { turns.contains { $0.finding?.kind == .untrue } }
 
     public init(app: GatedApp) {
         self.app = app
@@ -66,21 +79,26 @@ public struct Conversation: Sendable {
     }
 
     /// Adds a reason and the model's answer to it. The rules always win.
-    public mutating func add(_ reason: String, answer: Answer, state: CoachState, maxMinutes: Int) {
+    public mutating func add(_ reason: String, answer: Answer, state: CoachState, maxMinutes: Int, now: Date) {
         guard !isDecided else { return }
         let reason = Self.clean(reason)
         let earlier = sameReason(turns.map(\.reason) + [reason], in: state)
         isRepeat = isRepeat || answer.isRepeat || earlier != nil
         let asked = turns.count
+        let finding = finding(in: answer, reason: reason, state: state, now: now)
         let outcome: Outcome
 
         switch answer.decision {
+        // Something untrue never opens the door, but there is a second chance.
+        case .allow where finding != nil, .ask where finding != nil, .deny where finding != nil && asked == 0:
+            outcome = asked < Rules.questions
+                ? .ask("What is it really for?") : .deny("Come back when you can tell me plainly.")
         // A repeated reason is challenged once before it can get a pass.
         case .allow where isRepeat && asked == 0:
             outcome = .ask(Self.challenge(earlier))
         case .allow:
             var most = min(maxMinutes, Rules.longestPass)
-            if isRepeat || state.overstayedToday { most = min(most, Rules.shortPass) }
+            if isRepeat || wasUntrue || state.overstayedToday { most = min(most, Rules.shortPass) }
             let minutes = min(max(1, answer.minutes), max(1, most))
             // The model may have promised another number of minutes.
             let reply = Self.short(answer.reply)
@@ -95,7 +113,7 @@ public struct Conversation: Sendable {
             let reply = Self.short(answer.reply)
             outcome = .deny(reply.isEmpty ? "That can wait. Come back with a clear reason." : reply)
         }
-        turns.append(Turn(reason: reason, outcome: outcome))
+        turns.append(Turn(reason: reason, outcome: outcome, finding: finding))
     }
 
     /// For when the model cannot answer: a short pass after a wait on screen.
@@ -103,7 +121,8 @@ public struct Conversation: Sendable {
         guard !isDecided else { return }
         turns.append(Turn(
             reason: Self.clean(reason),
-            outcome: .allow(minutes: max(1, min(maxMinutes, Rules.shortPass)), "Do that one thing, then come back.")
+            outcome: .allow(minutes: max(1, min(maxMinutes, Rules.shortPass)), "Do that one thing, then come back."),
+            finding: nil
         ))
     }
 
@@ -120,6 +139,15 @@ public struct Conversation: Sendable {
     }
 
     // MARK: Helpers
+
+    /// Our records first. A doubt of the model only counts when it did not want
+    /// to open the door, has a reason, and was not raised before in this talk.
+    private func finding(in answer: Answer, reason: String, state: CoachState, now: Date) -> Finding? {
+        if let finding = FactCheck.check(answer.claim, reason: reason, app: app, state: state, now: now) { return finding }
+        let doubt = Self.short(answer.doubt)
+        guard answer.decision != .allow, doubt.count >= 8, !turns.contains(where: { $0.finding != nil }) else { return nil }
+        return Finding(kind: .doubtful, said: reason, because: doubt)
+    }
 
     /// An earlier check in today with the same words. An allowed pass that was
     /// never used does not count: trying again is honest.

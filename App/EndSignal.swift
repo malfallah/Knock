@@ -26,6 +26,18 @@ final class EndSignal {
         _ = await (notice, alarm)
     }
 
+    /// What can reach the person at the end.
+    enum State: Equatable { case alarm, noticeOnly, nothing }
+
+    static func state() async -> State {
+        #if DEBUG
+        if Switches["COACH_ALARM"] != nil { return .alarm }
+        #endif
+        if AlarmManager.shared.authorizationState == .authorized { return .alarm }
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        return settings.authorizationStatus == .authorized ? .noticeOnly : .nothing
+    }
+
     /// Sets the signal for this time, or takes it back. Changes run one by one.
     func update(to end: Date?) {
         guard end != wanted || queue == nil else { return }
@@ -56,7 +68,7 @@ final class EndSignal {
                 .authorizationStatus == .authorized
             else { return "No signal at the end of the pass: alarms and notifications are off" }
             try await setNotice(at: end)
-            return "Alarms are off for \(Variant.name), using a notification"
+            return "Alarms are off, using a notification"
         } catch {
             return "The signal at the end of the pass failed: \(error)"
         }
@@ -94,7 +106,7 @@ final class EndSignal {
     private static func setNotice(at end: Date) async throws {
         let content = UNMutableNotificationContent()
         content.title = "Time's up"
-        content.body = "Your pass has ended. Close the app now."
+        content.body = "Close the app now."
         content.sound = .default
         let trigger = UNTimeIntervalNotificationTrigger(
             timeInterval: max(1, end.timeIntervalSinceNow), repeats: false

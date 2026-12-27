@@ -16,7 +16,23 @@ func at(_ day: Int, _ hour: Int, _ minute: Int = 0, _ second: Double = 0, month:
 let instagram = GatedApp(named: "Instagram")!
 let reddit = GatedApp(named: "Reddit")!
 
-func newState(_ now: Moment = at(10, 12)) -> CoachState { CoachState(now: now) }
+/// A day on which the free time is already used up, so the gatekeeper is at work.
+func newState(_ now: Moment = at(10, 12)) -> CoachState {
+    var state = freshState(now)
+    state.settings.freeMinutes = 0
+    return state
+}
+
+/// A set up app with its normal free time.
+func freshState(_ now: Moment = at(10, 12)) -> CoachState {
+    var state = CoachState(now: now)
+    state.finishSetup(now: now)
+    return state
+}
+
+extension Moment {
+    var day: Int { day(.standard) }
+}
 
 func allow(_ minutes: Int, isRepeat: Bool = false, _ reply: String = "Fair.") -> Answer {
     Answer(decision: .allow, minutes: minutes, isRepeat: isRepeat, reply: reply)

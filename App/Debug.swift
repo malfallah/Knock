@@ -22,11 +22,39 @@ enum Clock {
 enum Switches {
     static subscript(_ name: String) -> String? { ProcessInfo.processInfo.environment[name] }
 
+    /// Skips the setup: "free" with free time, "used" without any left.
+    static func ready(_ now: Moment) -> CoachState? {
+        var state: CoachState
+        switch Switches["COACH_READY"] {
+        case "free":
+            state = CoachState(now: now)
+            tryDoor(&state, now)
+            state.finishSetup(now: now)
+        case "used":
+            state = .afterFreeTime(now: now, visit: Switches["COACH_USED"].flatMap(Int.init) ?? 0)
+            tryDoor(&state, now)
+        default: return nil
+        }
+        state.setUserName("Sam")
+        return state
+    }
+
+    /// Both automations seem to work.
+    private static func tryDoor(_ state: inout CoachState, _ now: Moment) {
+        let earlier = Moment(now.date.addingTimeInterval(-60))
+        _ = state.appOpened("Instagram", via: "sample", now: earlier)
+        state.appClosed("Instagram", now: Moment(earlier.date.addingTimeInterval(5)))
+        state.cameToFront(now: now)
+    }
+
     /// Starts from a made up history.
     static func sample(_ now: Moment) -> CoachState? {
         guard let text = Switches["COACH_DAYS"], let days = Int(text) else { return nil }
         let start = now.date.addingTimeInterval(TimeInterval(-days * 86_400))
         var state = CoachState(now: Moment(start))
+        tryDoor(&state, Moment(start))
+        state.finishSetup(now: Moment(start))
+        state.setUserName("Sam")
         for day in 0...days {
             let then = Moment(start.addingTimeInterval(TimeInterval(day * 86_400)))
             state.advance(to: then)
@@ -43,6 +71,8 @@ enum Switches {
         return switch words.first {
         case "allow": Answer(decision: .allow, minutes: 6, isRepeat: false, reply: reply)
         case "deny": Answer(decision: .deny, minutes: 0, isRepeat: false, reply: reply)
+        case "doubt": Answer(decision: .deny, minutes: 0, isRepeat: false, reply: "", doubt: reply)
+        case "minutes": Answer(decision: .allow, minutes: 6, isRepeat: false, reply: "Fine.", claim: .minutesUsed(1))
         default: Answer(decision: .ask, minutes: 0, isRepeat: false, reply: reply)
         }
     }

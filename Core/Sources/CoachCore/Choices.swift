@@ -1,0 +1,87 @@
+import Foundation
+
+/// What the person chose. Looser choices wait, so they cannot help in a weak moment.
+public struct Choices: Codable, Equatable, Sendable {
+    public internal(set) var userName = ""
+    public internal(set) var keeperName = Rules.keeperNames[0]
+    public var hasSounds = true
+    public internal(set) var night = Night.standard
+    public internal(set) var freeMinutes = Rules.standardFreeMinutes
+    /// Starts tomorrow.
+    public internal(set) var nextNight: Night?
+    public internal(set) var nextFreeMinutes: Int?
+    var lastRaise: Date?
+
+    /// Letters, digits, spaces and a few signs, so a name can be nothing else.
+    public static func cleanName(_ text: String) -> String {
+        let kept = text.filter { $0.isWhitespace || $0.isLetter || $0.isNumber || "'-.".contains($0) }
+        let name = kept.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return String(name.prefix(Rules.nameLimit)).trimmingCharacters(in: .whitespaces)
+    }
+
+    /// When more free time can be asked for again. Nil if it can be now.
+    public func nextRaise(now: Date) -> Date? {
+        guard let lastRaise else { return nil }
+        let next = lastRaise.addingTimeInterval(Rules.raiseWait)
+        // A longer wait than the rule means the clock was changed.
+        return next > now && next.timeIntervalSince(now) <= Rules.raiseWait ? next : nil
+    }
+
+    /// The most that can be chosen now.
+    public func mostFreeMinutes(now: Date) -> Int {
+        nextRaise(now: now) == nil
+            ? min(freeMinutes + Rules.freeStep, Rules.freeMinutes.upperBound) : freeMinutes
+    }
+}
+
+extension CoachState {
+    public mutating func setUserName(_ name: String) { settings.userName = Choices.cleanName(name) }
+
+    public mutating func setKeeperName(_ name: String) {
+        let name = Choices.cleanName(name)
+        settings.keeperName = name.isEmpty ? Rules.keeperNames[0] : name
+    }
+
+    public mutating func setSounds(_ on: Bool) { settings.hasSounds = on }
+
+    /// Counts at once during the setup, and from tomorrow after it.
+    public mutating func setNight(_ night: Night) {
+        guard night.isAllowed else { return }
+        if isSetUp {
+            settings.nextNight = night == settings.night ? nil : night
+        } else {
+            settings.night = night
+        }
+    }
+
+    /// Less counts at once. More comes tomorrow, one step at a time.
+    public mutating func setFreeMinutes(_ minutes: Int, now: Date) {
+        let minutes = min(max(minutes, Rules.freeMinutes.lowerBound), Rules.freeMinutes.upperBound)
+        guard isSetUp, minutes > settings.freeMinutes else {
+            if minutes < settings.freeMinutes || !isSetUp { settings.nextFreeMinutes = nil }
+            settings.freeMinutes = minutes
+            limitVisits(now: now)
+            return
+        }
+        guard settings.nextRaise(now: now) == nil else { return }
+        settings.nextFreeMinutes = min(minutes, settings.freeMinutes + Rules.freeStep)
+        settings.lastRaise = now
+        note("More free time from tomorrow: \(settings.nextFreeMinutes ?? 0) min", now: now)
+    }
+
+    public mutating func finishSetup(now: Moment) {
+        guard !isSetUp else { return }
+        forgetVisits()
+        isSetUp = true
+        today = DayRecord(number: now.day(settings.night))
+        note("Setup finished", now: now.date)
+    }
+
+    /// Called at the start of a new day.
+    mutating func applyNextSettings() {
+        if let night = settings.nextNight { settings.night = night }
+        if let minutes = settings.nextFreeMinutes { settings.freeMinutes = minutes }
+        settings.nextNight = nil
+        settings.nextFreeMinutes = nil
+    }
+}

@@ -10,7 +10,7 @@ struct CheckUpScreen: View {
 
     var body: some View {
         Page {
-            Button("Back") { go(.setup) }.buttonStyle(LinkButton(color: .ink))
+            Button("Back") { go(.settings) }.buttonStyle(LinkButton(color: .ink))
             Spacer()
             ShareLink("Share log", item: report).buttonStyle(LinkButton())
         } content: {

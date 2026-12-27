@@ -16,12 +16,9 @@ public struct Moment: Sendable {
         return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
     }
 
-    var isBedtime: Bool {
-        minuteOfDay >= Rules.bedtimeStart || minuteOfDay < Rules.bedtimeEnd
-    }
-
-    /// A number for the coach's day, one higher every day. A day starts at 6:30 AM.
-    public var day: Int {
+    /// A number for the day of our app, one higher every day. A day starts when
+    /// the night ends.
+    func day(_ night: Night) -> Int {
         var gregorian = Calendar(identifier: .gregorian)
         gregorian.timeZone = calendar.timeZone
         let midnight = gregorian.startOfDay(for: date)
@@ -29,7 +26,7 @@ public struct Moment: Sendable {
         let noon = gregorian.date(bySettingHour: 12, minute: 0, second: 0, of: midnight) ?? midnight
         let offset = Double(gregorian.timeZone.secondsFromGMT(for: noon))
         let calendarDay = Int(((noon.timeIntervalSince1970 + offset) / 86_400).rounded(.down))
-        return minuteOfDay < Rules.bedtimeEnd ? calendarDay - 1 : calendarDay
+        return minuteOfDay < night.end ? calendarDay - 1 : calendarDay
     }
 
     /// The next time the clock shows this minute of the day.
@@ -38,6 +35,4 @@ public struct Moment: Sendable {
         return calendar.nextDate(after: date, matching: parts, matchingPolicy: .nextTime)
             ?? date.addingTimeInterval(86_400)
     }
-
-    public var nextMorning: Date { next(minuteOfDay: Rules.bedtimeEnd) }
 }

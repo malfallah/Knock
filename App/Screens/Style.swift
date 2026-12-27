@@ -7,6 +7,7 @@ extension Color {
     static let forest = Color(hex: 0x2F5D46)
     static let soft = Color(hex: 0xCBD8C0)
     static let field = Color(hex: 0xFFFDF8)
+    static let alert = Color(hex: 0xC2603A)
     static let sun = Color(hex: 0xF2C879)
     static let sky = Color(hex: 0xFBE9C6)
     static let farHill = Color(hex: 0x9DB98E)
@@ -105,5 +106,7 @@ struct Page<Top: View, Content: View, Bottom: View>: View {
         .foregroundStyle(ink)
         .font(.copy)
         .background(background.ignoresSafeArea())
+        // Decides whether the clock at the top is black or white.
+        .preferredColorScheme(background == .night ? .dark : .light)
     }
 }

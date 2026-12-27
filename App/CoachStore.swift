@@ -20,7 +20,15 @@ final class CoachStore {
         self.file = file
         state = CoachState(now: Clock.now)
         #if DEBUG
-        if Switches["COACH_RESET"] != nil { try? FileManager.default.removeItem(at: file) }
+        if Switches["COACH_RESET"] != nil {
+            try? FileManager.default.removeItem(at: file)
+            UserDefaults.standard.removeObject(forKey: SetupStep.key)
+        }
+        if let ready = Switches.ready(Clock.now) {
+            state = ready
+            save()
+            return
+        }
         if let sample = Switches.sample(Clock.now) {
             state = sample
             save()
@@ -35,6 +43,9 @@ final class CoachStore {
             let data = try Data(contentsOf: file)
             if let saved = try? JSONDecoder().decode(CoachState.self, from: data) {
                 state = saved
+            } else if let old = CoachState(firstVersion: data, now: Clock.now) {
+                state = old
+                save()
             } else {
                 try setAsideDamagedFile()
             }

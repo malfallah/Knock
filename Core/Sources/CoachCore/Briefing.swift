@@ -10,10 +10,15 @@ public enum Briefing {
     ) -> String {
         var lines = ["Time: \(clock(now.date)). App: \(talk.app.name)."]
         lines.append(
-            "Left today: \(state.minutesLeft) minutes, \(state.passesLeft) passes. "
+            "The free time of today is used up. Left today: \(state.passesLeft) passes. "
                 + "The most for this pass is \(maxMinutes) minutes."
         )
         if state.overstayedToday { lines.append("The person stayed too long in an app earlier today.") }
+
+        let use = state.use(of: talk.app, now: now.date)
+        if use.visits > 0, !state.hasNamelessUse {
+            lines.append("Visits to this app today: \(use.visits), together \(FactCheck.minutes(use.seconds)).")
+        }
 
         lines.append("")
         let earlier = state.checkIns.filter {

@@ -171,34 +171,6 @@ private func s(_ seconds: Double) -> Moment { at(10, 12, 0, seconds) }
     }
 }
 
-@Suite struct LockTests {
-    @Test func grantWorksOnceAndOnlyWhileFresh() {
-        var state = newState()
-        state.setGrant(reddit, minutes: 4, isEmergency: false, now: s(0).date)
-        let first = state.takeGrant(now: s(5).date)
-        let second = state.takeGrant(now: s(6).date)
-        #expect(first?.minutes == 4)
-        #expect(second == nil)
-        state.setGrant(reddit, minutes: 4, isEmergency: false, now: s(0).date)
-        let old = state.takeGrant(now: s(121).date)
-        #expect(old == nil)
-        #expect(state.grant == nil)
-    }
-
-    @Test func lockAtTheEndMeansNobodyOverstayed() {
-        var state = newState()
-        state.setUnlocked(true, now: s(0).date)
-        state.startPass(for: reddit, minutes: 1, now: s(0))
-        _ = state.appOpened("Reddit", via: "test", now: s(1))
-        state.lockedAtEnd(now: s(61).date)
-        let over = state.appClosed("Reddit", now: s(600))
-        #expect(over == nil)
-        #expect(!state.isUnlocked)
-        #expect(state.isTodayKept)
-        #expect(state.signalTime(now: s(61).date) == nil)
-    }
-}
-
 @Suite struct AppListTests {
     @Test(arguments: [
         "Instagram", " instagram\n", "INSTAGRAM", "com.burbn.instagram", "com.burbn.instagram.AB12CD34EF",
@@ -237,7 +209,6 @@ private func s(_ seconds: Double) -> Moment { at(10, 12, 0, seconds) }
         state.remember(CheckInRecord(date: s(0).date, app: "Reddit", reasons: ["a"], decision: .allowed, minutes: 1), now: s(0))
         state.startPass(for: reddit, minutes: 1, now: s(0))
         _ = state.appOpened("Reddit", via: "test", now: s(1))
-        state.setGrant(reddit, minutes: 1, isEmergency: true, now: s(2).date)
         var copy = try JSONDecoder().decode(CoachState.self, from: JSONEncoder().encode(state))
         #expect(copy == state)
         let over = copy.appClosed("Reddit", now: s(70))

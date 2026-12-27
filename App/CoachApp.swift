@@ -7,11 +7,13 @@ struct CoachApp: App {
     var body: some Scene {
         WindowGroup {
             RootScreen()
-                .onOpenURL { url in Task { await Door.shared.handle(url) } }
                 .task { await Refresh.remind() }
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
-            if phase == .active { Task { await Door.shared.cameToFront() } }
+            guard phase == .active else { return }
+            CoachStore.shared.change { $0.cameToFront(now: Clock.now) }
+            // Alarms may have been switched off in the iPhone settings.
+            Task { await Door.shared.checkSignal() }
         }
     }
 }

@@ -48,19 +48,29 @@ public struct CheckInRecord: Codable, Equatable, Sendable, Identifiable {
     }
 }
 
-/// Everything about one day. Wiped at 6:30 AM.
+/// Everything about one day. Wiped when the night ends.
 struct DayRecord: Codable, Equatable, Sendable {
     var number: Int
     var passes: [Pass] = []
     var checkIns: [CheckInRecord] = []
+    /// Free time that was used, in seconds.
+    var freeUsed: TimeInterval = 0
+    /// Visits to each app, with or without a pass.
+    var uses: [String: Use] = [:]
+    /// Someone stayed past the end of the free time.
+    var stayedPastFree = false
     /// Someone stayed in an app overnight, past a pass of the day before.
     var hadLateLeave = false
 
+    struct Use: Codable, Equatable, Sendable {
+        var visits = 0
+        var seconds: TimeInterval = 0
+    }
+
     var normalPasses: [Pass] { passes.filter { !$0.isEmergency } }
-    var minutesUsed: Int { normalPasses.reduce(0) { $0 + $1.minutes } }
     var usedEmergency: Bool { passes.contains(where: \.isEmergency) }
-    var overstayed: Bool { passes.contains { $0.over > Rules.grace } }
-    var wasKept: Bool { !hadLateLeave && passes.allSatisfy(\.wasKept) }
+    var overstayed: Bool { stayedPastFree || passes.contains { $0.over > Rules.grace } }
+    var wasKept: Bool { !hadLateLeave && !stayedPastFree && passes.allSatisfy(\.wasKept) }
 }
 
 /// A challenge that is still growing.

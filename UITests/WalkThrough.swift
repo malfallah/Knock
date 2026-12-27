@@ -10,86 +10,174 @@ final class WalkThrough: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// The first start, a talk that ends in a pass, and what is left after a restart.
-    func test1SetupTalkAndPass() {
-        launch(["COACH_RESET": "1", "COACH_HOUR": "12", "COACH_SCRIPT": "1"], isSetUp: false)
-        expect("title", "Set up once")
-        snap("01 setup")
-        app.buttons["Allow"].tap()
+    /// The first start: every choice on its own screen, then all of them together.
+    func test1Setup() {
+        launch(["COACH_RESET": "1", "COACH_HOUR": "12"])
+        expect("title", "Hi, I'm Knox.")
+        snap("01 welcome")
+        app.buttons["Start"].tap()
+
+        expect("title", "Who is who?")
+        let name = app.textFields["What should I call you?"]
+        name.tap()
+        name.typeText("Sam\n")
+        app.buttons["Olive"].tap()
+        app.buttons["Knox"].tap()
+        snap("02 names")
+        app.buttons["Next"].tap()
+
+        expect("title", "Which apps need a door?")
+        let field = app.textFields["Any app name"]
+        field.tap()
+        field.typeText("My Game")
+        app.buttons["Add My Game"].tap()
+        XCTAssertTrue(app.buttons["Remove My Game"].waitForExistence(timeout: 5))
+        app.buttons["Remove My Game"].tap()
+        XCTAssertTrue(app.buttons["Remove My Game"].waitForNonExistence(timeout: 5))
+        field.typeText("\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        snap("03 apps")
+        app.buttons["Next"].tap()
+
+        expect("title", "How much time is free each day?")
+        expect("minutes", "3 h")
+        snap("04 free time")
+        app.buttons["Less"].tap()
+        expect("minutes", "2 h 45 min")
+        app.buttons["Next"].tap()
+
+        expect("title", "When do you sleep?")
+        snap("05 bedtime")
+        app.buttons["Next"].tap()
+
+        expect("title", "Let it ring when time is up")
+        snap("06 alarm")
+        app.buttons["Allow alarms"].tap()
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
         // The simulator does not always show these questions. The app must work either way.
         for _ in 0..<2 where system.waitForExistence(timeout: 6) { system.tap() }
+        let next = app.buttons["Next"].waitForExistence(timeout: 5) ? app.buttons["Next"] : app.buttons["Next without alarms"]
+        next.tap()
 
-        app.buttons["Choose apps"].tap()
-        expect("title", "Your apps")
-        app.textFields["Any app name"].tap()
-        app.typeText("My Game")
-        app.buttons["Add My Game"].tap()
-        XCTAssertTrue(app.buttons["Remove My Game"].waitForExistence(timeout: 5))
-        for name in ["Instagram", "TikTok", "YouTube"] { app.buttons["Remove \(name)"].tap() }
-        XCTAssertTrue(app.buttons["Add Instagram"].waitForExistence(timeout: 5))
-        snap("02 apps")
-        app.buttons["Back"].tap()
-        expect("title", "Set up once")
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        expect("title", "Hang the door")
+        snap("07 door")
+
+        // The way leads through Shortcuts, so the step must survive a restart.
+        app.terminate()
+        launch(["COACH_HOUR": "12"])
+        expect("title", "Hang the door")
+        app.buttons["Do this later"].tap()
+
+        expect("title", "You're all set, Sam")
+        snap("08 all set")
+        app.buttons["Free time"].tap()
+        expect("minutes", "2 h 45 min")
+        app.buttons["More"].tap()
         app.buttons["Done"].tap()
+        expect("title", "You're all set, Sam")
+        app.buttons["Close the door"].tap()
+        expect("title", "3 h left")
+        XCTAssertTrue(app.buttons["warning"].exists, "the door was never tried")
 
-        expect("title", "30 minutes left")
-        expect("detail", "3 passes, up to 10 minutes each")
-        snap("03 home")
-        app.buttons["Check in"].tap()
-        expect("gatekeeper", "What are you going in for?")
-        snap("04 check in")
+        app.terminate()
+        launch(["COACH_HOUR": "12"])
+        expect("title", "3 h left")
+    }
+
+    /// A talk that ends in a pass, and what is left after a restart.
+    func test2TalkAndPass() {
+        launch(["COACH_READY": "used", "COACH_HOUR": "12", "COACH_SCRIPT": "1"])
+        expect("title", "3 passes left")
+        expect("detail", "Your free time is used up. Up to 10 minutes each.")
+        XCTAssertFalse(app.buttons["warning"].exists)
+        snap("10 home closed")
+        addMyGame()
+
+        app.buttons["Knock"].tap()
+        chooseMyGame()
+        expect("gatekeeper", "What for, Sam?")
+        snap("11 knock")
         say("ask Checking what exactly?")
         expect("gatekeeper", "Checking what exactly?")
+        snap("12 question")
         say("allow Reply, then come back.")
-        expect("gatekeeper", "Fair. 6 minutes.")
+        expect("gatekeeper", "Go on, Sam. 6 minutes.")
         expect("reply", "Reply, then come back.")
-        snap("05 allowed")
+        sleep(1)
+        snap("13 yes")
         app.buttons["Open the door"].tap()
+        usleep(900_000)
+        snap("14 key")
 
         expect("title", "6 minutes left")
-        expect("detail", "Open My Game yourself now")
-        snap("06 pass")
+        expect("detail", "Open My Game yourself now.")
+        sleep(1)
+        snap("15 pass")
         app.buttons["Finish early"].tap()
         expectStart("title", "Closed until")
         expect("detail", "A short rest between passes. 2 passes left.")
-        snap("07 waiting")
+        snap("16 resting")
 
         app.terminate()
         launch(["COACH_HOUR": "12"])
         expectStart("title", "Closed until")
     }
 
-    func test2DeniedAndNotInstalled() {
-        launch(["COACH_RESET": "1", "COACH_HOUR": "12", "COACH_SCRIPT": "1"])
-        app.buttons["Check in"].tap()
+    func test3Doubt() {
+        launch(["COACH_READY": "used", "COACH_HOUR": "12", "COACH_SCRIPT": "1"])
+        app.buttons["Knock"].tap()
+        say("doubt First you said homework, now it is a party.")
+        expect("gatekeeper", "That sounds like a lie, Sam.")
+        expect("reply", "What is it really for?")
+        XCTAssertTrue(app.staticTexts["Why I doubt it, First you said homework, now it is a party."].exists)
+        snap("20 doubt")
+        // It says so only once, and a doubt alone does not close the door.
+        say("allow Reply, then come back.")
+        expect("gatekeeper", "Go on, Sam. 6 minutes.")
+    }
+
+    func test4Untrue() {
+        launch(["COACH_READY": "used", "COACH_HOUR": "12", "COACH_SCRIPT": "1", "COACH_USED": "52"])
+        app.buttons["Knock"].tap()
+        say("minutes I only used it for 1 minute today")
+        expect("gatekeeper", "That's not true, Sam.")
+        XCTAssertTrue(app.staticTexts["You said, 1 minute"].exists)
+        XCTAssertTrue(app.staticTexts["I saw, 52 minutes today"].exists)
+        snap("21 untrue")
+        say("allow Fine then.")
+        expect("gatekeeper", "Go on, Sam. 5 minutes.")
+    }
+
+    func test5DeniedAndNotInstalled() {
+        launch(["COACH_READY": "used", "COACH_HOUR": "12", "COACH_SCRIPT": "1"])
+        app.buttons["Knock"].tap()
         say("deny Boredom passes on its own.")
-        expect("gatekeeper", "Not now.")
-        snap("08 denied")
+        expect("gatekeeper", "Not now, Sam.")
+        sleep(1)
+        snap("22 no")
         app.buttons["See your tree"].tap()
         expect("title", "Plant a tree")
         app.buttons["Back"].tap()
 
         // The app is not installed, so the pass must be taken back.
-        app.buttons["Check in"].tap()
+        app.buttons["Knock"].tap()
         say("allow Fine.")
+        expect("gatekeeper", "Go on, Sam. 6 minutes.")
         app.buttons["Open the door"].tap()
         let alert = app.alerts["Something went wrong"]
         XCTAssertTrue(alert.waitForExistence(timeout: 20))
         alert.buttons["OK"].tap()
-        expect("title", "30 minutes left")
-        expect("detail", "3 passes, up to 10 minutes each")
+        expect("title", "3 passes left")
     }
 
-    func test3Bedtime() {
-        launch(["COACH_RESET": "1", "COACH_HOUR": "23", "COACH_SCRIPT": "1"])
+    func test6Bedtime() {
+        launch(["COACH_READY": "free", "COACH_HOUR": "23"])
         expectStart("title", "Closed until 6:30")
-        snap("09 bedtime")
+        snap("30 bedtime")
         app.buttons["Emergency pass, 1 left"].tap()
         let open = app.buttons["Open Instagram"]
         XCTAssertTrue(open.waitForExistence(timeout: 5))
-        snap("10 emergency")
+        snap("31 emergency")
         open.tap()
         let alert = app.alerts["Something went wrong"]
         XCTAssertTrue(alert.waitForExistence(timeout: 20))
@@ -97,12 +185,15 @@ final class WalkThrough: XCTestCase {
         XCTAssertTrue(app.buttons["Emergency pass, 1 left"].waitForExistence(timeout: 5))
     }
 
-    func test4TreeAndGrove() {
+    func test7TreeAndGrove() {
         launch(["COACH_DAYS": "4", "COACH_HOUR": "12"])
+        expect("title", "3 h left")
+        sleep(1)
+        snap("32 home free")
         app.buttons["Tree"].tap()
         expect("title", "4 of 7 days kept")
         sleep(2)
-        snap("11 tree")
+        snap("33 tree")
         app.buttons["Grove"].tap()
         expect("title", "No trees yet")
 
@@ -110,83 +201,114 @@ final class WalkThrough: XCTestCase {
         launch(["COACH_DAYS": "21", "COACH_HOUR": "12"])
         expect("title", "Your tree is grown")
         sleep(1)
-        snap("12 grown")
+        snap("34 grown")
         app.buttons["Back"].tap()
         expect("title", "0 of 7 days kept")
         app.buttons["Grove"].tap()
         expect("title", "3 trees grown")
         sleep(3)
-        snap("13 grove")
+        snap("35 grove")
 
         app.terminate()
-        launch(["COACH_RESET": "1", "COACH_HOUR": "12"])
+        launch(["COACH_READY": "free", "COACH_HOUR": "12"])
         app.buttons["Tree"].tap()
         sleep(1)
-        snap("14 plant")
+        snap("36 plant")
         app.buttons["14 days"].tap()
         app.buttons["Plant it"].tap()
         expect("title", "0 of 14 days kept")
-        app.buttons["Back"].tap()
-        app.buttons["Rules"].tap()
-        expect("title", "The rules")
-        snap("15 rules")
-        app.buttons["Setup"].tap()
+    }
+
+    func test8Settings() {
+        launch(["COACH_READY": "free", "COACH_HOUR": "12"])
+        app.buttons["Settings"].tap()
+        expect("title", "Settings")
+        snap("40 settings")
+
+        app.buttons["Free time"].tap()
+        expect("minutes", "3 h")
+        app.buttons["More"].tap()
+        expect("minutes", "3 h 15 min")
+        XCTAssertFalse(app.buttons["More"].isEnabled, "one step is the most")
+        app.buttons["Save"].tap()
+        expect("title", "Settings")
+        XCTAssertEqual(app.buttons["Free time"].value as? String, "3 h a day, 3 h 15 min from tomorrow")
+        app.buttons["Free time"].tap()
+        app.buttons["Less"].tap()
+        app.buttons["Less"].tap()
+        app.buttons["Save"].tap()
+        expect("title", "Settings")
+        XCTAssertEqual(app.buttons["Free time"].value as? String, "2 h 30 min a day")
+
+        app.buttons["Gatekeeper"].tap()
+        app.buttons["Future Self"].tap()
+        app.buttons["Save"].tap()
+        expect("title", "Settings")
+        XCTAssertEqual(app.buttons["Gatekeeper"].value as? String, "Future Self")
+
+        for (row, title) in [
+            ("Bedtime", "When do you sleep?"), ("Apps", "Which apps need a door?"),
+            ("Alarm", "Let it ring when time is up"), ("Door", "Hang the door"),
+        ] {
+            app.buttons[row].tap()
+            expect("title", title)
+            app.buttons["Back"].tap()
+            expect("title", "Settings")
+        }
         app.buttons["Check-up"].tap()
         expect("title", "Check-up")
         XCTAssertTrue(app.staticTexts["ai-state"].exists)
-        snap("16 check-up")
+        snap("41 check-up")
     }
 
     /// Without the model, a minute of waiting leads to a short pass.
-    func test5GatekeeperCannotAnswer() {
-        launch(["COACH_RESET": "1", "COACH_HOUR": "12"])
-        app.buttons["Check in"].tap()
+    func test9GatekeeperCannotAnswer() {
+        launch(["COACH_READY": "used", "COACH_HOUR": "12"])
+        app.buttons["Knock"].tap()
         say("Reply to Sam about dinner")
-        expect("gatekeeper", "The gatekeeper can't answer now.", timeout: 45)
-        snap("17 waiting for a pass")
-        expect("gatekeeper", "Fair. 5 minutes.", timeout: 80)
+        expect("gatekeeper", "I can't think right now.", timeout: 45)
+        snap("42 waiting for a pass")
+        expect("gatekeeper", "Go on, Sam. 5 minutes.", timeout: 80)
     }
 
-    func test6VeryLargeText() {
+    func testVeryLargeText() {
         app.launchArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
-        launch(["COACH_RESET": "1", "COACH_HOUR": "12", "COACH_SCRIPT": "1"])
-        expect("title", "30 minutes left")
-        snap("18 large home")
-        app.buttons["Check in"].tap()
+        launch(["COACH_READY": "used", "COACH_HOUR": "12", "COACH_SCRIPT": "1"])
+        expect("title", "3 passes left")
+        snap("50 large home")
+        app.buttons["Knock"].tap()
         say("ask Checking what exactly, and when are you done?")
         expect("gatekeeper", "Checking what exactly, and when are you done?")
-        snap("19 large talk")
+        snap("51 large talk")
         app.buttons["Close"].tap()
-        app.buttons["Rules"].tap()
-        snap("20 large rules")
+        app.buttons["Settings"].tap()
+        expect("title", "Settings")
+        snap("52 large settings")
     }
-
-    #if FOQOS
-    /// Without the shortcut, there must be a clear message and no pass.
-    func test7FoqosShortcutMissing() {
-        launch(["COACH_RESET": "1", "COACH_HOUR": "12", "COACH_SCRIPT": "1", "COACH_REAL_LOCK": "1"])
-        app.buttons["Check in"].tap()
-        say("allow Fine.")
-        app.buttons["Open the door"].tap()
-        sleep(12)
-        let other = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        other.name = "21 shortcuts"
-        other.lifetime = .keepAlways
-        add(other)
-        app.activate()
-        let alert = app.alerts["Something went wrong"]
-        XCTAssertTrue(alert.waitForExistence(timeout: 20))
-        snap("22 foqos problem")
-        alert.buttons["OK"].tap()
-        expect("title", "30 minutes left")
-    }
-    #endif
 
     // MARK: Helpers
 
-    private func launch(_ environment: [String: String], isSetUp: Bool = true) {
+    /// An app that is not in the list, so there is no link to open it.
+    private func addMyGame() {
+        app.buttons["Settings"].tap()
+        app.buttons["Apps"].tap()
+        let field = app.textFields["Any app name"]
+        field.tap()
+        field.typeText("My Game")
+        app.buttons["Add My Game"].tap()
+        field.typeText("\n")
+        app.buttons["Back"].tap()
+        app.buttons["Back"].tap()
+    }
+
+    private func chooseMyGame() {
+        app.buttons["App: Instagram"].tap()
+        app.buttons["My Game"].tap()
+    }
+
+    private func launch(_ environment: [String: String]) {
         app.launchEnvironment = environment
-        if isSetUp, !app.launchArguments.contains("-didSetUp") { app.launchArguments += ["-didSetUp", "YES"] }
+        if environment["COACH_READY"] != nil || environment["COACH_DAYS"] != nil { app.launchEnvironment["COACH_ALARM"] = "1" }
         app.launch()
     }
 
@@ -195,7 +317,7 @@ final class WalkThrough: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
         field.typeText(text)
-        app.buttons["Ask"].tap()
+        app.buttons["Send"].tap()
     }
 
     private func expect(_ id: String, _ text: String, timeout: TimeInterval = 15, line: UInt = #line) {

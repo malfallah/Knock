@@ -4,7 +4,7 @@ import AppIntents
 struct GateIntent: AppIntent {
     static let title: LocalizedStringResource = "Check the Gate"
     static let description = IntentDescription(
-        "Run this when a gated app is opened. Opens the coach unless a pass is running."
+        "Run this when a gated app is opened. Opens Knock when your time is up and no pass is running."
     )
     static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
 
@@ -26,8 +26,7 @@ struct GateIntent: AppIntent {
             try await continueInForeground(alwaysConfirm: false)
         } catch {
             store.change { $0.frontRefused("\(error)", now: Clock.now.date) }
-            // With Foqos, the next action must still run: it locks the app.
-            if !Variant.usesFoqos { throw error }
+            throw error
         }
         return .result()
     }

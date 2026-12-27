@@ -1,22 +1,51 @@
-/// The rules. The app shows them and cannot change them.
+/// The rules. Passes are the same for everyone; free time and bedtime are chosen.
 public enum Rules {
-    public static let minutesPerDay = 30
+    // MARK: Passes, for after the free time
+
     public static let passesPerDay = 3
     public static let longestPass = 10
     public static let waitBetweenPasses = 15
     /// After this many questions the gatekeeper must decide.
     public static let questions = 2
     /// The most for a reason that was already used today, after staying too
-    /// long earlier today, or when the gatekeeper cannot answer.
+    /// long or saying something untrue, or when the gatekeeper cannot answer.
     public static let shortPass = 5
     public static let emergencyMinutes = 5
-
-    /// Minutes after midnight: 10:30 PM and 6:30 AM. The new day starts when
-    /// bedtime ends.
-    public static let bedtimeStart = 22 * 60 + 30
-    public static let bedtimeEnd = 6 * 60 + 30
-
-    /// Seconds past the end of a pass that still count as leaving on time.
+    /// Seconds past the end that still count as leaving on time.
     public static let grace = 60.0
+
+    // MARK: Free time
+
+    public static let standardFreeMinutes = 180
+    public static let freeMinutes = 15...480
+    public static let freeStep = 15
+    /// Adding more is slow on purpose: one step, from tomorrow, once a week.
+    public static let raiseWait: Double = 7 * 86_400
+
+    // MARK: Other
+
     public static let challenges = [7, 14, 30]
+    public static let nameLimit = 15
+    public static let keeperNames = ["Knox", "Future Self", "Porter", "Coach", "Olive"]
+}
+
+/// Bedtime, in minutes after midnight. The new day starts when it ends.
+public struct Night: Codable, Equatable, Sendable {
+    public var start: Int
+    public var end: Int
+
+    public static let standard = Night(start: 22 * 60 + 30, end: 6 * 60 + 30)
+
+    public init(start: Int, end: Int) {
+        self.start = start
+        self.end = end
+    }
+
+    /// Minutes from start to end, also across midnight.
+    public var length: Int { (end - start + 1440) % 1440 }
+    public var isAllowed: Bool { (60...960).contains(length) }
+
+    func contains(_ minute: Int) -> Bool {
+        start < end ? (start..<end).contains(minute) : minute >= start || minute < end
+    }
 }

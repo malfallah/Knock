@@ -3,33 +3,27 @@ import SwiftUI
 
 /// Shows one screen at a time.
 struct RootScreen: View {
-    enum Place: Equatable { case home, checkIn(GatedApp), tree, grove, plant, rules, setup, apps, checkUp }
+    enum Place: Equatable { case home, checkIn(GatedApp), tree, grove, plant, settings, setup, edit(SetupStep), checkUp }
 
     private let store = CoachStore.shared
     @Bindable private var door = Door.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AppStorage("didSetUp") private var didSetUp = false
-    @State private var place = UserDefaults.standard.bool(forKey: "didSetUp") ? Place.home : .setup
+    @State private var place = CoachStore.shared.state.isSetUp ? Place.home : .setup
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
             let now = Clock.now
             let gate = store.state.gate(at: now)
             screen(gate, now: now)
-                // Decides whether the clock at the top is black or white.
-                .preferredColorScheme(isNight(gate) ? .dark : .light)
-                .onChange(of: now.day, initial: true) { old, new in
+                .onChange(of: store.state.day(at: now), initial: true) { old, new in
                     store.change { $0.advance(to: now) }
                     // Yesterday's answers are not valid today.
-                    if old != new, didSetUp { go(.home) }
+                    if old != new, store.state.isSetUp { go(.home) }
                 }
                 .onChange(of: store.state.gateCount) {
                     // Stopped at the gate: show the door, not what was left open
                     // before. A talk that is not decided decides for itself.
-                    if didSetUp, !isTalking { go(.home) }
-                }
-                .onChange(of: door.needsLock) { _, needsLock in
-                    if needsLock { Task { await door.passEnded() } }
+                    if store.state.isSetUp, !isTalking { go(.home) }
                 }
                 .onChange(of: isOpen(gate)) { _, isOpen in
                     // The rules may close the gate in the middle of a talk.
@@ -56,9 +50,9 @@ struct RootScreen: View {
         case .tree: TreeScreen(go: go).transition(.opacity)
         case .grove: GroveScreen(go: go).transition(.opacity)
         case .plant: PlantScreen(go: go).transition(.opacity)
-        case .rules: RulesScreen(go: go).transition(.opacity)
-        case .setup: SetupScreen(didSetUp: $didSetUp, go: go).transition(.opacity)
-        case .apps: AppPicker(go: go).transition(.opacity)
+        case .settings: SettingsScreen(go: go).transition(.opacity)
+        case .setup: SetupScreen(go: go).transition(.opacity)
+        case .edit(let step): EditScreen(step: step, go: go).transition(.opacity)
         case .checkUp: CheckUpScreen(go: go).transition(.opacity)
         }
     }
@@ -69,12 +63,6 @@ struct RootScreen: View {
 
     private var isTalking: Bool {
         if case .checkIn = place { true } else { false }
-    }
-
-    private func isNight(_ gate: Gate) -> Bool {
-        guard place == .home, case .bedtime = gate else { return false }
-        // A finished tree is shown first, by day.
-        return store.state.celebrated == store.state.grove.count
     }
 
     private func isOpen(_ gate: Gate) -> Bool {

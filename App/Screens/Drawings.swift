@@ -18,7 +18,7 @@ struct Drawing<Content: View>: View {
     }
 }
 
-private func point(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
+func point(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
 
 /// Two waves, closed at the bottom.
 private func hill(
@@ -152,108 +152,46 @@ struct Landscape<Content: View>: View {
     }
 }
 
-// MARK: Door
-
-/// The door. `openness` goes from 0, closed, to 1.
-struct DoorDrawing: View {
-    enum View { case day(sunHeight: Double), night }
-
-    let view: DoorDrawing.View
-    var openness: Double
+/// The hills over the whole screen, while a pass runs. The sun goes down with the time.
+struct Scenery: View {
+    var sunHeight: Double
     var growth = 0.0
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var breathes = false
-
-    private static let opening = arch(center: point(150, 130), radius: 100, bottom: 330)
-
-    var body: some SwiftUI.View {
-        Drawing(size: CGSize(width: 300, height: 340)) {
-            arch(center: point(150, 130), radius: 118, bottom: 330).fill(isNight ? Color.nightFrame : .soft)
-            ZStack(alignment: .topLeading) {
-                switch view {
-                case .day(let sunHeight): day(sunHeight)
-                case .night: NightSky()
-                }
-            }
-            .frame(width: 300, height: 340)
-            .clipShape(Fixed(path: Self.opening))
-            if !isNight {
-                ZStack(alignment: .topLeading) {
-                    Self.opening.fill(Color.forest)
-                    arch(center: point(150, 140), radius: 72, bottom: 300).stroke(.white.opacity(0.2), lineWidth: 3)
-                    Circle().fill(Color.sun).frame(width: 14, height: 14).position(x: 228, y: 214)
-                }
-                .frame(width: 300, height: 340)
-                .scaleEffect(x: 1 - 0.8 * openness - (breathes ? 0.08 : 0.03), anchor: UnitPoint(x: 50.0 / 300, y: 1))
-            }
-            RoundedRectangle(cornerRadius: 2).fill(isNight ? Color.sand : .ink)
-                .frame(width: 272, height: 4).position(x: 150, y: 330)
-        }
-        .frame(maxWidth: 300)
-        .onAppear {
-            guard !reduceMotion, !isNight, openness == 0 else { return }
-            withAnimation(.easeInOut(duration: 2.5).repeatForever(autoreverses: true)) { breathes = true }
-        }
-    }
-
-    private var isNight: Bool {
-        if case .night = view { true } else { false }
-    }
-
-    @ViewBuilder
-    private func day(_ sunHeight: Double) -> some SwiftUI.View {
-        Rectangle().fill(Color.sky).frame(width: 300, height: 340)
-        Circle().fill(Color.sun).frame(width: 60, height: 60).position(x: 206, y: 262 - 160 * sunHeight)
-        hill(from: 236, point(80, 192), point(160, 224), point(240, 256), point(310, 204), bottom: 344)
-            .fill(Color.farHill)
-        hill(from: 276, point(100, 242), point(180, 270), point(260, 298), point(310, 262), bottom: 344)
-            .fill(Color.nearHill)
-        // A trunk without a single leaf would look like a mistake.
-        if growth > 0 {
-            TreeDrawing(growth: growth)
-                .scaleEffect(0.37, anchor: .topLeading)
-                .offset(x: 88, y: 166)
-        }
-    }
-}
-
-private struct NightSky: View {
-    private static let stars: [(Double, Double, Double)] = [
-        (90, 60, 2), (212, 62, 2.5), (120, 74, 3), (152, 58, 2), (80, 110, 2.5), (108, 98, 2), (140, 104, 2.5),
-        (128, 140, 2), (88, 158, 2.5), (112, 182, 3), (166, 170, 2), (206, 180, 2.5), (228, 152, 2), (74, 200, 2),
-    ]
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var isDim = false
+    /// Where the tree stands, from 0 to 1.
+    var treeX = 0.08
 
     var body: some View {
-        Rectangle().fill(Color.nightSky).frame(width: 300, height: 340)
-        ForEach(Self.stars.indices, id: \.self) { i in
-            let (x, y, r) = Self.stars[i]
-            Circle().fill(Color.sand)
-                .frame(width: 2 * r, height: 2 * r)
-                .position(x: x, y: y)
-                .opacity(isDim == (i % 2 == 0) ? 0.35 : 1)
+        GeometryReader { space in
+            let w = space.size.width, h = space.size.height
+            ZStack(alignment: .topLeading) {
+                Color.sky
+                Circle().fill(Color.sun)
+                    .frame(width: w * 0.28, height: w * 0.28)
+                    .position(x: w * 0.63, y: h * (0.56 - 0.32 * sunHeight))
+                wave(w, h, from: 0.55, 0.48, 0.53, 0.58, 0.49).fill(Color.farHill)
+                wave(w, h, from: 0.66, 0.6, 0.65, 0.7, 0.63).fill(Color.nearHill)
+                if growth > 0 {
+                    let scale = w * 0.42 / TreeDrawing.size.width
+                    TreeDrawing(growth: growth)
+                        .scaleEffect(scale, anchor: .topLeading)
+                        .offset(x: w * treeX, y: h * 0.655 - TreeDrawing.size.height * scale)
+                }
+                LinearGradient(colors: [.forest.opacity(0), .forest], startPoint: .init(x: 0.5, y: 0.66), endPoint: .bottom)
+            }
         }
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 2).repeatForever(autoreverses: true)) { isDim = true }
+    }
+
+    private func wave(_ w: Double, _ h: Double, from a: Double, _ b: Double, _ c: Double, _ d: Double, _ e: Double) -> Path {
+        Path { path in
+            path.move(to: point(0, a * h))
+            path.addQuadCurve(to: point(w * 0.5, c * h), control: point(w * 0.25, b * h))
+            path.addQuadCurve(to: point(w, e * h), control: point(w * 0.75, d * h))
+            path.addLine(to: point(w, h))
+            path.addLine(to: point(0, h))
+            path.closeSubpath()
         }
-        Path(ellipseIn: CGRect(x: 160, y: 83.5, width: 60, height: 60))
-            .subtracting(Path(ellipseIn: CGRect(x: 190.5, y: 74, width: 52, height: 52)))
-            .fill(Color.sun)
-        hill(from: 256, point(80, 216), point(160, 244), point(240, 272), point(310, 228), bottom: 344)
-            .fill(Color.nightFarHill)
-        hill(from: 292, point(100, 262), point(180, 286), point(260, 310), point(310, 278), bottom: 344)
-            .fill(Color.nightNearHill)
     }
 }
 
-/// A path that stays where it is, for clipping.
-private struct Fixed: Shape {
-    let path: Path
-    nonisolated func path(in rect: CGRect) -> Path { path }
-}
 
 /// The sprout on the planting screen.
 struct Sprout: View {
