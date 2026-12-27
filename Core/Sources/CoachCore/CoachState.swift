@@ -32,6 +32,9 @@ public struct CoachState: Codable, Equatable, Sendable {
     static let frontTimeLimit: TimeInterval = 3
     /// The same app opening again within this time is one opening reported twice.
     static let doubleReportLimit: TimeInterval = 1
+    /// Nobody leaves an app this soon after opening it. Such a report means that
+    /// the closing automation also runs when an app is opened.
+    static let shortestVisit: TimeInterval = 2
     static let grantTimeLimit: TimeInterval = 120
     static let clockCorrection: TimeInterval = 300
     static let logLimit = 300
@@ -322,8 +325,14 @@ public struct CoachState: Codable, Equatable, Sendable {
     @discardableResult
     public mutating func appClosed(_ shortcutText: String?, now: Moment) -> TimeInterval? {
         advance(to: now)
-        hasSeenClosing = true
         let key = key(shortcutText)
+        if let visit = visits[key], visit.passEnd > now.date,
+            (0..<Self.shortestVisit).contains(now.date.timeIntervalSince(visit.openedAt)) {
+            // Believing it would take back the alarm while the person is still inside.
+            note("\(key) reported closed right after opening, ignored. Is the closing automation set to Is Closed only?", now: now.date)
+            return nil
+        }
+        hasSeenClosing = true
         guard let visit = visits.removeValue(forKey: key) else {
             note("\(key) closed, no opening with a pass on record", now: now.date)
             return nil

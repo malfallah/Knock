@@ -40,6 +40,23 @@ private func s(_ seconds: Double) -> Moment { at(10, 12, 0, seconds) }
         #expect(again == nil)
     }
 
+    /// Seen on a real iPhone: the closing automation also ran at every opening,
+    /// and an emergency pass then ended without an alarm.
+    @Test func closingReportedAtOpeningKeepsTheSignal() {
+        var state = newState()
+        state.startPass(for: instagram, minutes: 5, isEmergency: true, now: s(0))
+        _ = state.appOpened("Instagram", via: "test", now: s(0.3))
+        let over = state.appClosed("Instagram", now: s(0.6))
+        #expect(over == nil)
+        #expect(!state.hasSeenClosing)
+        #expect(state.openVisit("Instagram") != nil, "the guard still has something to guard")
+        #expect(state.signalTime(now: s(1).date) == s(300).date)
+        #expect(state.signalTime(now: s(302).date) == s(300).date)
+        let late = state.appClosed("Instagram", now: s(310))
+        #expect(late == 10)
+        #expect(state.signalTime(now: s(311).date) == nil)
+    }
+
     @Test func missedClosingIsNotOverstaying() {
         var state = newState()
         state.startPass(for: instagram, minutes: 1, now: s(0))
