@@ -38,8 +38,9 @@ enum Switches {
     /// A gatekeeper that follows a script: the model does not run on a simulator.
     static func answer(to reason: String) -> Answer? {
         guard Switches["COACH_SCRIPT"] != nil else { return nil }
-        let reply = String(reason.drop { $0 != " " }.dropFirst())
-        return switch reason.prefix { $0 != " " } {
+        let words = reason.split(separator: " ", maxSplits: 1).map(String.init)
+        let reply = words.count > 1 ? words[1] : ""
+        return switch words.first {
         case "allow": Answer(decision: .allow, minutes: 6, isRepeat: false, reply: reply)
         case "deny": Answer(decision: .deny, minutes: 0, isRepeat: false, reply: reply)
         default: Answer(decision: .ask, minutes: 0, isRepeat: false, reply: reply)
