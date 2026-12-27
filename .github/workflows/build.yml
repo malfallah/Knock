@@ -60,9 +60,12 @@ jobs:
           print([x["udid"] for r in sorted(d) if "iOS" in r for x in d[r] if x["name"].startswith("iPhone")][-1])')
           xcodebuild test -project ScreenTimeCoach.xcodeproj -scheme ScreenTimeCoach \
             -destination "id=$id" -derivedDataPath build -resultBundlePath result.xcresult -quiet
-      - name: Collect screenshots
+      - name: Show results and collect screenshots
         if: always()
-        run: xcrun xcresulttool export attachments --path result.xcresult --output-path shots
+        run: |
+          xcrun xcresulttool get test-results tests --path result.xcresult
+          xcrun xcresulttool export attachments --path result.xcresult --output-path shots
+          for f in shots/*.txt; do echo "::group::$f"; cat "$f"; echo "::endgroup::"; done
       - uses: actions/upload-artifact@v5
         if: always()
         with:
