@@ -14,14 +14,14 @@ jobs:
     runs-on: ubuntu-latest
     container: swift:6.2
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: swift test --package-path Core -Xswiftc -warnings-as-errors
 
   ipa:
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: xcodebuild -version && (which xcodegen || brew install xcodegen) && xcodegen
       - name: Build without signing
         run: |
@@ -40,7 +40,7 @@ jobs:
           plutil -p "$app/Info.plist"
           mkdir -p out/Payload && cp -R "$app" out/Payload/
           (cd out && zip -qry ScreenTimeCoach.ipa Payload && unzip -l ScreenTimeCoach.ipa)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: ScreenTimeCoach-ipa
           path: out/ScreenTimeCoach.ipa
@@ -50,7 +50,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: (which xcodegen || brew install xcodegen) && xcodegen
       - name: Walk through the app on a simulator
         run: |
@@ -63,7 +63,7 @@ jobs:
       - name: Collect screenshots
         if: always()
         run: xcrun xcresulttool export attachments --path result.xcresult --output-path shots
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: screenshots

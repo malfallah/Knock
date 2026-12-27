@@ -53,7 +53,7 @@ enum Gatekeeper {
         return try await session.respond(
             to: prompt,
             generating: Verdict.self,
-            options: GenerationOptions(sampling: .greedy)
+            options: GenerationOptions(samplingMode: .greedy)
         ).content
     }
 }
