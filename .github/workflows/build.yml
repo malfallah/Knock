@@ -74,6 +74,8 @@ jobs:
           xcrun simctl bootstatus "$SIMULATOR"
           # Right after the start the simulator is too busy to open an app in time.
           sleep 120
+          # Its first tip about typing would cover the keyboard.
+          xcrun simctl spawn "$SIMULATOR" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
       - name: Walk through the app
         run: |
           xcodebuild test-without-building -project Knock.xcodeproj -scheme Knock \

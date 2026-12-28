@@ -178,8 +178,7 @@ final class WalkThrough: XCTestCase {
         XCTAssertTrue(app.staticTexts["You said, 5 minutes"].exists)
         XCTAssertTrue(app.staticTexts["I saw, 52 minutes today"].exists)
         sleep(1)
-        // iPhone sometimes covers its keyboard with a tip.
-        if app.buttons["Continue"].exists { app.buttons["Continue"].tap() }
+        closeTip(wait: 0)
         sleep(1)
         snap("21 untrue")
         say("Reply to my sister about dinner")
@@ -361,7 +360,14 @@ final class WalkThrough: XCTestCase {
         app.buttons["Back"].tap()
     }
 
+    /// iPhone sometimes covers its keyboard with a tip, once. It also blocks menus.
+    private func closeTip(wait: TimeInterval) {
+        let button = app.buttons["Continue"]
+        if button.waitForExistence(timeout: wait) { button.tap() }
+    }
+
     private func chooseMyGame() {
+        closeTip(wait: 3)
         app.buttons["App: Instagram"].tap()
         let item = app.buttons["My Game"]
         // A picture shows what is in the way.
