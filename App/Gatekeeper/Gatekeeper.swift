@@ -97,7 +97,7 @@ enum Gatekeeper {
     static func judge(
         _ reason: String, in talk: Conversation, state: CoachState, maxMinutes: Int, now: Moment
     ) async -> Answer {
-        if problem == nil || isScripted {
+        if isScripted || !usesRules && problem == nil {
             do {
                 return try await askModel(reason, in: talk, state: state, maxMinutes: maxMinutes, now: now)
             } catch {
@@ -105,6 +105,35 @@ enum Gatekeeper {
             }
         }
         return SimpleGatekeeper.judge(reason, in: talk, state: state)
+    }
+
+    /// Gives up after a while. A task group would still wait for a model that
+    /// hangs and does not notice that it was cancelled.
+    private static func firstAnswer(_ ask: @escaping @Sendable () async throws -> Answer) async throws -> Answer {
+        let (answers, answered) = AsyncStream.makeStream(of: Result<Answer, any Error>.self)
+        let work = Task {
+            do { answered.yield(.success(try await ask())) } catch { answered.yield(.failure(error)) }
+        }
+        let limit = Task {
+            try await Task.sleep(for: .seconds(20))
+            answered.yield(.failure(Slow()))
+        }
+        defer {
+            work.cancel()
+            limit.cancel()
+            answered.finish()
+        }
+        for await answer in answers { return try answer.get() }
+        throw CancellationError()
+    }
+
+    /// The walkthrough must not depend on whether its simulator has the model.
+    private static var usesRules: Bool {
+        #if DEBUG
+        Switches["COACH_RULES"] != nil
+        #else
+        false
+        #endif
     }
 
     private static var isScripted: Bool {
@@ -125,21 +154,12 @@ enum Gatekeeper {
         #endif
         let prompt = Briefing.text(for: talk, reason: reason, state: state, maxMinutes: maxMinutes, now: now)
         do {
-            return try await withThrowingTaskGroup(of: Answer.self) { group in
-                group.addTask {
-                    try await LanguageModelSession(instructions: instructions).respond(
-                        to: prompt,
-                        generating: Verdict.self,
-                        options: GenerationOptions(samplingMode: .greedy)
-                    ).content.answer
-                }
-                group.addTask {
-                    try await Task.sleep(for: .seconds(30))
-                    throw Slow()
-                }
-                defer { group.cancelAll() }
-                guard let answer = try await group.next() else { throw Slow() }
-                return answer
+            return try await firstAnswer {
+                try await LanguageModelSession(instructions: instructions).respond(
+                    to: prompt,
+                    generating: Verdict.self,
+                    options: GenerationOptions(samplingMode: .greedy)
+                ).content.answer
             }
         } catch let error as LanguageModelError {
             let question: String

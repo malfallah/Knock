@@ -300,10 +300,9 @@ final class WalkThrough: XCTestCase {
         snap("41 check-up")
     }
 
-    /// Without the model, a minute of waiting leads to a short pass.
-    /// An iPhone without the model, like this simulator.
+    /// An iPhone without the model.
     func test9SimpleRules() {
-        launch(["COACH_READY": "used", "COACH_HOUR": "12"])
+        launch(["COACH_RULES": "1", "COACH_READY": "used", "COACH_HOUR": "12"])
         app.buttons["Knock"].tap()
         say("Check something quick")
         expect("gatekeeper", "Check what exactly?")
