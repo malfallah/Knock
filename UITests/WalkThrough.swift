@@ -96,6 +96,7 @@ final class WalkThrough: XCTestCase {
         app.buttons["Knock"].tap()
         chooseMyGame()
         expect("gatekeeper", "What for, Sam?")
+        sleep(1)
         snap("11 knock")
         say("ask Checking what exactly?")
         expect("gatekeeper", "Checking what exactly?")
@@ -130,6 +131,7 @@ final class WalkThrough: XCTestCase {
         expect("gatekeeper", "That sounds like a lie, Sam.")
         expect("reply", "What is it really for?")
         XCTAssertTrue(app.staticTexts["Why I doubt it, First you said homework, now it is a party."].exists)
+        sleep(1)
         snap("20 doubt")
         // It says so only once, and a doubt alone does not close the door.
         say("allow Reply, then come back.")
@@ -143,6 +145,7 @@ final class WalkThrough: XCTestCase {
         expect("gatekeeper", "That's not true, Sam.")
         XCTAssertTrue(app.staticTexts["You said, 1 minute"].exists)
         XCTAssertTrue(app.staticTexts["I saw, 52 minutes today"].exists)
+        sleep(1)
         snap("21 untrue")
         say("allow Fine then.")
         expect("gatekeeper", "Go on, Sam. 5 minutes.")
@@ -325,7 +328,7 @@ final class WalkThrough: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
         field.typeText(text)
-        app.buttons["Send"].tap()
+        app.buttons["send-reason"].tap()
     }
 
     private func expect(_ id: String, _ text: String, timeout: TimeInterval = 15, line: UInt = #line) {

@@ -274,6 +274,7 @@ struct CheckInScreen: View {
             .opacity(canSend ? 1 : 0.35)
             .disabled(!canSend)
             .accessibilityLabel("Send")
+            .accessibilityIdentifier("send-reason")
             .padding(.trailing, 6)
         }
         .background(Color.field, in: .rect(cornerRadius: 29))
