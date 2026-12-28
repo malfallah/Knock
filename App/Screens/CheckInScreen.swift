@@ -15,6 +15,7 @@ struct CheckInScreen: View {
     @State private var isReading = false
     @State private var judging: Task<Void, Never>?
     @State private var decidedAt: Date?
+    @State private var isChoosing = false
     /// The minutes of the pass while the key turns.
     @State private var opening: Int?
     @FocusState private var isTyping: Bool
@@ -109,14 +110,9 @@ struct CheckInScreen: View {
     @ViewBuilder
     private var appMenu: some View {
         if talk.turns.isEmpty, pending == nil {
-            Menu {
-                ForEach(store.state.apps) { other in
-                    Button(other.name) {
-                        app = other
-                        talk = Conversation(app: other)
-                    }
-                }
-            } label: {
+            // Not a menu: the clock redraws this screen every second, and an open
+            // menu can lose the tap then.
+            Button { isChoosing = true } label: {
                 HStack(spacing: 6) {
                     Text(app.name)
                     Image(systemName: "chevron.up.chevron.down").imageScale(.small)
@@ -126,6 +122,15 @@ struct CheckInScreen: View {
                 .frame(minHeight: 44)
             }
             .accessibilityLabel("App: \(app.name)")
+            .confirmationDialog("Which app?", isPresented: $isChoosing, titleVisibility: .visible) {
+                ForEach(store.state.apps) { other in
+                    Button(other.name) {
+                        app = other
+                        talk = Conversation(app: other)
+                        isTyping = true
+                    }
+                }
+            }
         } else {
             Text(app.name).padding(.horizontal, 10)
         }

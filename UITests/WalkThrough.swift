@@ -360,19 +360,26 @@ final class WalkThrough: XCTestCase {
         app.buttons["Back"].tap()
     }
 
-    /// iPhone sometimes covers its keyboard with a tip, once. It also blocks menus.
+    /// iPhone sometimes covers its keyboard with a tip, once.
     private func closeTip(wait: TimeInterval) {
         let button = app.buttons["Continue"]
         if button.waitForExistence(timeout: wait) { button.tap() }
     }
 
+    /// Twice, and slowly: the list must survive the clock behind it.
     private func chooseMyGame() {
-        closeTip(wait: 3)
-        app.buttons["App: Instagram"].tap()
-        let item = app.buttons["My Game"]
-        // A picture shows what is in the way.
-        if !item.waitForExistence(timeout: 10) || !item.isHittable { snap("10b app menu") }
+        choose("TikTok", insteadOf: "Instagram")
+        choose("My Game", insteadOf: "TikTok")
+    }
+
+    private func choose(_ name: String, insteadOf old: String) {
+        app.buttons["App: \(old)"].tap()
+        let item = app.buttons[name]
+        XCTAssertTrue(item.waitForExistence(timeout: 10))
+        sleep(3)
+        snap("10b app list")
         item.tap()
+        XCTAssertTrue(app.buttons["App: \(name)"].waitForExistence(timeout: 10), "\(name) was not chosen")
     }
 
     private func launch(_ environment: [String: String]) {
