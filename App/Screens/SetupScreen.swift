@@ -545,15 +545,20 @@ private struct DoorStep: View {
         .padding(.bottom, 14)
         Card {
             part(1, "When an app opens", isDone: state.hasSeenOpening, link: Self.openingLink, steps: [
-                "Automation, plus sign, App. Pick your apps.",
-                "Choose Is Opened only, and Run Immediately.",
-                "Add Check the Gate, then Guard Until the Pass Ends.",
-                "In both, set App to Shortcut Input.",
+                Step("setup-plus", "In Shortcuts, tap Automation, then the plus sign."),
+                Step("setup-app", "Choose App."),
+                Step("setup-when-opened", "Pick your apps. Choose Is Opened only, and Run Immediately. Tap Next."),
+                Step("setup-find-opened", "Make a new, blank automation. Search for Knock, and add these two in this order."),
+                Step("setup-input-opened", "In both, tap App and choose Shortcut Input."),
+                Step("setup-done-opened", "It should look like this. Tap Done."),
             ])
             part(2, "When an app closes", isDone: state.hasSeenClosing && !state.isClosingWrong, link: Self.closingLink, steps: [
-                "Automation, plus sign, App. Pick the same apps.",
-                "Choose Is Closed only, and Run Immediately.",
-                "Add Record Leaving. Set App to Shortcut Input.",
+                Step("setup-plus", "Now a second one. Tap Automation, then the plus sign."),
+                Step("setup-app", "Choose App."),
+                Step("setup-when-closed", "Pick the same apps. Choose Is Closed only, and Run Immediately. Tap Next."),
+                Step("setup-find-closed", "Make a new, blank automation. Search for Knock, and add Record Leaving."),
+                Step("setup-input-closed", "Tap App and choose Shortcut Input."),
+                Step("setup-done-closed", "It should look like this. Tap Done."),
             ])
         }
         if state.isClosingWrong {
@@ -576,7 +581,7 @@ private struct DoorStep: View {
     }
 
     @ViewBuilder
-    private func part(_ number: Int, _ title: String, isDone: Bool, link: URL?, steps: [String]) -> some View {
+    private func part(_ number: Int, _ title: String, isDone: Bool, link: URL?, steps: [Step]) -> some View {
         let isOpen = shown.map { $0 == number } ?? (number == (store.state.hasSeenOpening ? 2 : 1))
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
@@ -602,18 +607,68 @@ private struct DoorStep: View {
                 }
             }
             if isOpen {
-                VStack(alignment: .leading, spacing: 7) {
-                    ForEach(Array(steps.enumerated()), id: \.offset) { i, step in
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text("\(i + 1)").foregroundStyle(Color.forest)
-                            Text(step).foregroundStyle(Color.muted)
-                        }
-                    }
-                }
-                .font(.custom("Outfit-Regular", size: 16, relativeTo: .body))
-                .padding(.bottom, 14)
+                PictureSteps(steps: steps).padding(.bottom, 10)
             }
         }
+    }
+}
+
+private struct Step {
+    let picture: String
+    let text: String
+
+    init(_ picture: String, _ text: String) {
+        self.picture = picture
+        self.text = text
+    }
+}
+
+/// One picture and one sentence at a time. docs/art/setup.js draws the pictures.
+private struct PictureSteps: View {
+    let steps: [Step]
+    @State private var index = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Image(steps[index].picture)
+                .resizable()
+                .aspectRatio(320 / 290, contentMode: .fit)
+                .clipShape(.rect(cornerRadius: 16))
+                // The sentence below says the same.
+                .accessibilityHidden(true)
+            // All sentences take their place, so the buttons stay where they are.
+            ZStack(alignment: .topLeading) {
+                ForEach(steps.indices, id: \.self) { i in
+                    Text(steps[i].text).opacity(i == index ? 1 : 0).accessibilityHidden(i != index)
+                }
+            }
+            .font(.custom("Outfit-Regular", size: 16, relativeTo: .body))
+            .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                turn("chevron.left", "Previous picture", by: -1)
+                Spacer()
+                Text("\(index + 1) of \(steps.count)")
+                    .font(.small)
+                    .foregroundStyle(Color.muted)
+                    .accessibilityIdentifier("picture-number")
+                Spacer()
+                turn("chevron.right", "Next picture", by: 1)
+            }
+        }
+    }
+
+    private func turn(_ symbol: String, _ label: String, by change: Int) -> some View {
+        let isOn = steps.indices.contains(index + change)
+        return Button { index += change } label: {
+            Image(systemName: symbol)
+                .foregroundStyle(Color.forest)
+                .frame(width: 44, height: 44)
+                .background(Color.soft, in: .circle)
+        }
+        .buttonStyle(.plain)
+        .opacity(isOn ? 1 : 0.35)
+        .disabled(!isOn)
+        .accessibilityLabel(label)
     }
 }
 

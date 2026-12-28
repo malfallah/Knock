@@ -27,20 +27,38 @@ them.
 iPhone does not let a free app block other apps. Two automations in **Shortcuts**
 do it instead. Knock shows these steps too, and ticks them off once they work.
 
+The pictures are drawings. Names and places can differ a little on your iPhone.
+Tap where you see a golden ring.
+
 ### When an app opens
 
-1. In Shortcuts, open **Automation**, tap **+**, then **App**.
-2. Pick your apps. Choose **Is Opened** only, and turn **Is Closed** off.
-3. Choose **Run Immediately**. Tap **Next**.
-4. Add the action **Check the Gate**, then the action **Guard Until the Pass Ends**.
-5. In both, tap **App** and choose **Shortcut Input**. This hands over the name of
-   the app that was opened.
+<table>
+<tr>
+<td width="33%" valign="top"><img src="../App/Assets.xcassets/setup-plus.imageset/setup-plus.png" width="100%" alt=""><br><b>1.</b> In Shortcuts, tap <b>Automation</b>, then the plus sign.</td>
+<td width="33%" valign="top"><img src="../App/Assets.xcassets/setup-app.imageset/setup-app.png" width="100%" alt=""><br><b>2.</b> Choose <b>App</b>.</td>
+<td width="33%" valign="top"><img src="../App/Assets.xcassets/setup-when-opened.imageset/setup-when-opened.png" width="100%" alt=""><br><b>3.</b> Pick your apps. Choose <b>Is Opened</b> only, and <b>Run Immediately</b>. Tap <b>Next</b>.</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><img src="../App/Assets.xcassets/setup-find-opened.imageset/setup-find-opened.png" width="100%" alt=""><br><b>4.</b> Make a new, blank automation. Search for <b>Knock</b>, and add these two in this order.</td>
+<td width="33%" valign="top"><img src="../App/Assets.xcassets/setup-input-opened.imageset/setup-input-opened.png" width="100%" alt=""><br><b>5.</b> In both, tap <b>App</b> and choose <b>Shortcut Input</b>. This hands over the name of the app that was opened.</td>
+<td width="33%" valign="top"><img src="../App/Assets.xcassets/setup-done-opened.imageset/setup-done-opened.png" width="100%" alt=""><br><b>6.</b> It should look like this. Tap <b>Done</b>.</td>
+</tr>
+</table>
 
 ### When an app closes
 
-1. Make a second automation: **+**, **App**, the same apps.
-2. Choose **Is Closed** only, and turn **Is Opened** off. Choose **Run Immediately**.
-3. Add the action **Record Leaving**, with **App** set to **Shortcut Input**.
+<table>
+<tr>
+<td width="33%" valign="top"><img src="../App/Assets.xcassets/setup-plus.imageset/setup-plus.png" width="100%" alt=""><br><b>1.</b> Make a second one. Tap <b>Automation</b>, then the plus sign.</td>
+<td width="33%" valign="top"><img src="../App/Assets.xcassets/setup-app.imageset/setup-app.png" width="100%" alt=""><br><b>2.</b> Choose <b>App</b>.</td>
+<td width="33%" valign="top"><img src="../App/Assets.xcassets/setup-when-closed.imageset/setup-when-closed.png" width="100%" alt=""><br><b>3.</b> Pick the same apps. Choose <b>Is Closed</b> only, and <b>Run Immediately</b>. Tap <b>Next</b>.</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><img src="../App/Assets.xcassets/setup-find-closed.imageset/setup-find-closed.png" width="100%" alt=""><br><b>4.</b> Make a new, blank automation. Search for <b>Knock</b>, and add <b>Record Leaving</b>.</td>
+<td width="33%" valign="top"><img src="../App/Assets.xcassets/setup-input-closed.imageset/setup-input-closed.png" width="100%" alt=""><br><b>5.</b> Tap <b>App</b> and choose <b>Shortcut Input</b>.</td>
+<td width="33%" valign="top"><img src="../App/Assets.xcassets/setup-done-closed.imageset/setup-done-closed.png" width="100%" alt=""><br><b>6.</b> It should look like this. Tap <b>Done</b>.</td>
+</tr>
+</table>
 
 If an action shows **Open When Run**, turn it off. Knock comes to the front by
 itself when it has to.

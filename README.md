@@ -84,7 +84,7 @@ One question on each screen, and everything together at the end. Later, a strict
 
 ## Get it
 
-You need an iPhone with Apple Intelligence and iOS 27. **[The guide](docs/INSTALL.md)** takes you through it step by step.
+You need an iPhone with Apple Intelligence and iOS 27. **[The guide](docs/INSTALL.md)** takes you through it, with a picture for every step.
 
 > [!NOTE]
 > Knock is a door, not a wall. It is not in the App Store: you install it yourself and refresh it every 7 days. Two automations in Shortcuts bring it to the front, and you can switch them off. Apple keeps real blocking for paid developer accounts.

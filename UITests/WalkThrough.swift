@@ -69,6 +69,18 @@ final class WalkThrough: XCTestCase {
 
         expect("title", "Hang the door")
         snap("07 door")
+        expect("picture-number", "1 of 6")
+        for number in 2...6 {
+            app.buttons["Next picture"].tap()
+            expect("picture-number", "\(number) of 6")
+        }
+        snap("07b door opened")
+        XCTAssertFalse(app.buttons["Next picture"].isEnabled)
+        app.buttons["When an app closes"].tap()
+        expect("picture-number", "1 of 6")
+        for _ in 0..<2 { app.buttons["Next picture"].tap() }
+        expect("picture-number", "3 of 6")
+        snap("07c door closed")
 
         // The way leads through Shortcuts, so the step must survive a restart.
         app.terminate()
