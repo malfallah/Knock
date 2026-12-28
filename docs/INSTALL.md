@@ -9,7 +9,9 @@ what they mean, so it is easier to fool.
 1. Sign in to GitHub and open the
    [latest finished build](https://github.com/malfallah/Knock/actions/workflows/build.yml?query=is%3Asuccess).
    Download **Knock-ipa** at the bottom of the page and unzip it.
-2. Install `Knock.ipa` with SideStore, AltStore or Sideloadly.
+2. Install `Knock.ipa` with **SideStore**, the way we recommend.
+   [How to set up SideStore](https://docs.sidestore.io/docs/installation/prerequisites). You need a computer only the first time.
+   AltStore and Sideloadly work too.
 3. **Do not put it inside LiveContainer.** Shortcuts would not see its actions.
 4. A free Apple ID signs apps for 7 days. Knock reminds you a day before. Your
    tree and your settings stay.
