@@ -85,6 +85,12 @@ jobs:
           xcrun xcresulttool get test-results tests --path Knock.xcresult
           xcrun xcresulttool export attachments --path Knock.xcresult --output-path shots
           cat shots/manifest.json
+          # What was on the screen when a test failed.
+          for f in shots/*.txt; do
+            [ -e "$f" ] || continue
+            echo "== $f"
+            head -c 20000 "$f"
+          done
           # Small copies as text, so the screens can be checked from the log alone.
           for f in shots/*.png; do
             [ -e "$f" ] || continue

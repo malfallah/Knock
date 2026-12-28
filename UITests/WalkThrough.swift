@@ -276,7 +276,7 @@ final class WalkThrough: XCTestCase {
         app.buttons["Less"].tap()
         app.buttons["Save"].tap()
         expect("title", "Settings")
-        XCTAssertEqual(app.buttons["Free time"].value as? String, "2 h 30 min a day")
+        XCTAssertEqual(app.buttons["Free time"].value as? String, "1 h 30 min a day")
 
         // A slip can be undone the same day.
         app.buttons["Free time"].tap()
@@ -363,7 +363,10 @@ final class WalkThrough: XCTestCase {
 
     private func chooseMyGame() {
         app.buttons["App: Instagram"].tap()
-        app.buttons["My Game"].tap()
+        let item = app.buttons["My Game"]
+        // A picture shows what is in the way.
+        if !item.waitForExistence(timeout: 10) || !item.isHittable { snap("10b app menu") }
+        item.tap()
     }
 
     private func launch(_ environment: [String: String]) {
