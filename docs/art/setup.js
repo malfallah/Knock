@@ -8,49 +8,49 @@ const data = (file, type) => `data:${type};base64,${fs.readFileSync(path.join(ro
 const icon = `<img class="icon" src="${data('App/Assets.xcassets/AppIcon.appiconset/icon.png', 'image/png')}">`
 const style = `<style>
 @font-face{font-family:O;src:url(${data('App/Fonts/Outfit-Regular.ttf', 'font/ttf')})}@font-face{font-family:O;font-weight:600;src:url(${data('App/Fonts/Outfit-SemiBold.ttf', 'font/ttf')})}
-*{box-sizing:border-box}body{margin:0;font:15px/1.3 O;color:#1c1c1e}
-#p{position:relative;width:320px;height:290px;background:#F2F2F7;overflow:hidden;padding:14px 16px}
-.bar{display:flex;justify-content:space-between;align-items:center;height:34px;margin-bottom:10px}.bar b{font-size:16px}
-h1{font-size:26px;margin:0 0 10px;font-weight:600}.blue{color:#0a7aff}.grey{color:#8e8e93}
-.card{background:#fff;border-radius:14px;padding:0 14px;margin-bottom:10px}.row{display:flex;align-items:center;gap:10px;min-height:44px;border-top:1px solid #e5e5ea}.row:first-child{border:0}.row i{margin-left:auto;font-style:normal}
-.box{display:grid;place-items:center;width:28px;height:28px;border-radius:7px;color:#fff;font-weight:600;flex:none}.icon{width:28px;height:28px;border-radius:7px;flex:none}
-.plus{display:grid;place-items:center;width:32px;height:32px;border-radius:16px;background:#fff;color:#0a7aff;font-size:25px;line-height:1}
-.ring{outline:4px solid #E5A93B;outline-offset:3px;position:relative}.ring[data-n]::after{content:attr(data-n);position:absolute;right:-13px;top:-15px;width:24px;height:24px;border-radius:12px;background:#E5A93B;color:#1F2A22;font:600 14px/24px O;text-align:center}
-.tabs{position:absolute;left:16px;right:16px;bottom:14px;height:54px;border-radius:27px;background:#fff;display:flex;justify-content:space-around;align-items:center;font-size:12px;text-align:center;box-shadow:0 2px 12px #0001}.tabs span{padding:5px 12px;border-radius:20px}.tabs svg{display:block;margin:0 auto 1px}
-.on{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:11px;background:#0a7aff;color:#fff;font-size:13px}.off{display:inline-block;width:22px;height:22px;border-radius:11px;border:2px solid #c7c7cc}
-.pill{background:#dcebff;color:#0a7aff;border-radius:7px;padding:2px 8px;white-space:nowrap}.pale{background:#eef0f3;color:#8e9db5}
-.act{display:flex;gap:10px;align-items:center;background:#fff;border-radius:14px;padding:12px 14px;margin-bottom:10px;line-height:1.75}.input{background:#fff;border-radius:14px;padding:10px 14px;margin-bottom:10px}
-.keys{position:absolute;left:0;right:0;bottom:0;background:#d1d4db;padding:9px 6px 8px}.sug{display:flex;gap:8px;justify-content:center;margin-bottom:10px}.sug span{background:#fff;border-radius:9px;padding:6px 12px}
-.k{display:flex;gap:5px;justify-content:center;margin-top:7px}.k span{width:26px;height:28px;border-radius:5px;background:#fff;display:grid;place-items:center;font-size:14px}
+*{box-sizing:border-box}body{margin:0;font:15px/1.3 O;color:#fff}
+#p{position:relative;width:320px;height:290px;background:#000;overflow:hidden;padding:12px}
+.bar{display:flex;justify-content:center;align-items:center;gap:7px;height:34px;margin-bottom:9px;position:relative;font-weight:600;font-size:16px}.bar .icon{width:22px;height:22px}
+.back{position:absolute;left:0;width:34px;height:34px;border-radius:17px;background:#1c1c1e;display:grid;place-items:center;font-size:22px;line-height:1;padding-bottom:3px}
+.block{background:#2c2c2e;border-radius:19px;margin-bottom:9px;overflow:hidden}.words{padding:9px 13px;line-height:28px}
+.pill{background:#263645;color:#4a94f7;border-radius:7px;padding:3px 7px;white-space:nowrap}.pale{color:#4a6f9c}.app{display:inline-block;width:15px;height:15px;border-radius:4px;vertical-align:-2px;margin-right:5px}
+.icon{width:21px;height:21px;border-radius:5px;vertical-align:-5px;margin-right:4px}.sign{color:#9a9a9f;margin-right:4px}.arrow{display:inline-grid;place-items:center;width:18px;height:18px;border:1.5px solid #4a94f7;border-radius:9px;color:#4a94f7;font-size:11px;line-height:1;vertical-align:1px;margin-left:4px}
+.line{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #48484a;padding:0 13px;height:36px}.switch{width:46px;height:24px;border-radius:12px;background:#5b5b60;padding:2px}.switch::after{content:'';display:block;width:27px;height:20px;border-radius:10px;background:#fff}.switch.on{background:#65cf6a}.switch.on::after{margin-left:15px}
+.search{display:flex;align-items:center;gap:8px;background:#333335;border-radius:20px;height:38px;padding:0 13px;color:#9a9a9f}.token{background:#a5a5ab;color:#fff;border-radius:4px;padding:2px 7px}.search b{font-weight:400;color:#fff}
+.item{display:flex;align-items:center;gap:12px;background:#363638;border-radius:19px;padding:9px 14px;margin-bottom:9px;font-weight:600}.item small{display:block;font-weight:400;font-size:12.5px;color:#a0a0a5}.item .icon{width:26px;height:26px;margin:0}.item>span:first-child{width:24px;text-align:center;font-size:18px}
+h2{font-size:19px;margin:4px 6px 9px;font-weight:600}
+.sheet{position:absolute;left:12px;right:12px;bottom:12px;background:#1f1f21;border-radius:28px;padding:14px;box-shadow:0 0 0 1px #3a3a3c}.tools{display:flex;justify-content:space-around;margin-top:12px;color:#8e8e93;font-size:19px;line-height:1}
+.ring{outline:3.5px solid #F2B441;outline-offset:3px;position:relative}.ring[data-n]::after{content:attr(data-n);position:absolute;right:-11px;top:-14px;width:22px;height:22px;border-radius:11px;background:#F2B441;color:#1F2A22;font:600 13px/22px O;text-align:center}
+.keys{position:absolute;left:0;right:0;bottom:0;background:#1c1c1e;padding:11px 6px 9px}.sug{display:flex;justify-content:center;margin-bottom:12px}.sug span{background:#3a3a3c;color:#4a94f7;border-radius:9px;padding:6px 12px}
+.k{display:flex;gap:5px;justify-content:center;margin-top:7px}.k span{width:26px;height:27px;border-radius:5px;background:#48484a;display:grid;place-items:center;font-size:14px}
 </style>`
-const svg = d => `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">${d}</svg>`
-const bar = (left, title, right) => `<div class="bar"><span class="blue">${left}</span><b>${title}</b><span class="blue">${right}</span></div>`
-const row = (box, text, end = '', ring = '') => `<div class="row"><span ${ring}>${box}</span><span>${text}</span><i>${end}</i></div>`
-const box = (color, sign) => `<span class="box" style="background:${color}">${sign}</span>`
-const act = (before, value, after, isSet = true, ring = '') => `<div class="act">${icon}<span>${before} <span class="pill ${isSet ? '' : 'pale'}" ${ring}>${value}</span>${after}</span></div>`
-const INPUT = 'Shortcut Input'
+// Drawn after screenshots of Shortcuts on iOS 27.
+const lens = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="8" r="6"/><path d="M13 13l5 5"/></svg>'
+const bar = title => `<div class="bar"><span class="back">‹</span>${title}</div>`
+const pill = (text, more = '') => `<span class="pill" ${more}>${text}</span>`
+const app = (name, color) => pill(`<span class="app" style="background:${color}"></span>${name}`)
+const toggle = (name, isOn, isRinged) => `<div class="line">${name}<span ${isRinged ? 'class="ring" data-n="3" style="border-radius:12px"' : ''}><span class="switch ${isOn ? 'on' : ''}" style="display:block"></span></span></div>`
+const INPUT = '⤓ Shortcut Input'
+const when = (is, rings, isLittle) => `<span class="sign">⧉</span>When ${app('Instagram', '#d6409f')} ${isLittle ? '' : `or ${app('YouTube', '#e5342b')} `}<span class="pill ${rings ? 'ring' : ''}" ${rings ? 'data-n="1" style="margin-right:9px"' : ''}>+</span> is <span class="pill ${rings ? 'ring' : ''}" ${rings ? 'data-n="2" style="margin-left:5px"' : ''}>${is}</span>`
 const actions = {
-  opened: value => [['Check the gate for', value, ''], ['Guard', value, ' until the pass ends']],
-  closed: value => [['Record leaving', value, '']],
+  opened: value => [`Check the gate for ${value}`, `Guard ${value} until the pass ends`],
+  closed: value => [`Record leaving ${value}`],
 }
 const names = { opened: ['Check the Gate', 'Guard Until the Pass Ends'], closed: ['Record Leaving'] }
+const titled = is => is === 'opened' ? 'Opened' : 'Closed'
 
-const when = is => `<style>.row{min-height:37px}.card{margin-bottom:9px}</style>${bar('Back', 'When', 'Next')}<div class="card">${row('App', '', '<span class="blue">3 apps</span>')}</div>
-  <div class="card">${['Opened', 'Closed'].map(name => { const on = name.toLowerCase() === is; return `<div class="row">Is ${name}<i class="${on ? 'ring' : ''}" style="border-radius:11px;height:22px"><span class="${on ? 'on' : 'off'}">${on ? '✓' : ''}</span></i></div>` }).join('')}</div>
-  <div class="card"><div class="row">Run After Confirmation<i style="height:22px"><span class="off"></span></i></div><div class="row">Run Immediately<i class="ring" style="border-radius:11px;height:22px"><span class="on">✓</span></i></div></div>`
-const find = is => `${bar('Cancel', 'Add Action', '')}<div class="card" style="background:#e3e3e8;border-radius:20px"><div class="row" style="min-height:38px">${svg('<circle cx="8" cy="8" r="5"/><path d="M12 12l5 5"/>')}Knock</div></div>
-  <div style="padding-top:6px">${names[is].map((name, i) => `<div class="card ring" ${is === 'opened' ? `data-n="${i + 1}"` : ''} style="margin-bottom:18px"><div class="row">${icon}${name}</div></div>`).join('')}</div>`
-const input = is => { const [before, value, after] = actions[is]('App')[0]
-  return `${bar('', 'Automation', 'Done')}${act(before, value, after, false, 'style="margin-left:5px;outline:4px solid #E5A93B;outline-offset:3px"')}
-  <div class="keys"><div class="sug"><span class="blue ring" style="border-radius:9px">${INPUT}</span></div>${['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].map(keys => `<div class="k">${[...keys].map(k => `<span>${k}</span>`).join('')}</div>`).join('')}</div>` }
-const done = is => `${bar('', 'Automation', `<span class="ring" style="border-radius:8px;padding:2px 6px">Done</span>`)}<div class="input">Receive <span class="pill">App</span> as input</div>${actions[is](INPUT).map(a => act(...a)).join('')}`
+const trigger = is => `${bar('New Shortcut')}<div class="block"><div class="words" style="line-height:34px;padding:11px 13px 13px">${when(titled(is), true)}<span class="arrow" style="margin-left:14px">⌄</span></div>${toggle('Automation', true, true)}${toggle('Notify', false)}</div>`
+const find = is => `<div class="search" style="margin-bottom:22px">${lens}<b>Knock</b></div>${names[is].map((name, i) => `<div class="item ring" ${is === 'opened' ? `data-n="${i + 1}"` : ''} style="margin-bottom:19px;padding:13px 14px">${icon}${name}</div>`).join('')}`
+const input = is => `<div class="block" style="margin-top:14px"><div class="words" style="line-height:34px">${icon}${actions[is](`<span class="pill pale ring" style="margin-left:4px">App</span>`)[0]}</div></div>
+  <div class="keys"><div class="sug"><span class="ring">${INPUT}</span></div>${['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].map(keys => `<div class="k">${[...keys].map(k => `<span>${k}</span>`).join('')}</div>`).join('')}</div>`
+const done = is => `<div class="block"><div class="words" ${is === 'opened' ? 'style="padding:5px 13px"' : ''}>${when(titled(is), false, is === 'opened')}${is === 'opened' ? '' : '<span class="arrow">›</span>'}</div></div>
+  ${actions[is](pill(INPUT)).map(text => `<div class="block"><div class="words" ${is === 'opened' ? 'style="padding:4px 13px"' : ''}>${icon}${text}${is === 'opened' ? '<span class="arrow">⌄</span>' : ''}</div>${is === 'opened' ? `<div class="line" style="height:32px">Open When Run<span class="switch on"></span></div>` : ''}</div>`).join('')}`
 
 const pictures = {
-  'setup-plus': `<div class="bar"><span></span><span class="plus ring" data-n="2">+</span></div><h1>Automation</h1><div class="grey">No automations yet</div>
-    <div class="tabs"><span>${svg('<path d="M3 6l7-4 7 4-7 4zM3 11l7 4 7-4"/>')}Library</span><span class="blue ring" data-n="1">${svg('<circle cx="10" cy="10" r="8"/><path d="M10 5v5l3 2"/>')}Automation</span><span>${svg('<rect x="3" y="3" width="14" height="14" rx="4"/>')}Gallery</span></div>`,
-  'setup-app': `${bar('Cancel', 'New Automation', '')}<div class="card">${row(box('#ff9500', '◷'), 'Time of Day')}${row(box('#5856d6', '◉'), 'Alarm')}</div>
-    <div class="card ring">${row(box('#0a7aff', '▢'), 'App')}</div><div class="card">${row(box('#34c759', '✈'), 'Airplane Mode')}${row(box('#0a7aff', '⌔'), 'Wi-Fi')}</div>`,
-  'setup-when-opened': when('opened'), 'setup-when-closed': when('closed'),
+  'setup-plus': `${bar('New Shortcut')}<div class="sheet"><div class="search ring" style="height:42px">${lens}Search</div><div class="tools"><span>↶</span><span>↷</span><span>ⓘ</span><span>⇪</span><span style="color:#fff">▶</span></div></div>`,
+  'setup-app': `<div class="search" style="margin-bottom:12px">${lens}<span class="token">Automation</span></div><div class="item" style="margin-bottom:8px"><span style="color:#4a94f7">⌨</span><div>Keyboard<small>“When my keyboard is connected”</small></div></div>
+    <h2>Apps</h2><div class="item ring" style="margin-bottom:14px"><span style="color:#b5b5ba">⧉</span><div>App<small>“When Weather is opened or closed”</small></div></div><div class="item"><span style="color:#4a94f7">▤</span><div>Wallet<small>“When I tap a Wallet Card or Pass”</small></div></div>`,
+  'setup-when-opened': trigger('opened'), 'setup-when-closed': trigger('closed'),
   'setup-find-opened': find('opened'), 'setup-find-closed': find('closed'),
   'setup-input-opened': input('opened'), 'setup-input-closed': input('closed'),
   'setup-done-opened': done('opened'), 'setup-done-closed': done('closed'),

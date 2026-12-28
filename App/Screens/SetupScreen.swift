@@ -545,24 +545,24 @@ private struct DoorStep: View {
         .padding(.bottom, 14)
         Card {
             part(1, "When an app opens", isDone: state.hasSeenOpening, link: Self.openingLink, steps: [
-                Step("setup-plus", "In Shortcuts, tap Automation, then the plus sign."),
-                Step("setup-app", "Choose App."),
-                Step("setup-when-opened", "Pick your apps. Choose Is Opened only, and Run Immediately. Tap Next."),
-                Step("setup-find-opened", "Make a new, blank automation. Search for Knock, and add these two in this order."),
-                Step("setup-input-opened", "In both, tap App and choose Shortcut Input."),
-                Step("setup-done-opened", "It should look like this. Tap Done."),
+                Step("setup-plus", "In Shortcuts, make a new shortcut with the plus sign. Tap Search and choose Automation."),
+                Step("setup-app", "Under Apps, choose App."),
+                Step("setup-when-opened", "Add your apps with the plus sign. Choose Opened. Turn Automation on, and Notify off."),
+                Step("setup-find-opened", "Tap Search again and type Knock. Add these two, in this order."),
+                Step("setup-input-opened", "If App is empty, tap it and choose Shortcut Input. Do that in both."),
+                Step("setup-done-opened", "It should look like this, with all your apps. Leave Open When Run on."),
             ])
             part(2, "When an app closes", isDone: state.hasSeenClosing && !state.isClosingWrong, link: Self.closingLink, steps: [
-                Step("setup-plus", "Now a second one. Tap Automation, then the plus sign."),
-                Step("setup-app", "Choose App."),
-                Step("setup-when-closed", "Pick the same apps. Choose Is Closed only, and Run Immediately. Tap Next."),
-                Step("setup-find-closed", "Make a new, blank automation. Search for Knock, and add Record Leaving."),
-                Step("setup-input-closed", "Tap App and choose Shortcut Input."),
-                Step("setup-done-closed", "It should look like this. Tap Done."),
+                Step("setup-plus", "Now a second shortcut. Tap Search and choose Automation."),
+                Step("setup-app", "Under Apps, choose App."),
+                Step("setup-when-closed", "Add the same apps. Choose Closed. Turn Automation on, and Notify off."),
+                Step("setup-find-closed", "Tap Search again and type Knock. Add Record Leaving."),
+                Step("setup-input-closed", "If App is empty, tap it and choose Shortcut Input."),
+                Step("setup-done-closed", "It should look like this, with all your apps."),
             ])
         }
         if state.isClosingWrong {
-            Text("The closing automation also runs when an app opens. Open it in Shortcuts and turn Is Opened off.")
+            Text("The closing automation also runs when an app opens. Open it in Shortcuts and choose Closed only.")
                 .font(.label)
                 .foregroundStyle(Color.alert)
                 .padding(.top, 14)
