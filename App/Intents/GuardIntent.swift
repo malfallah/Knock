@@ -21,12 +21,16 @@ struct GuardIntent: LongRunningIntent {
     func perform() async throws -> some IntentResult {
         let store = CoachStore.shared
         // No visit means the gate was closed, so there is nothing to guard.
-        guard let visit = store.state.openVisit(app) else { return .result() }
+        guard let visit = store.state.openVisit(app) else {
+            finish()
+            return .result()
+        }
         store.note("Guard started")
         do {
             let result = Result()
             try await performBackgroundTask { @MainActor @Sendable in
                 result.isLate = try await wait(for: visit)
+                finish()
             }
             if result.isLate {
                 store.note("Guard: time is up and the app is still open")
@@ -43,6 +47,34 @@ struct GuardIntent: LongRunningIntent {
             throw error
         }
         return .result()
+    }
+
+    /// Fills the counter. Left unfinished, iPhone can go on counting after the
+    /// app was closed, and call it a timeout in the end.
+    @MainActor
+    private func finish() {
+        progress.totalUnitCount = max(1, progress.totalUnitCount)
+        progress.completedUnitCount = progress.totalUnitCount
+        // Locking the phone could put our app to sleep before iPhone hears that
+        // the guard is done.
+        let stay = Stay()
+        stay.id = UIApplication.shared.beginBackgroundTask { stay.end() }
+        Task {
+            try? await Task.sleep(for: .seconds(5))
+            stay.end()
+        }
+    }
+
+    /// Keeps our app awake for a moment.
+    @MainActor
+    private final class Stay {
+        var id = UIBackgroundTaskIdentifier.invalid
+
+        func end() {
+            guard id != .invalid else { return }
+            UIApplication.shared.endBackgroundTask(id)
+            id = .invalid
+        }
     }
 
     /// Carries the answer out of the background task.
