@@ -86,6 +86,8 @@ One question on each screen, and everything together at the end. Later, a strict
 
 You need an iPhone with iOS 27. Without Apple Intelligence, Knox decides by simple rules. **[The guide](docs/INSTALL.md)** takes you through it, with a picture for every step.
 
+**[Download Knock.ipa](https://github.com/malfallah/Knock/releases/download/v2.0-test1/Knock.ipa)**, right on your iPhone. This is a test version, 2.0 follows soon.
+
 New to sideloading? **SideStore** is the way we recommend. You need a computer only for its first setup. **[How to set up SideStore](https://docs.sidestore.io/docs/installation/prerequisites)**
 
 > [!NOTE]
