@@ -1,0 +1,40 @@
+# Publishes the app of a finished Build run, so it can be downloaded on a phone.
+name: Release
+on:
+  workflow_dispatch:
+    inputs:
+      run: { description: "Number of the Build run", required: true }
+      tag: { description: "Tag, like v2.0", required: true }
+      title: { description: "Title", required: true }
+      notes: { description: "Notes", required: true }
+      test: { description: "Only a test version", type: boolean, default: true }
+permissions:
+  actions: read
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ inputs.run }}
+      TAG: ${{ inputs.tag }}
+      TITLE: ${{ inputs.title }}
+      NOTES: ${{ inputs.notes }}
+      TEST: ${{ inputs.test }}
+    steps:
+      - name: Take the app of a build that passed everything
+        run: |
+          gh api "repos/$GH_REPO/actions/runs/$RUN" > run.json
+          test "$(jq -r .conclusion run.json)" = success
+          test "$(jq -r .name run.json)" = Build
+          gh run download "$RUN" -n Knock-ipa
+          unzip -tq Knock.ipa
+          unzip -p Knock.ipa Payload/Knock.app/Info.plist | python3 -c '
+          import plistlib, sys
+          d = plistlib.loads(sys.stdin.buffer.read())
+          print(d["CFBundleIdentifier"], d["CFBundleShortVersionString"], d["CFBundleVersion"])'
+      - name: Publish it
+        run: |
+          gh release create "$TAG" Knock.ipa --target "$(jq -r .head_sha run.json)" \
+            --title "$TITLE" --notes "$NOTES" --prerelease="$TEST"
