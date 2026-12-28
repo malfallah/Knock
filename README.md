@@ -87,7 +87,15 @@ One question on each screen, and everything together at the end. Later, a strict
 You need an iPhone with iOS 27. Without Apple Intelligence, Knox decides by simple rules. **[The guide](docs/INSTALL.md)** takes you through it, with a picture for every step.
 
 > [!NOTE]
-> Knock is a door, not a wall. It is not in the App Store: you install it yourself and refresh it every 7 days. Two automations in Shortcuts bring it to the front, and you can switch them off. Apple keeps real blocking for paid developer accounts.
+> Knock is a door, not a wall. It is not in the App Store: you install it yourself and refresh it every 7 days. Two automations in Shortcuts bring it to the front, and you can switch them off.
+
+<br>
+
+## What's missing
+
+Apple's **Screen Time API** would make a stronger lock: it can really block an app. It needs a paid Apple developer account, so Knock uses Shortcuts instead, which is free.
+
+Want to help change that? Knock is open to **support, funding, maintainers and new features**. [Open an issue](https://github.com/malfallah/Knock/issues) and say hi.
 
 <br>
 
