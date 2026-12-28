@@ -34,7 +34,12 @@ jobs:
           import plistlib, sys
           d = plistlib.loads(sys.stdin.buffer.read())
           print(d["CFBundleIdentifier"], d["CFBundleShortVersionString"], d["CFBundleVersion"])'
+      - name: Check that the app has not changed since that build
+        run: |
+          gh api "repos/$GH_REPO/compare/$(jq -r .head_sha run.json)...$GITHUB_SHA" > compare.json
+          test "$(jq '.files | length' compare.json)" -lt 300
+          if jq -r '.files[].filename' compare.json | grep -vE '\.md$|^(docs|site|\.github)/'; then exit 1; fi
       - name: Publish it
         run: |
-          gh release create "$TAG" Knock.ipa --target "$(jq -r .head_sha run.json)" \
+          gh release create "$TAG" Knock.ipa --target "$GITHUB_SHA" \
             --title "$TITLE" --notes "$NOTES" --prerelease="$TEST"
