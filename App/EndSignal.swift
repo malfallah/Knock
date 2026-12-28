@@ -1,6 +1,7 @@
 import ActivityKit
 import AlarmKit
 import AppIntents
+import CoachCore
 import Foundation
 import SwiftUI
 import UserNotifications
@@ -72,8 +73,8 @@ final class EndSignal {
         // The time can be up at once, when the phone is unlocked at night.
         let end = max(signal.end, .now)
         do {
-            let mayNotify = await mayNotify()
-            if mayNotify {
+            let canNotify = await mayNotify()
+            if canNotify {
                 // A moment later, so the time is surely up when the automation looks.
                 try await notify(
                     endID, at: end.addingTimeInterval(0.5), "Time's up", "Close the app now.", isQuiet: signal.isQuiet
@@ -86,9 +87,9 @@ final class EndSignal {
             if signal.isQuiet { return nil }
             if AlarmManager.shared.authorizationState == .authorized {
                 try await setAlarm(at: end.addingTimeInterval(alarmDelay))
-                return mayNotify ? nil : "Notifications are off, only the alarm is set"
+                return canNotify ? nil : "Notifications are off, only the alarm is set"
             }
-            return mayNotify ? "Alarms are off, using a notification"
+            return canNotify ? "Alarms are off, using a notification"
                 : "No signal at the end of the pass: alarms and notifications are off"
         } catch {
             return "The signal at the end of the pass failed: \(error)"
