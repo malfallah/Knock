@@ -46,7 +46,7 @@ The model reads the reason and suggests an answer. The rules have the last word:
 - A pass is never longer than the rules allow. It is 5 minutes at most if the
   reason was used today already, if someone stayed too long, or if something was
   untrue.
-- If the model cannot answer, a minute of waiting takes its place.
+- Without the model, or when it cannot answer, simple rules decide.
 
 ## Truth
 

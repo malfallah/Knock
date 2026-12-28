@@ -7,8 +7,8 @@ public enum Rules {
     public static let waitBetweenPasses = 15
     /// After this many questions the gatekeeper must decide.
     public static let questions = 2
-    /// The most for a reason that was already used today, after staying too
-    /// long or saying something untrue, or when the gatekeeper cannot answer.
+    /// The most for a reason that was already used today, or after staying too
+    /// long or saying something untrue.
     public static let shortPass = 5
     public static let emergencyMinutes = 5
     /// Seconds past the end that still count as leaving on time.

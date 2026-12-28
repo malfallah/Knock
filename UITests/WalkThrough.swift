@@ -301,13 +301,19 @@ final class WalkThrough: XCTestCase {
     }
 
     /// Without the model, a minute of waiting leads to a short pass.
-    func test9GatekeeperCannotAnswer() {
+    /// An iPhone without the model, like this simulator.
+    func test9SimpleRules() {
         launch(["COACH_READY": "used", "COACH_HOUR": "12"])
         app.buttons["Knock"].tap()
-        say("Reply to Sam about dinner")
-        expect("gatekeeper", "I can't think right now.", timeout: 45)
-        snap("42 waiting for a pass")
-        expect("gatekeeper", "Go on, Sam. 5 minutes.", timeout: 80)
+        say("Check something quick")
+        expect("gatekeeper", "Check what exactly?")
+        say("The opening hours of the bakery")
+        expect("gatekeeper", "Go on, Sam. 4 minutes.")
+        snap("42 simple rules")
+        app.buttons["Close"].tap()
+        app.buttons["Knock"].tap()
+        say("Just bored")
+        expect("gatekeeper", "Not now, Sam.")
     }
 
     func testVeryLargeText() {

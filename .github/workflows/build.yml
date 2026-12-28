@@ -74,6 +74,29 @@ jobs:
           xcrun simctl bootstatus "$SIMULATOR"
           # Right after the start the simulator is too busy to open an app in time.
           sleep 120
+      - name: Compare sentences with the language tools of the system
+        continue-on-error: true
+        timeout-minutes: 4
+        run: |
+          cat > "$RUNNER_TEMP/compare.swift" <<'EOF'
+          import NaturalLanguage
+          let pairs = [
+            ("same", "Reply to Sam about dinner tonight", "Sort out where we eat with Sam"),
+            ("same", "Reply to Sam about dinner tonight", "Tell Sam which restaurant we picked"),
+            ("same", "Watch a video on fixing my bike brakes", "See how to repair the wheel stopper of my cycle"),
+            ("same", "Pay the electricity bill", "Settle what I owe for power"),
+            ("same", "Find the opening hours of the bakery", "See when the bread shop opens"),
+            ("new", "Reply to Sam about dinner tonight", "Reply to Sam about the tickets"),
+            ("new", "Reply to Sam about dinner tonight", "Reply to Mia about the school trip"),
+            ("new", "Watch a video on fixing my bike brakes", "Watch a video on baking bread"),
+            ("new", "Pay the electricity bill", "Pay for the concert tickets"),
+            ("new", "Find the opening hours of the bakery", "Find the address of the dentist"),
+          ]
+          let sentences = NLEmbedding.sentenceEmbedding(for: .english)
+          print("NL ready", sentences != nil)
+          for (kind, a, b) in pairs { print("NL", kind, sentences?.distance(between: a.lowercased(), and: b.lowercased()) ?? -1, a, "|", b) }
+          EOF
+          swift "$RUNNER_TEMP/compare.swift"
       - name: Walk through the app
         run: |
           xcodebuild test-without-building -project Knock.xcodeproj -scheme Knock \

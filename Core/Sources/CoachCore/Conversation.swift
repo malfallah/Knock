@@ -116,16 +116,6 @@ public struct Conversation: Sendable {
         turns.append(Turn(reason: reason, outcome: outcome, finding: finding))
     }
 
-    /// For when the model cannot answer: a short pass after a wait on screen.
-    public mutating func allowWithoutModel(_ reason: String, maxMinutes: Int) {
-        guard !isDecided else { return }
-        turns.append(Turn(
-            reason: Self.clean(reason),
-            outcome: .allow(minutes: max(1, min(maxMinutes, Rules.shortPass)), "Do that one thing, then come back."),
-            finding: nil
-        ))
-    }
-
     /// What to remember for today. Nil if nothing was said.
     public func record(now: Date) -> CheckInRecord? {
         guard let outcome else { return nil }

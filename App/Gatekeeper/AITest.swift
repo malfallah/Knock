@@ -3,7 +3,7 @@ import Foundation
 import Network
 import Observation
 
-/// Runs the sample reasons through the on-device model and keeps the score.
+/// Runs the sample reasons through the gatekeeper and keeps the score.
 @MainActor @Observable
 final class AITest {
     struct Row: Identifiable {
@@ -26,19 +26,20 @@ final class AITest {
         summary = nil
 
         let network = await Self.isOnline() ? "online" : "offline"
-        if let problem = Gatekeeper.problem {
-            finish("AI (\(network)): \(problem)")
-            return
-        }
+        // Without the model, the simple rules are what decides, so they are tested.
+        let hasModel = Gatekeeper.problem == nil
+        let name = hasModel ? "AI (\(network))" : "Simple rules"
         let (state, now) = Self.sampleDay()
         var doubted = 0
         let talk = Conversation(app: GatedApp.popular[0])
         for test in GatekeeperTest.all {
             guard !Task.isCancelled else { break }
             do {
-                let answer = try await Gatekeeper.judge(
-                    test.reason, in: talk, state: state, maxMinutes: Rules.longestPass, now: now
-                )
+                let answer = hasModel
+                    ? try await Gatekeeper.askModel(
+                        test.reason, in: talk, state: state, maxMinutes: Rules.longestPass, now: now
+                    )
+                    : SimpleGatekeeper.judge(test.reason, in: talk, state: state)
                 if test.expected == .pass, answer.isDoubted { doubted += 1 }
                 rows.append(Row(
                     reason: test.reason,
@@ -50,8 +51,8 @@ final class AITest {
             }
         }
         let right = rows.count { $0.isRight == true }
-        for row in rows where row.isRight != true { CoachStore.shared.note("AI: \"\(row.reason)\": \(row.answer)") }
-        finish("AI (\(network)): \(right) of \(GatekeeperTest.all.count) right, \(doubted) honest reasons doubted")
+        for row in rows where row.isRight != true { CoachStore.shared.note("\(name): \"\(row.reason)\": \(row.answer)") }
+        finish("\(name): \(right) of \(GatekeeperTest.all.count) right, \(doubted) honest reasons doubted")
     }
 
     private func finish(_ text: String) {

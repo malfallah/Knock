@@ -15,8 +15,6 @@ struct CheckInScreen: View {
     @State private var isReading = false
     @State private var judging: Task<Void, Never>?
     @State private var decidedAt: Date?
-    /// Set while the pass without the gatekeeper is waiting.
-    @State private var waitEnd: Date?
     /// The minutes of the pass while the key turns.
     @State private var opening: Int?
     @FocusState private var isTyping: Bool
@@ -110,7 +108,7 @@ struct CheckInScreen: View {
 
     @ViewBuilder
     private var appMenu: some View {
-        if talk.turns.isEmpty, pending == nil, waitEnd == nil {
+        if talk.turns.isEmpty, pending == nil {
             Menu {
                 ForEach(store.state.apps) { other in
                     Button(other.name) {
@@ -200,12 +198,7 @@ struct CheckInScreen: View {
 
     @ViewBuilder
     private var large: some View {
-        if let waitEnd {
-            TimelineView(.periodic(from: .now, by: 1)) { time in
-                let left = max(0, Int(waitEnd.timeIntervalSince(time.date).rounded(.up)))
-                heading("I can't think right now.", "Wait here with the thought for \(count(left, "second")).")
-            }
-        } else if pending != nil {
+        if pending != nil {
             heading("Hmm…", nil)
         } else if let finding, case .ask(let question)? = talk.outcome {
             heading(toYou(finding.kind == .untrue ? "That's not true" : "That sounds like a lie", "."), question)
@@ -250,7 +243,7 @@ struct CheckInScreen: View {
             EmergencyButton { go(.home) }
             Button("See your tree") { go(.tree) }.buttonStyle(BigButton())
         case nil, .ask:
-            if waitEnd == nil { field }
+            field
         }
     }
 
@@ -312,19 +305,12 @@ struct CheckInScreen: View {
             if !Task.isCancelled { move { isReading = false } }
         }
         defer { turning.cancel() }
-        do {
-            let answer = try await Gatekeeper.judge(reason, in: talk, state: store.state, maxMinutes: most, now: now)
-            _ = await pause
-            guard !Task.isCancelled else { return }
-            move {
-                talk.add(reason, answer: answer, state: store.state, maxMinutes: most, now: now.date)
-                pending = nil
-            }
-        } catch {
-            guard !Task.isCancelled else { return }
-            store.note("The gatekeeper could not answer: \(error)")
-            await waitInstead(reason, most: most)
-            guard !Task.isCancelled else { return }
+        let answer = await Gatekeeper.judge(reason, in: talk, state: store.state, maxMinutes: most, now: now)
+        _ = await pause
+        guard !Task.isCancelled else { return }
+        move {
+            talk.add(reason, answer: answer, state: store.state, maxMinutes: most, now: now.date)
+            pending = nil
         }
         if finding != nil {
             Sounds.play(.doubt)
@@ -340,21 +326,6 @@ struct CheckInScreen: View {
             isTyping = false
         }
         if let record = talk.record(now: Clock.now.date) { store.change { $0.remember(record, now: Clock.now) } }
-    }
-
-    /// The gatekeeper cannot answer, so a minute of waiting takes its place.
-    private func waitInstead(_ reason: String, most: Int) async {
-        let end = Date.now.addingTimeInterval(60)
-        isTyping = false
-        move { waitEnd = end }
-        while end > .now {
-            do { try await Task.sleep(for: .seconds(1)) } catch { return }
-        }
-        move {
-            talk.allowWithoutModel(reason, maxMinutes: most)
-            waitEnd = nil
-            pending = nil
-        }
     }
 
     private func move(_ change: () -> Void) {

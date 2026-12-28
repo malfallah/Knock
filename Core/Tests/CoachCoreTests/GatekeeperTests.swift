@@ -113,12 +113,6 @@ private func state(asked reason: String, _ decision: CheckInRecord.Decision = .d
         guard case .allow(5, _) = outcome([("Something new", allow(9))], state: state) else { Issue.record("wrong"); return }
     }
 
-    @Test func withoutModelThePassIsShort() {
-        var talk = Conversation(app: instagram)
-        talk.allowWithoutModel("a", maxMinutes: 10)
-        guard case .allow(5, _) = talk.outcome else { Issue.record("wrong"); return }
-    }
-
     @Test func repliesAreCutToTwoSentences() {
         #expect(Conversation.short("One.  Two!\nThree?") == "One. Two!")
         #expect(Conversation.short("At 2.5 minutes") == "At 2.5 minutes")

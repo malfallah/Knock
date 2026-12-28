@@ -42,7 +42,8 @@ struct Verdict: Equatable {
     }
 }
 
-/// Asks the on-device model. Nothing leaves the phone.
+/// Asks the on-device model, or decides by simple rules without it. Nothing
+/// leaves the phone.
 enum Gatekeeper {
     struct Slow: Error {}
 
@@ -79,10 +80,10 @@ enum Gatekeeper {
     static var problem: String? {
         switch SystemLanguageModel.default.availability {
         case .available: nil
-        case .unavailable(.appleIntelligenceNotEnabled): "Turn on Apple Intelligence in Settings"
-        case .unavailable(.deviceNotEligible): "This iPhone does not support Apple Intelligence"
-        case .unavailable(.modelNotReady): "The model is still downloading. Try again later"
-        case .unavailable(let other): "Not available: \(other)"
+        case .unavailable(.appleIntelligenceNotEnabled): "Knox uses simple rules. Turn on Apple Intelligence in Settings for a smarter talk"
+        case .unavailable(.deviceNotEligible): "Knox uses simple rules, because this iPhone has no Apple Intelligence"
+        case .unavailable(.modelNotReady): "Knox uses simple rules until the model is downloaded"
+        case .unavailable(let other): "Knox uses simple rules. The model is not available: \(other)"
         }
     }
 
@@ -92,9 +93,31 @@ enum Gatekeeper {
         LanguageModelSession(instructions: instructions).prewarm()
     }
 
+    /// Always has an answer: without the model, the simple rules give it.
+    static func judge(
+        _ reason: String, in talk: Conversation, state: CoachState, maxMinutes: Int, now: Moment
+    ) async -> Answer {
+        if problem == nil || isScripted {
+            do {
+                return try await askModel(reason, in: talk, state: state, maxMinutes: maxMinutes, now: now)
+            } catch {
+                await CoachStore.shared.note("The model could not answer, simple rules did: \(error)")
+            }
+        }
+        return SimpleGatekeeper.judge(reason, in: talk, state: state)
+    }
+
+    private static var isScripted: Bool {
+        #if DEBUG
+        Switches["COACH_SCRIPT"] != nil
+        #else
+        false
+        #endif
+    }
+
     /// Throws when the model cannot answer. A reason the model refuses to read
     /// is not such a case: it gets a question, so it is never a way in.
-    static func judge(
+    static func askModel(
         _ reason: String, in talk: Conversation, state: CoachState, maxMinutes: Int, now: Moment
     ) async throws -> Answer {
         #if DEBUG

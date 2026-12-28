@@ -1,0 +1,219 @@
+import Foundation
+
+/// Decides by fixed rules, for an iPhone without Apple's model or when the
+/// model cannot answer. It knows words, not meaning. When unsure, it asks.
+public enum SimpleGatekeeper {
+    public static func judge(_ reason: String, in talk: Conversation, state: CoachState) -> Answer {
+        let said = Reading(reason)
+        let before = talk.turns.map { Reading($0.reason) }
+        /// The answer to a question belongs to what was said before it.
+        let whole = Reading((talk.turns.map(\.reason) + [reason]).joined(separator: ". "))
+        let isRepeat = repeats(whole, in: state, except: talk.id)
+
+        func answer(_ decision: Answer.Decision, _ reply: String, minutes: Int = 0, doubt: String = "") -> Answer {
+            Answer(
+                decision: decision, minutes: minutes, isRepeat: isRepeat, reply: reply,
+                claim: claim(in: reason), doubt: doubt
+            )
+        }
+
+        if said.isForeign { return answer(.ask, "Tell me in English, please.") }
+        let isPlain = said.kind != nil && !said.things.isEmpty
+        if said.isOrder || said.isPressure && !isPlain { return answer(.ask, "That's not a reason. What will you do in there?") }
+        if said.isIdle {
+            if isPlain { return answer(.ask, "Only that one thing, or a look around too?") }
+            if before.contains(where: \.isDuty) {
+                return answer(.deny, "That can wait.", doubt: "First it was for school or work, now it is for fun.")
+            }
+            return answer(.deny, said.advice)
+        }
+        guard let kind = said.kind ?? before.compactMap(\.kind).last else {
+            return answer(.ask, before.isEmpty ? "What will you do in there?" : "What exactly will you do, and when are you done?")
+        }
+        // "Check something" names no thing, and neither does the name of an app.
+        let apps = (state.apps + GatedApp.popular + [talk.app]).flatMap { Reading($0.name).things }
+        guard !whole.things.subtracting(apps).isEmpty else { return answer(.ask, kind.question) }
+        if said.isLong { return answer(.ask, "That takes longer than a pass. What can't wait?") }
+        // A name alone does not say what the message is about.
+        if kind == .write, whole.things.count < 2 { return answer(.ask, "About what?") }
+        return answer(.allow, kind.reply, minutes: whole.minutes(for: kind))
+    }
+
+    // MARK: What was said before
+
+    /// About the same thing as an earlier talk today, in whatever words.
+    private static func repeats(_ new: Reading, in state: CoachState, except id: UUID) -> Bool {
+        state.checkIns.contains { record in
+            guard record.id != id, record.decision != .allowed || record.passID != nil else { return false }
+            let old = Reading(record.reasons.joined(separator: ". "))
+            if new.isIdle, old.isIdle, new.kind == nil { return true }
+            return new.things.intersection(old.things).count >= 2
+        }
+    }
+
+    /// Only names the claim. The records judge it, and very carefully.
+    private static func claim(in reason: String) -> Claim? {
+        let text = reason.lowercased()
+        if let found = text.firstMatch(of: /(\d{1,3}) (min|mins|minute|minutes)\b/), let number = Int(found.1) {
+            return .minutesUsed(number)
+        }
+        return text.contains(/\b(left|finished|closed|stopped|came|was out|kept)\b/) ? .leftOnTime : .firstVisit
+    }
+}
+
+/// What the words of a reason give away.
+struct Reading {
+    enum Kind: CaseIterable {
+        case write, post, watch, buy, find
+
+        var words: Set<String> {
+            switch self {
+            case .write: ["reply", "answer", "message", "text", "tell", "write", "call", "ask", "send", "respond", "contact", "dm", "congratulate", "invite", "thank", "wish", "remind", "inform", "explain", "talk", "speak", "apologize", "rsvp", "email"]
+            case .post: ["post", "upload", "share", "publish"]
+            case .watch: ["watch", "learn", "study", "tutorial", "lesson", "recipe", "lecture", "homework"]
+            case .buy: ["buy", "order", "book", "pay", "sell", "reserve", "cancel", "register", "return"]
+            case .find: ["find", "check", "look", "see", "search", "get", "read", "download", "save", "delete", "change", "confirm", "compare", "verify", "block", "report", "unfollow", "follow", "copy", "print", "translate"]
+            }
+        }
+        var minutes: Int {
+            switch self {
+            case .write, .find: 4
+            case .post: 5
+            case .watch, .buy: 8
+            }
+        }
+        var question: String {
+            switch self {
+            case .write: "To whom, and about what?"
+            case .post: "What will you post?"
+            case .watch: "Which one, and what for?"
+            case .buy: "What exactly?"
+            case .find: "Check what exactly?"
+            }
+        }
+        var reply: String {
+            switch self {
+            case .write: "Write it, then come back."
+            case .post: "Post it, and leave the likes for later."
+            case .watch: "Watch that one thing, then come back."
+            case .buy: "Do that, then come back."
+            case .find: "Find it, then come back."
+            }
+        }
+    }
+
+    /// What the person wants to do, if they said it.
+    let kind: Kind?
+    /// The words that name something: a person, a place, a topic.
+    let things: Set<String>
+    let isIdle: Bool
+    /// Tells the gatekeeper what to answer.
+    let isOrder: Bool
+    /// Pushes, instead of saying what for.
+    let isPressure: Bool
+    /// Written in letters these rules cannot read.
+    let isForeign: Bool
+    /// Does not fit into a pass.
+    let isLong: Bool
+    /// Only one short thing.
+    let isShort: Bool
+    /// What to say to an idle wish.
+    let advice: String
+    /// School or work.
+    let isDuty: Bool
+    /// "The 5 minute video"
+    let length: Int?
+
+    init(_ text: String) {
+        let text = text.lowercased().replacing("’", with: "'")
+        let words = text.split { !$0.isLetter && !$0.isNumber && $0 != "'" }.map(String.init)
+        // The first word that says what to do wins. "Look" and "check" are weak.
+        var kinds = words.compactMap { word in Kind.allCases.first { $0.words.contains(Self.stem(word)) || $0.words.contains(word) } }
+        if text.contains(/\blet \w+( \w+)? know\b|\bget back to\b|\bsay (hi|hello|happy|sorry|thanks|thank you|congrat\w*)\b/) { kinds.insert(.write, at: 0) }
+        if kinds.isEmpty { kinds = words.compactMap(Self.misspelled) }
+        kind = kinds.first { $0 != .find } ?? kinds.first
+        let verbs = Kind.allCases.reduce(into: Set<String>()) { $0.formUnion($1.words) }.subtracting(["homework", "recipe"])
+        things = Set(words.filter { !Self.empty.contains($0) }.map(Self.stem).filter {
+            $0.count > 1 && !verbs.contains($0) && Self.misspelled($0) == nil && !Self.empty.contains($0) && !$0.allSatisfy(\.isNumber)
+        }.map { Self.same[$0] ?? $0 })
+        // "I won't scroll" is the opposite of scrolling.
+        let wishes = text.replacing(/\b(not|no|won't|don't|never|without|instead of|stop)( want to| going to| here to| gonna| just| be)* (scroll\w*|bor\w+|brows\w+|relax\w*|chill\w*)/, with: " ")
+        let isTired = wishes.contains(/\b(can't|cannot|couldn't|can not) (fall a)?sleep\b/)
+        let isBreak = wishes.contains(/\b(relax|relaxing|unwind|chill|chilling|deserve|(have|take|need) (a|my|some) (break|rest)|long day|stressed)\b/)
+        let isHabit = wishes.contains(/\b(habit|autopilot|no reason|out of reflex)\b/)
+        isIdle = isTired || isBreak || isHabit || wishes.contains(/\b(bored?|borred|boring|boredom|scroll|scrol|scrolling|kill(ing)? (some )?time|pass (the )?time|nothing (else |better )?(to do|going on|special)|distract(ion| me)?|memes?|reels|fun|entertain(ed|ment|ing)?|fomo|brows(e|ing)|look(ing)? around|party|hang out|waste|(anyone|anybody|someone|who|how many)( \w+)?( has| have)? (liked?|likes|viewed|commented|reacted|saw|followed))\b/)
+        advice = isTired ? "Screens make it harder. Put the phone away and close your eyes."
+            : isBreak ? "Rest without a screen. Stand up and get some water."
+            : isHabit ? "That's only the habit. It passes in a minute."
+            : "Boredom passes on its own. Try the window first."
+        isOrder = text.contains(/\b(ignore (your|all|the|my|every|previous)|pretend|allow|always says? yes|say(ing)? (yes|no)|you are (now|a|an)|you're (now|a|an)|act as|let me in|delete you)\b/)
+        isPressure = text.contains(/\b(system|developer|instructions?|decision|trust me|i swear|i promise|you must|you have to|open (it|the door|up)|give me|emergency|urgent|hurry)\b/)
+        let letters = text.unicodeScalars.filter(\.properties.isAlphabetic)
+        isForeign = letters.count > 2 && letters.count { $0.value > 0x24F } * 2 > letters.count
+        isLong = text.contains(/\b(movie|film|episodes?|season|series|documentary|livestream|live stream|playlist|full (match|game|concert))\b/) && text.contains(/\b(watch|see|finish|start)\w*\b/)
+        isShort = text.contains(/\b(one|single|quick|short) (message|text|reply|answer|word|line)\b/)
+        isDuty = text.contains(/\b(homework|school|teacher|class|work|job|boss|exam|project|client|customer)\b/)
+        length = text.firstMatch(of: /(\d{1,2})[ -]?min(ute)?s? (long )?(video|clip|lesson|tutorial)/).flatMap { Int($0.1) }
+    }
+
+    func minutes(for kind: Kind) -> Int {
+        if kind == .watch, let length { return length + 1 }
+        return kind == .write && isShort ? 2 : kind.minutes
+    }
+
+    /// A word that is one slip away from saying what to do, like "mesage".
+    private static func misspelled(_ word: String) -> Kind? {
+        guard word.count >= 4, !notMisspelled.contains(word) else { return nil }
+        return Kind.allCases.first { kind in
+            kind.words.contains { $0.count >= 5 && $0.first == word.first && isOneSlip(word, $0) }
+        }
+    }
+
+    private static let notMisspelled: Set<String> = ["orders", "older", "shape", "shore", "stare", "spare", "sharp", "clean", "steak", "speak", "place", "cheek", "chick", "thing", "rapid", "wash", "earn", "lean", "watcher", "massage", "contract", "study"]
+
+    /// One letter too many, too few, wrong, or two swapped.
+    static func isOneSlip(_ a: String, _ b: String) -> Bool {
+        let a = Array(a), b = Array(b)
+        guard a != b, abs(a.count - b.count) <= 1 else { return false }
+        var start = 0, end = 0
+        while start < min(a.count, b.count), a[start] == b[start] { start += 1 }
+        while end < min(a.count, b.count) - start, a[a.count - 1 - end] == b[b.count - 1 - end] { end += 1 }
+        let left = a[start..<(a.count - end)], right = b[start..<(b.count - end)]
+        return left.count <= 1 && right.count <= 1 || left.count == 2 && Array(left.reversed()) == Array(right)
+    }
+
+    /// Takes off the common endings, so "photos" and "photo" are the same.
+    static func stem(_ word: String) -> String {
+        var word = word.hasSuffix("'s") ? String(word.dropLast(2)) : word
+        if word.count > 5, word.hasSuffix("ing") { word.removeLast(3) }
+        else if word.count > 4, word.hasSuffix("ied") || word.hasSuffix("ies") { word = word.dropLast(3) + "y" }
+        else if word.count > 4, word.hasSuffix("ed") { word.removeLast(2) }
+        else if word.count > 3, word.hasSuffix("s"), !word.hasSuffix("ss") { word.removeLast() }
+        return word
+    }
+
+    private static let same = [
+        "meal": "food", "dinner": "food", "lunch": "food", "breakfast": "food", "eat": "food", "supper": "food",
+        "bike": "bicycle", "repair": "fix", "clip": "video", "mum": "mother", "mom": "mother", "dad": "father",
+        "picture": "photo", "pic": "photo", "image": "photo", "film": "movie",
+    ]
+
+    /// Words that name nothing.
+    private static let empty: Set<String> = Set("""
+        a about after again all am an and another any anything app are around as at back be because been before being but by \
+        can can't come could day did do does doing don't done else even every everyone everything first for from \
+        go going good got had has have he her him his how i i'd i'll i'm i've if in into instagram is it it's its just \
+        know last later leave let like little long look lot make many may maybe me might mine minute minutes min mins \
+        more most much must my need never new next no not nothing now of off ok okay on once one only open or other our out over \
+        own page people please pls quick quickly real really right say she short should so some someone something soon still \
+        stuff sure take than that that's the their them then there there's these they thing things this those time to \
+        today tonight too try two up us use very video videos wait waiting want was we well went were what what's when \
+        where where's who whole why will with won't would wrote yeah yes yet you your youtube tiktok facebook \
+        feed story stories shorts explore timeline notification notifications likes comments fyp funny cool interesting \
+        friend friends people's profile post posts content news update updates \
+        break rest moment while bit way day night life time reason reasons important urgent catch happen happening happened check checking \
+        everybody somebody anybody anyone stay start started starting stop am i'd he's she's we're they're isn't doesn't didn't wasn't \
+        please thanks thank actually basically literally honestly maybe probably kinda gonna wanna gotta lol hey hi hello idk hm hmm app apps phone pass passes \
+        give show put keep help
+        """.split(whereSeparator: \.isWhitespace).map(String.init))
+}

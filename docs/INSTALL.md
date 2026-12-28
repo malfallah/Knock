@@ -1,6 +1,8 @@
 # Put Knock on your iPhone
 
-You need an iPhone with Apple Intelligence, iOS 27, and a free Apple ID.
+You need an iPhone with iOS 27 and a free Apple ID. Knox is at its best with Apple
+Intelligence. Without it, Knox decides by simple rules: it knows words, but not
+what they mean, so it is easier to fool.
 
 ## 1. Install
 
