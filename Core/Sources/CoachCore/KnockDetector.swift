@@ -8,9 +8,11 @@ import Foundation
 public struct KnockDetector: Sendable {
     public static let needed = 3
     /// Before the app has learned how strong the person knocks.
-    public static let standardLimit = 0.15
+    public static let standardLimit = 0.25
     /// Weaker than this is not a knock for anyone. Stronger is never asked for.
-    static let limits = 0.12...0.5
+    static let limits = 0.2...1.0
+    /// How much of the weakest knock is enough later. A firm touch must stay below it.
+    static let share = 0.8
     /// The sensor may feel a knock a little before or after the screen does.
     static let before = 0.06
     static let after = 0.12
@@ -38,10 +40,9 @@ public struct KnockDetector: Sendable {
         self.pause = pause
     }
 
-    /// Half of the weakest knock, so a knock on a lazy day still counts.
-    public static func limit(for strengths: [Double]) -> Double? {
-        guard strengths.count >= needed, let weakest = strengths.min() else { return nil }
-        return min(max(weakest / 2, limits.lowerBound), limits.upperBound)
+    /// Almost as strong as the weakest knock that was learned.
+    static func limit(forWeakest strength: Double) -> Double {
+        min(max(strength * share, limits.lowerBound), limits.upperBound)
     }
 
     /// The screen was touched. Returns the strength if that completes a knock.

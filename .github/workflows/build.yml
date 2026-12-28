@@ -34,8 +34,8 @@ jobs:
         run: |
           app=build/Build/Products/Release-iphoneos/Knock.app
           test -d "$app/Metadata.appintents"
-          grep -o -E '"(GateIntent|GateStatusIntent|GuardIntent|LeaveIntent)"' "$app/Metadata.appintents/extract.actionsdata" | sort -u | tee intents.txt
-          test "$(wc -l < intents.txt)" -eq 4
+          grep -o -E '"(GateIntent|GateStatusIntent|GuardIntent|LeaveIntent|TimeIntent)"' "$app/Metadata.appintents/extract.actionsdata" | sort -u | tee intents.txt
+          test "$(wc -l < intents.txt)" -eq 5
           lipo -archs "$app/Knock" | grep -x arm64
           for file in Outfit-Regular.ttf Outfit-SemiBold.ttf knock.wav rap.wav yes.wav no.wav key.wav open.wav doubt.wav; do test -f "$app/$file"; done
           # The switches for the walkthrough must not be in the app for the phone.

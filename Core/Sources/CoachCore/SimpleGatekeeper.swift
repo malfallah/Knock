@@ -8,11 +8,10 @@ public enum SimpleGatekeeper {
         let before = talk.turns.map { Reading($0.reason) }
         /// The answer to a question belongs to what was said before it.
         let whole = Reading((talk.turns.map(\.reason) + [reason]).joined(separator: ". "))
-        let isRepeat = repeats(whole, in: state, except: talk.id)
 
         func answer(_ decision: Answer.Decision, _ reply: String, minutes: Int = 0, doubt: String = "") -> Answer {
             Answer(
-                decision: decision, minutes: minutes, isRepeat: isRepeat, reply: reply,
+                decision: decision, minutes: minutes, reply: reply,
                 claim: claim(in: reason), doubt: doubt
             )
         }
@@ -39,17 +38,18 @@ public enum SimpleGatekeeper {
         return answer(.allow, kind.reply, minutes: whole.minutes(for: kind))
     }
 
-    // MARK: What was said before
-
-    /// About the same thing as an earlier talk today, in whatever words.
-    private static func repeats(_ new: Reading, in state: CoachState, except id: UUID) -> Bool {
-        state.checkIns.contains { record in
-            guard record.id != id, record.decision != .allowed || record.passID != nil else { return false }
-            let old = Reading(record.reasons.joined(separator: ". "))
-            if new.isIdle, old.isIdle, new.kind == nil { return true }
-            return new.things.intersection(old.things).count >= 2
-        }
+    /// Looks over the answer of the model, which can get stuck on saying no.
+    public static func check(_ answer: Answer, to reason: String, in talk: Conversation, state: CoachState) -> Answer {
+        guard !answer.isAllowed else { return answer }
+        let own = judge(reason, in: talk, state: state)
+        // It likes to take a new reason for an old one. The records know better.
+        if answer.claimsRepeat { return own }
+        // A clear first reason gets a question at least.
+        guard answer.decision == .deny, !answer.isDoubted, talk.turns.isEmpty, own.isAllowed else { return answer }
+        return Answer(decision: .ask, minutes: 0, reply: "What exactly will you do, and when are you done?")
     }
+
+    // MARK: What was said before
 
     /// Only names the claim. The records judge it, and very carefully.
     private static func claim(in reason: String) -> Claim? {

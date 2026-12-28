@@ -60,7 +60,7 @@ final class WalkThrough: XCTestCase {
 
         expect("title", "Let it ring when time is up")
         snap("06 alarm")
-        app.buttons["Allow alarms"].tap()
+        app.buttons["Allow both"].tap()
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
         // The simulator does not always show these questions. The app must work either way.
         for _ in 0..<2 where system.waitForExistence(timeout: 6) { system.tap() }
@@ -81,6 +81,13 @@ final class WalkThrough: XCTestCase {
         for _ in 0..<2 { app.buttons["Next picture"].tap() }
         expect("picture-number", "3 of 6")
         snap("07c door closed")
+        app.buttons["When your time is up"].tap()
+        expect("picture-number", "1 of 5")
+        for _ in 0..<2 { app.buttons["Next picture"].tap() }
+        expect("picture-number", "3 of 5")
+        app.swipeUp()
+        XCTAssertTrue(app.buttons["Send a test"].exists)
+        snap("07d door time")
 
         // The way leads through Shortcuts, so the step must survive a restart.
         app.terminate()

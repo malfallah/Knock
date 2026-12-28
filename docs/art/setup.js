@@ -1,5 +1,5 @@
 'use strict'
-// Draws the pictures that show how to make the two automations in Shortcuts.
+// Draws the pictures that show how to make the automations in Shortcuts.
 // The app and the guide use the same files. Run: node docs/art/setup.js
 const { chromium } = require('playwright')
 const fs = require('fs'), path = require('path')
@@ -29,28 +29,32 @@ const lens = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke
 const bar = title => `<div class="bar"><span class="back">‹</span>${title}</div>`
 const pill = (text, more = '') => `<span class="pill" ${more}>${text}</span>`
 const app = (name, color) => pill(`<span class="app" style="background:${color}"></span>${name}`)
-const toggle = (name, isOn, isRinged) => `<div class="line">${name}<span ${isRinged ? 'class="ring" data-n="3" style="border-radius:12px"' : ''}><span class="switch ${isOn ? 'on' : ''}" style="display:block"></span></span></div>`
+const toggle = (name, isOn, isRinged) => `<div class="line">${name}<span ${isRinged ? `class="ring" data-n="${isRinged}" style="border-radius:12px"` : ''}><span class="switch ${isOn ? 'on' : ''}" style="display:block"></span></span></div>`
 const INPUT = '⤓ Shortcut Input'
-const when = (is, rings, isLittle) => `<span class="sign">⧉</span>When ${app('Instagram', '#d6409f')} ${isLittle ? '' : `or ${app('YouTube', '#e5342b')} `}<span class="pill ${rings ? 'ring' : ''}" ${rings ? 'data-n="1" style="margin-right:9px"' : ''}>+</span> is <span class="pill ${rings ? 'ring' : ''}" ${rings ? 'data-n="2" style="margin-left:5px"' : ''}>${is}</span>`
+const when = (is, rings) => `<span class="sign">⧉</span>When ${app('Instagram', '#d6409f')} or ${app('YouTube', '#e5342b')} <span class="pill ${rings ? 'ring' : ''}" ${rings ? 'data-n="1" style="margin-right:9px"' : ''}>+</span> is <span class="pill ${rings ? 'ring' : ''}" ${rings ? 'data-n="2" style="margin-left:5px"' : ''}>${is}</span>`
 const actions = {
-  opened: value => [`Check the gate for ${value}`, `Guard ${value} until the pass ends`],
+  opened: value => [`Check the gate for ${value}`],
   closed: value => [`Record leaving ${value}`],
+  notice: () => ['Check the time'],
 }
-const names = { opened: ['Check the Gate', 'Guard Until the Pass Ends'], closed: ['Record Leaving'] }
+const names = { opened: ['Check the Gate'], closed: ['Record Leaving'], notice: ['Check the Time'] }
 const titled = is => is === 'opened' ? 'Opened' : 'Closed'
 
-const trigger = is => `${bar('New Shortcut')}<div class="block"><div class="words" style="line-height:34px;padding:11px 13px 13px">${when(titled(is), true)}<span class="arrow" style="margin-left:14px">⌄</span></div>${toggle('Automation', true, true)}${toggle('Notify', false)}</div>`
-const find = is => `<div class="search" style="margin-bottom:22px">${lens}<b>Knock</b></div>${names[is].map((name, i) => `<div class="item ring" ${is === 'opened' ? `data-n="${i + 1}"` : ''} style="margin-bottom:19px;padding:13px 14px">${icon}${name}</div>`).join('')}`
+const notice = isRinged => `<span class="sign" style="color:#ff6961">◉</span>When I receive a notification from <span class="pill ${isRinged ? 'ring' : ''}" ${isRinged ? 'data-n="1"' : ''}>Knock</span>`
+const trigger = is => `${bar('New Shortcut')}<div class="block"><div class="words" style="line-height:34px;padding:11px 13px 13px">${is === 'notice' ? notice(true) : when(titled(is), true)}<span class="arrow" style="margin-left:14px">⌄</span></div>${toggle('Automation', true, is === 'notice' ? 2 : 3)}${toggle('Notify', false)}</div>`
+const find = is => `<div class="search" style="margin-bottom:22px">${lens}<b>Knock</b></div>${names[is].map(name => `<div class="item ring" style="margin-bottom:19px;padding:13px 14px">${icon}${name}</div>`).join('')}`
 const input = is => `<div class="block" style="margin-top:14px"><div class="words" style="line-height:34px">${icon}${actions[is](`<span class="pill pale ring" style="margin-left:4px">App</span>`)[0]}</div></div>
   <div class="keys"><div class="sug"><span class="ring">${INPUT}</span></div>${['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].map(keys => `<div class="k">${[...keys].map(k => `<span>${k}</span>`).join('')}</div>`).join('')}</div>`
-const done = is => `<div class="block"><div class="words" ${is === 'opened' ? 'style="padding:5px 13px"' : ''}>${when(titled(is), false, is === 'opened')}${is === 'opened' ? '' : '<span class="arrow">›</span>'}</div></div>
-  ${actions[is](pill(INPUT)).map(text => `<div class="block"><div class="words" ${is === 'opened' ? 'style="padding:4px 13px"' : ''}>${icon}${text}${is === 'opened' ? '<span class="arrow">⌄</span>' : ''}</div>${is === 'opened' ? `<div class="line" style="height:32px">Open When Run<span class="switch on"></span></div>` : ''}</div>`).join('')}`
+const done = is => `<div class="block"><div class="words">${is === 'notice' ? notice() : when(titled(is), false)}<span class="arrow">›</span></div></div>
+  ${actions[is](pill(INPUT)).map(text => `<div class="block"><div class="words">${icon}${text}${is === 'closed' ? '' : '<span class="arrow">⌄</span>'}</div>${is === 'closed' ? '' : '<div class="line">Open When Run<span class="switch on"></span></div>'}</div>`).join('')}`
 
 const pictures = {
   'setup-plus': `${bar('New Shortcut')}<div class="sheet"><div class="search ring" style="height:42px">${lens}Search</div><div class="tools"><span>↶</span><span>↷</span><span>ⓘ</span><span>⇪</span><span style="color:#fff">▶</span></div></div>`,
   'setup-app': `<div class="search" style="margin-bottom:12px">${lens}<span class="token">Automation</span></div><div class="item" style="margin-bottom:8px"><span style="color:#4a94f7">⌨</span><div>Keyboard<small>“When my keyboard is connected”</small></div></div>
     <h2>Apps</h2><div class="item ring" style="margin-bottom:14px"><span style="color:#b5b5ba">⧉</span><div>App<small>“When Weather is opened or closed”</small></div></div><div class="item"><span style="color:#4a94f7">▤</span><div>Wallet<small>“When I tap a Wallet Card or Pass”</small></div></div>`,
   'setup-when-opened': trigger('opened'), 'setup-when-closed': trigger('closed'),
+  'setup-notice': `<div class="search" style="margin-bottom:14px">${lens}<span class="token">Automation</span></div><div class="item ring" style="margin-top:20px"><span style="color:#ff6961">◉</span><div>Notification<small>“When I receive a notification”</small></div></div>`,
+  'setup-when-notice': trigger('notice'), 'setup-find-notice': find('notice'), 'setup-done-notice': done('notice'),
   'setup-find-opened': find('opened'), 'setup-find-closed': find('closed'),
   'setup-input-opened': input('opened'), 'setup-input-closed': input('closed'),
   'setup-done-opened': done('opened'), 'setup-done-closed': done('closed'),

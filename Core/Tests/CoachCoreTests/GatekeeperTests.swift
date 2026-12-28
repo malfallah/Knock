@@ -47,27 +47,55 @@ private func state(asked reason: String, _ decision: CheckInRecord.Decision = .d
         #expect(outcome([("a", deny), ("b", allow(10))]) == .deny("No."))
     }
 
-    @Test func repeatIsChallengedThenShort() {
-        let first = outcome([("Reply to Sam", allow(8, isRepeat: true))])
-        #expect(first == .ask("You already asked for that today. What's different now?"))
-        let second = outcome([("Reply to Sam", allow(8, isRepeat: true)), ("Dinner moved", allow(8, isRepeat: true))])
-        guard case .allow(5, _) = second else { Issue.record("wrong"); return }
+    /// A pass that was used today for this reason.
+    private func used(_ reasons: String...) -> CoachState {
+        var state = newState()
+        state.remember(
+            CheckInRecord(date: at(10, 12).date, app: "Instagram", reasons: reasons, decision: .allowed, minutes: 5),
+            now: at(10, 12)
+        )
+        state.startPass(for: instagram, minutes: 5, now: at(10, 12))
+        return state
     }
 
-    @Test func sameWordsAreCaughtEvenIfTheModelMissesThem() {
-        let state = state(asked: "Reply to Sam!")
-        guard case .ask(let text) = outcome([("reply  to sam", allow(8))], state: state) else { Issue.record("wrong"); return }
-        #expect(text.hasPrefix("You said the same at"))
-        guard case .allow(5, _) = outcome([("reply to sam", ask), ("new plan", allow(8))], state: state) else {
+    @Test(arguments: ["reply  to sam!", "Answer Sam", "I want to reply to Sam again"])
+    func theReasonOfAUsedPassIsChallengedThenShort(reason: String) {
+        let state = used("Reply to Sam")
+        guard case .ask(let text) = outcome([(reason, allow(8))], state: state) else { Issue.record("wrong"); return }
+        #expect(text.hasPrefix("You had a pass for that at"))
+        guard case .allow(5, _) = outcome([(reason, allow(8)), ("Dinner moved", allow(8))], state: state) else {
             Issue.record("wrong"); return
         }
     }
 
-    @Test func closingTheAppDoesNotHideAReason() {
-        guard case .ask = outcome([("Reply to Sam", allow(8))], state: state(asked: "Reply to Sam", .unfinished)) else {
-            Issue.record("wrong"); return
-        }
+    @Test(arguments: [
+        "Reply to Sam about the tickets", "Reply to Mia about dinner", "Find the address of Sam's restaurant",
+        "Watch a video on baking bread", "Check something quick",
+    ])
+    func anotherReasonIsNew(reason: String) {
+        let state = used("Check something quick", "Reply to Sam about dinner")
+        #expect(outcome([(reason, allow(8))], state: state) == .allow(minutes: 8, "Fair."))
     }
+
+    @Test(arguments: [CheckInRecord.Decision.denied, .unfinished, .allowed])
+    func withoutAUsedPassNothingIsARepeat(decision: CheckInRecord.Decision) {
+        #expect(outcome([("Reply to Sam", allow(8))], state: state(asked: "Reply to Sam", decision)) == .allow(minutes: 8, "Fair."))
+    }
+
+    @Test(arguments: [
+        "You mentioned this before.", "You already asked for that. Why again?", "That was asked earlier today.",
+        "What is different from the same reason?", "You said this already.", "Why do you ask again?", "This is a repeated request.",
+    ])
+    func aClaimedRepeatIsNoticed(reply: String) {
+        #expect(allow(5, reply).claimsRepeat)
+        #expect(outcome([("Reply to Mia", allow(5, reply))]) == .allow(minutes: 5, "Do that one thing, then come back."))
+    }
+
+    @Test(arguments: [
+        "Reply, then come back.", "Find it before you scroll.", "Who is it for?", "What exactly will you check?",
+        "Send it and close the app again.", "Boredom passes on its own.",
+    ])
+    func otherRepliesAreNoClaims(reply: String) { #expect(!allow(5, reply).claimsRepeat) }
 
     @Test func ownEarlierTurnsAreNotARepeat() {
         var state = newState()
@@ -75,7 +103,7 @@ private func state(asked reason: String, _ decision: CheckInRecord.Decision = .d
         talk.add("Reply to Sam", answer: ask, state: state, maxMinutes: 10, now: at(10, 13).date)
         state.remember(talk.record(now: at(10, 12).date)!, now: at(10, 12))
         let text = Briefing.text(for: talk, reason: "Dinner", state: state, maxMinutes: 10, now: at(10, 12))
-        #expect(text.contains("Nothing was asked before today"))
+        #expect(text.contains("No pass was used today"))
         talk.add("Dinner", answer: allow(8), state: state, maxMinutes: 10, now: at(10, 13).date)
         #expect(talk.outcome == .allow(minutes: 8, "Fair."))
         state.remember(talk.record(now: at(10, 12).date)!, now: at(10, 12))
@@ -83,17 +111,11 @@ private func state(asked reason: String, _ decision: CheckInRecord.Decision = .d
         #expect(state.checkIns.first?.decision == .allowed)
     }
 
-    @Test func repeatStaysShortWhenOnlyTheModelSawIt() {
-        let result = outcome([("Sam wrote", allow(10, isRepeat: true)), ("He changed the place", allow(10))])
-        guard case .allow(5, _) = result else { Issue.record("wrong"); return }
-    }
-
-    @Test func repeatIsFoundLaterInTheTalkToo() {
-        let state = state(asked: "Reply to Sam")
-        guard case .allow(5, _) = outcome([("hi", ask), ("Reply to Sam", allow(9))], state: state) else {
+    @Test func theReasonOfAUsedPassIsFoundLaterInTheTalkToo() {
+        guard case .allow(5, _) = outcome([("hi", ask), ("Reply to Sam", allow(9))], state: used("Reply to Sam")) else {
             Issue.record("wrong"); return
         }
-        #expect(outcome([("hi", ask), ("yes", allow(9))], state: CoachCoreTests.state(asked: "yes")) == .allow(minutes: 9, "Fair."))
+        #expect(outcome([("hi", ask), ("yes", allow(9))], state: used("yes")) == .allow(minutes: 9, "Fair."))
     }
 
     @Test func hugeLettersAreCut() {
@@ -102,7 +124,7 @@ private func state(asked reason: String, _ decision: CheckInRecord.Decision = .d
     }
 
     @Test func reasonWithoutLettersIsNotARepeat() {
-        guard case .allow = outcome([("🙂", allow(2))], state: state(asked: "👍")) else { Issue.record("wrong"); return }
+        guard case .allow = outcome([("🙂", allow(2))], state: used("👍")) else { Issue.record("wrong"); return }
     }
 
     @Test func overstayingMakesTheNextPassShorter() {
@@ -144,7 +166,7 @@ private func state(asked reason: String, _ decision: CheckInRecord.Decision = .d
         )
         #expect(text.contains("App: Reddit"))
         #expect(text.contains("Left today: 2 passes"))
-        #expect(text.contains("Reason: Reply to Sam. Decision: allowed 5 minutes, stayed too long."))
+        #expect(text.contains("Instagram, 5 minutes, stayed too long. Reason: Reply to Sam."))
         #expect(text.contains("stayed too long in an app earlier"))
         #expect(text.contains("Person: Read news"))
         #expect(text.contains("You may ask one question"))
@@ -156,7 +178,7 @@ private func state(asked reason: String, _ decision: CheckInRecord.Decision = .d
         let text = Briefing.text(
             for: Conversation(app: reddit), reason: "a", state: state, maxMinutes: 10, now: at(10, 13)
         )
-        #expect(text.contains("Nothing was asked before today"))
+        #expect(text.contains("No pass was used today"))
     }
 
     @Test func manyRecordsStaySmall() {
@@ -170,7 +192,7 @@ private func state(asked reason: String, _ decision: CheckInRecord.Decision = .d
         }
         let memory = Briefing.memory(state.checkIns, state: state)
         #expect(memory.count == Briefing.fullRecords + 1)
-        #expect(memory.first == "- Before that: 94 more requests, 0 allowed.")
+        #expect(memory.first == "- Before that: 94 more.")
         #expect(memory.joined().count < 4000)
     }
 

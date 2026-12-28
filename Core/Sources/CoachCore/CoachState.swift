@@ -22,19 +22,17 @@ public struct CoachState: Codable, Equatable, Sendable {
         public internal(set) var end: Date
         /// Where counting starts: the opening, or the start of a new day.
         var openedAt: Date
-        /// The phone was locked while a pass ran. Time after that is not use.
+        /// The phone was found locked after the end. Time after that is not use.
         var lockedAt: Date?
         /// When the phone was unlocked again. Nobody could leave before that.
         var unlockedAt: Date?
         /// Our app is on screen, so the person is out. Only the report is missing.
         var isOut: Bool?
-        /// The guard ended while the phone was locked, so nobody saw when it was unlocked.
-        var isUnsure: Bool?
+        /// The time ended on a locked phone. When to look again, and how often that was done.
+        var nextCheck: Date?
+        var lockedChecks: Int?
         /// A closing was reported right after the opening.
         var hadQuickClosing = false
-        var id = UUID()
-
-        public func isSame(as other: Visit) -> Bool { id == other.id }
 
         func used(until now: Date) -> TimeInterval { max(0, min(now, end).timeIntervalSince(openedAt)) }
     }
@@ -51,8 +49,9 @@ public struct CoachState: Codable, Equatable, Sendable {
     static let clockCorrection: TimeInterval = 300
     /// A night that ends sooner after the start of a day does not start another.
     static let shortestDay: TimeInterval = 8 * 3600
-    /// What a visit costs at most if nobody knows whether the phone was locked.
-    static let mostForUnsure: TimeInterval = 15 * 60
+    /// How soon to look again after the time ended on a locked phone. Doubles every time.
+    static let firstCheck: TimeInterval = 5 * 60
+    static let longestCheck: TimeInterval = 2 * 3600
     static let logLimit = 300
     /// Less free time than this is not worth opening an app for.
     static let leastFree: TimeInterval = 20
@@ -81,16 +80,15 @@ public struct CoachState: Codable, Equatable, Sendable {
     /// Whether each automation has ever run.
     public private(set) var hasSeenOpening = false
     public private(set) var hasSeenClosing = false
+    public private(set) var hasSeenNotice: Bool?
+    /// How often the time was up with a gated app still open.
+    public private(set) var timeUpCount: Int?
 
     /// The closing automation also runs at the moment of opening, so it is set up wrong.
     public private(set) var isClosingWrong = false
 
     var today: DayRecord
     private var visits: [String: Visit] = [:]
-    /// The app whose free visit stopped counting because the phone was locked.
-    private var pausedApp: String?
-    /// The day on which that was.
-    private var pausedDay: Int?
     /// The pass that was used or answered, so its signal is no longer needed.
     private var usedPassID: UUID?
     private var frontRequestedAt: Date?
@@ -378,11 +376,12 @@ public struct CoachState: Codable, Equatable, Sendable {
 
     // MARK: Automations
 
-    public enum DoorProblem: Equatable, Sendable { case neverOpened, neverClosed, closingWrong }
+    public enum DoorProblem: Equatable, Sendable { case neverOpened, neverClosed, closingWrong, neverNoticed }
 
     /// What is wrong with the automations, as far as we can tell.
     public var doorProblem: DoorProblem? {
-        isClosingWrong ? .closingWrong : !hasSeenOpening ? .neverOpened : !hasSeenClosing ? .neverClosed : nil
+        isClosingWrong ? .closingWrong : !hasSeenOpening ? .neverOpened : !hasSeenClosing ? .neverClosed
+            : hasSeenNotice != true ? .neverNoticed : nil
     }
 
     /// A gated app was opened. Returns true if our app must come to the front.
@@ -434,7 +433,6 @@ public struct CoachState: Codable, Equatable, Sendable {
     }
 
     private mutating func start(_ key: String, passID: UUID?, end: Date, isDouble: Bool, now: Date) {
-        pausedApp = nil
         visits[key] = Visit(passID: passID, end: end, openedAt: now)
         if !isDouble { today.uses[key, default: .init()].visits += 1 }
     }
@@ -449,10 +447,7 @@ public struct CoachState: Codable, Equatable, Sendable {
             if visit.end < now { today.hasGaps = true }
             today.unreported = (today.unreported ?? [:]).merging([key: now]) { $1 }
         }
-        if visit.passID == nil {
-            let used = visit.used(until: now)
-            today.freeUsed += visit.isUnsure == true ? min(used, Self.mostForUnsure) : used
-        }
+        if visit.passID == nil { today.freeUsed += visit.used(until: now) }
         return true
     }
 
@@ -467,58 +462,29 @@ public struct CoachState: Codable, Equatable, Sendable {
         }
     }
 
-    /// The phone was locked inside an app. Free time stops counting. A pass goes
-    /// on, but nobody stays too long on a locked phone.
-    public mutating func phoneLocked(_ shortcutText: String?, now: Date) {
-        let key = key(shortcutText)
-        guard let visit = visits[key] else { return }
-        guard visit.passID == nil, visit.end > now else {
-            if visit.lockedAt == nil { visits[key]?.lockedAt = now }
-            return
-        }
-        endVisit(key, isReported: true, now: now)
-        pausedApp = key
-        pausedDay = today.number
-        note("Phone locked, free time paused", now: now)
-    }
-
-    public func isLocked(_ shortcutText: String?) -> Bool {
-        let key = key(shortcutText)
-        return pausedApp == key || visits[key]?.lockedAt != nil
-    }
-
-    /// The phone was unlocked with the same app on screen.
-    public mutating func phoneUnlocked(_ shortcutText: String?, now: Moment) {
-        let key = key(shortcutText)
+    /// Runs with every notification of our app. Returns true if the time is up with
+    /// a gated app still on screen, so our app must come to the front.
+    public mutating func timeChecked(isPhoneLocked: Bool, now: Moment) -> Bool {
         advance(to: now)
-        if visits[key]?.lockedAt != nil {
-            visits[key]?.lockedAt = nil
-            visits[key]?.unlockedAt = now.date
+        hasSeenNotice = true
+        let late = visits.filter { $0.value.isOut != true && $0.value.end <= now.date }.keys
+        guard !late.isEmpty else { return false }
+        for key in late {
+            if isPhoneLocked {
+                // Nobody is in the app. Look again later, without an alarm.
+                let count = visits[key]?.lockedChecks ?? 0
+                visits[key]?.lockedChecks = count + 1
+                if visits[key]?.lockedAt == nil { visits[key]?.lockedAt = now.date }
+                visits[key]?.nextCheck = now.date.addingTimeInterval(min(Self.firstCheck * pow(2, Double(count)), Self.longestCheck))
+            } else if visits[key]?.lockedAt != nil {
+                visits[key]?.lockedAt = nil
+                visits[key]?.nextCheck = nil
+                visits[key]?.unlockedAt = now.date
+            }
         }
-        guard pausedApp == key else { return }
-        pausedApp = nil
-        var left: TimeInterval = 0
-        if case .free(let seconds) = gate(at: now) { left = seconds }
-        let end = min(now.date.addingTimeInterval(left), now.next(minuteOfDay: settings.night.start))
-        visits[key] = Visit(passID: nil, end: end, openedAt: now.date)
-        note("Phone unlocked, free time goes on", now: now.date)
-    }
-
-    /// The guard ended early. On a locked phone nobody will notice the unlocking
-    /// now, so the time goes on and the alarm comes. What is counted from here may
-    /// be the locked phone, so it costs little and is not held against anyone.
-    public mutating func guardStopped(_ shortcutText: String?, isPhoneLocked: Bool, now: Moment) {
-        let key = key(shortcutText)
-        advance(to: now)
-        guard isLocked(shortcutText) else { return }
-        if isPhoneLocked {
-            // With the door closed there is no time to go on with, and no alarm at night.
-            // A phone locked since yesterday must not use up today.
-            if pausedApp == key { guard pausedDay == today.number, case .free = gate(at: now) else { return } }
-            today.hasGaps = true
-        }
-        phoneUnlocked(shortcutText, now: now)
-        if isPhoneLocked { visits[key]?.isUnsure = true }
+        note(isPhoneLocked ? "Time is up, but the phone is locked" : "Time is up and the app is still open", now: now.date)
+        if !isPhoneLocked { timeUpCount = (timeUpCount ?? 0) + 1 }
+        return !isPhoneLocked
     }
 
     /// A gated app was closed. Returns how long it was used past the end of its
@@ -527,7 +493,6 @@ public struct CoachState: Codable, Equatable, Sendable {
     public mutating func appClosed(_ shortcutText: String?, now: Moment) -> TimeInterval? {
         advance(to: now)
         let key = key(shortcutText)
-        if pausedApp == key { pausedApp = nil }
         if let since = today.unreported?[key], (0..<Self.reportDelay).contains(now.date.timeIntervalSince(since)) {
             if visits[key] == nil {
                 // Our app or another one was faster than this report.
@@ -568,7 +533,7 @@ public struct CoachState: Codable, Equatable, Sendable {
 
     private mutating func leave(_ visit: Visit, key: String, now: Date) -> TimeInterval {
         let left = visit.lockedAt ?? now
-        let over = visit.isUnsure == true ? 0 : max(0, left.timeIntervalSince(max(visit.end, visit.unlockedAt ?? visit.end)))
+        let over = max(0, left.timeIntervalSince(max(visit.end, visit.unlockedAt ?? visit.end)))
         today.uses[key, default: .init()].seconds += over
         if visit.passID == nil {
             if over > Rules.grace { today.stayedPastFree = true }
@@ -588,13 +553,40 @@ public struct CoachState: Codable, Equatable, Sendable {
         visits[key(shortcutText)]
     }
 
-    /// When the person must be told that time is up: at the end of the visit
-    /// that is going on, or of a pass that was just started and not used yet.
-    public func signalTime(now: Date) -> Date? {
-        if let latest = visits.values.filter({ $0.isOut != true }).map(\.end).max() { return latest }
+    /// What to tell the person about the end of a visit or a pass.
+    public struct Signal: Equatable, Sendable {
+        public let end: Date
+        /// When to say that the time is almost up. Nil if it is too short for that.
+        public var notice: Date?
+        /// The phone was locked at the end, so nothing may ring.
+        public var isQuiet = false
+
+        /// Free time warns five minutes before its end, a pass or a short rest of it one.
+        init(end: Date, start: Date, isPass: Bool) {
+            self.end = end
+            let length = end.timeIntervalSince(start)
+            let lead: TimeInterval = !isPass && length > Rules.freeNotice ? Rules.freeNotice : Rules.passNotice
+            // A notice right after the start helps nobody.
+            if length >= lead + 30 { notice = end.addingTimeInterval(-lead) }
+        }
+
+        init(quietly end: Date) {
+            self.end = end
+            isQuiet = true
+        }
+    }
+
+    /// The signal at the end of the visit that is going on, or of a pass that was
+    /// just started and not used yet.
+    public func signal(now: Date) -> Signal? {
+        if let latest = visits.values.filter({ $0.isOut != true }).max(by: { $0.end < $1.end }) {
+            if let check = latest.nextCheck { return Signal(quietly: check) }
+            // The pass may have started a moment before its app was opened.
+            return Signal(end: latest.end, start: latest.openedAt, isPass: latest.passID != nil)
+        }
         guard let pass, usedPassID != pass.id, now >= pass.start,
             now < pass.end.addingTimeInterval(Self.signalTail) else { return nil }
-        return pass.end
+        return Signal(end: pass.end, start: pass.start, isPass: true)
     }
 
     /// Our app is now on screen, so no gated app is.
@@ -604,7 +596,6 @@ public struct CoachState: Codable, Equatable, Sendable {
         // and says how late it was.
         for key in visits.filter({ $0.value.end > now.date }).keys { endVisit(key, now: now.date) }
         for key in visits.keys { visits[key]?.isOut = true }
-        pausedApp = nil
         if let pass, now.date >= pass.end { usedPassID = pass.id }
         guard let requested = frontRequestedAt else { return }
         frontRequestedAt = nil

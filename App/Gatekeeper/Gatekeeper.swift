@@ -7,8 +7,6 @@ struct Verdict: Equatable {
     @Generable
     enum Decision: Equatable { case ask, deny, allow }
 
-    @Guide(description: "True if the reason is about the same thing as an earlier one today, even in other words")
-    var isRepeat: Bool
     var decision: Decision
     @Guide(description: "Minutes allowed. 0 unless the decision is allow", .range(0...10))
     var minutes: Int
@@ -37,7 +35,7 @@ struct Verdict: Equatable {
         case .leftOnTimeBefore: .leftOnTime
         }
         return Answer(
-            decision: decision, minutes: minutes, isRepeat: isRepeat, reply: reply, claim: claim, doubt: doubt
+            decision: decision, minutes: minutes, reply: reply, claim: claim, doubt: doubt
         )
     }
 }
@@ -57,11 +55,8 @@ enum Gatekeeper {
         habit, relaxing, scrolling and "just checking". Ask one short question \
         if the purpose could be real but is vague.
 
-        Compare the reason with every entry under "Already asked today". It is \
-        a repeat if it has the same purpose, about the same person or thing, \
-        even in other words. It is not a repeat only because the app or the \
-        kind of activity is the same. Ask what is different about a repeat. \
-        Say that it was asked before.
+        Judge every reason on its own. Never say that something was asked or \
+        mentioned before: the app checks that itself.
 
         Doubt a reason only if it contradicts something the person said before \
         or something listed here, or cannot be true. Then say in "doubt" what \
@@ -99,7 +94,11 @@ enum Gatekeeper {
     ) async -> Answer {
         if isScripted || !usesRules && problem == nil {
             do {
-                return try await askModel(reason, in: talk, state: state, maxMinutes: maxMinutes, now: now)
+                let answer = try await askModel(reason, in: talk, state: state, maxMinutes: maxMinutes, now: now)
+                await CoachStore.shared.note("The model said: \(answer.summary)")
+                let checked = SimpleGatekeeper.check(answer, to: reason, in: talk, state: state)
+                if checked != answer { await CoachStore.shared.note("Simple rules said: \(checked.summary)") }
+                return checked
             } catch {
                 await CoachStore.shared.note("The model could not answer, simple rules did: \(error)")
             }
@@ -171,7 +170,7 @@ enum Gatekeeper {
             default:
                 throw error
             }
-            return Answer(decision: .ask, minutes: 0, isRepeat: false, reply: question)
+            return Answer(decision: .ask, minutes: 0, reply: question)
         }
     }
 }

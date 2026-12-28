@@ -85,17 +85,35 @@ private struct Phone {
 
     @Test func theAppLearnsHowStrongYouKnock() throws {
         var learning = KnockDetector(learns: true)
-        let gentle = Phone(jolts: times.map { ($0, 0.13) }, touches: times)
+        let gentle = Phone(jolts: times.map { ($0, 0.21) }, touches: times)
         let strengths = gentle.play(&learning)
         #expect(strengths.count == 3)
         var state = freshState()
         state.learnKnock(strengths)
-        let limit = try #require(state.settings.knockLimit)
+        let limit = try #require(state.settings.neededKnock)
         var detector = KnockDetector(limit: limit)
         #expect(gentle.play(&detector).count == 3)
         state.learnKnock([1])
-        #expect(state.settings.knockLimit == limit, "one knock is not enough to learn from")
-        #expect(KnockDetector.limit(for: [9, 9, 9]) == 0.5, "nobody has to hit the phone")
+        #expect(state.settings.neededKnock == limit, "one knock is not enough to learn from")
+        state.learnKnock([9, 9, 9])
+        #expect(state.settings.neededKnock == 1, "nobody has to hit the phone")
+    }
+
+    /// A touch of medium strength is no knock for someone who knocks harder.
+    @Test func firmTouchesAreNotKnocks() throws {
+        var state = freshState()
+        state.learnKnock([0.6, 0.7, 0.65])
+        var detector = KnockDetector(limit: try #require(state.settings.neededKnock))
+        #expect(Phone(jolts: times.map { ($0, 0.27) }, touches: times).play(&detector).isEmpty)
+        #expect(Phone(jolts: times.map { ($0 + 5, 0.4) }, touches: times.map { $0 + 5 }).play(&detector, for: 9).count == 3)
+    }
+
+    @Test func aKnockLearnedByAnEarlierVersionBecomesStricter() {
+        var state = freshState()
+        state.settings.knockLimit = 0.3
+        #expect(abs(state.settings.neededKnock! - 0.48) < 0.001)
+        state.learnKnock([0.5, 0.5, 0.5])
+        #expect(abs(state.settings.neededKnock! - 0.4) < 0.001)
     }
 
     @Test func everyKnockIsCountedOnlyOnce() {

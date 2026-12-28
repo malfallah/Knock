@@ -18,6 +18,9 @@ public enum Rules {
 
     public static let standardFreeMinutes = 180
     public static let freeMinutes = 15...480
+    /// How long before the end the person is told, in seconds.
+    static let freeNotice: Double = 300
+    static let passNotice: Double = 60
     public static let freeStep = 15
     /// Adding more is slow on purpose: one step, from tomorrow, once a week.
     public static let raiseWait: Double = 7 * 86_400

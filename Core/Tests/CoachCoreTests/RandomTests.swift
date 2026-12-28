@@ -59,13 +59,14 @@ private struct Dice: RandomNumberGenerator {
                 if let lastPass { #expect(pass.start.timeIntervalSince(lastPass.end) >= 900) }
             case 10:
                 guard let app = inside else { break }
-                state.phoneLocked(app, now: time)
                 time += .random(in: 1...9000, using: &dice)
-                if Bool.random(using: &dice) {
-                    state.guardStopped(app, isPhoneLocked: true, now: now())
-                } else {
-                    state.phoneUnlocked(app, now: now())
-                }
+                state.advance(to: now())
+                let visit = state.openVisit(app)
+                let isLocked = Bool.random(using: &dice)
+                let comes = state.timeChecked(isPhoneLocked: isLocked, now: now())
+                #expect(!comes || !isLocked)
+                if let visit, visit.end <= time, visit.isOut != true { #expect(comes != isLocked) }
+                if isLocked, let signal = state.signal(now: time) { #expect(signal.isQuiet ? signal.end > time : signal.end >= time) }
             case 11: state.setFreeMinutes(.random(in: 1...33, using: &dice) * 15, now: time)
             default:
                 let start = Int.random(in: 0..<1440, using: &dice)

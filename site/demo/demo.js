@@ -88,8 +88,8 @@ const screens = {
     return step('When do you sleep?', 'The door stays shut all night, even with free time left.', `${MOON}<div class="two"><label>Bedtime<input type="time" id="from" value="${time(draft.night[0])}"></label><label>Wake up<input type="time" id="to" value="${time(draft.night[1])}"></label></div>
       <p style="text-align:center">${long < 60 || long > 960 ? 'Choose between 1 and 16 hours.' : `${hours(long)} of quiet${later ? ', from tomorrow. Tonight stays as it is.' : ''}`}</p>`, '', 1)
   },
-  alarm: () => step('Let it ring when time is up', 'The alarm tells you when to leave, also in silent mode.', `${BELL}<p style="text-align:center">The app asks iPhone for alarms here. This page can't, so the demo shows the alarm on the screen.</p>`),
-  door: () => step('Hang the door', 'On the iPhone, two automations in Shortcuts tell the app when you open and close these apps. The app shows the steps and ticks them off once they work.', `<div class="card" style="margin-top:18px">
+  alarm: () => step('Let it ring when time is up', 'First comes a notice, then I do. If I can\'t, the alarm rings, also in silent mode.', `${BELL}<p style="text-align:center">The app asks iPhone for alarms here. This page can't, so the demo shows the alarm on the screen.</p>`),
+  door: () => step('Hang the door', 'On the iPhone, three automations in Shortcuts tell the app when you open and close these apps, and when your time is up. The app shows the steps and ticks them off once they work.', `<div class="card" style="margin-top:18px">
     <div class="row"><span>When an app opens</span><span style="color:var(--forest)">${state.opened ? '✓' : '–'}</span></div><div class="row"><span>When an app closes</span><span style="color:var(--forest)">${state.closed ? '✓' : '–'}</span></div></div>
     <p>${state.closed ? 'The door works.' : 'Here they are ready. Open an app and close it, and watch the ticks.'}</p><div style="height:16px"></div>${button('Go to the Home Screen', 'phone', 'soft')}`),
   done: () => page({

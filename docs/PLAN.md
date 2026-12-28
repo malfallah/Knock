@@ -3,10 +3,12 @@
 ## The day
 
 1. **Free time.** All chosen apps share it: 3 hours, or what was set. Knox counts
-   and stays away. A locked phone does not count. (If iOS ends the guard while the
-   phone is locked, the alarm still comes, and at most 15 minutes are counted.)
+   and stays away. A notice comes 5 minutes before the end, and Knock when it is up.
+   (Locking the phone usually closes the app too. If iOS does not report that, the
+   time goes on, but nothing rings on a locked phone.)
 2. **Passes.** When it is used up, the gate closes. There are 3 passes of up to 10
-   minutes, with 15 minutes between them. Knox picks the length.
+   minutes, with 15 minutes between them. Knox picks the length. The notice comes 1 minute
+   before the end.
 3. **Emergency.** One pass of 5 minutes a day, without a talk, also at night. The
    tree does not grow that day.
 4. **Bedtime.** Everything is closed, with or without free time left. The new day
@@ -21,10 +23,10 @@ at once, and can be taken back on the same day.
 | Part | What it does |
 |---|---|
 | `Core/` | The rules as plain Swift, without any screen. Every call is told the time, so everything can be tested. |
-| `App/Intents/` | The actions that Shortcuts runs when an app opens or closes. |
+| `App/Intents/` | The actions that Shortcuts runs when an app opens or closes, or when Knock sends a notification. |
 | `App/Gatekeeper/` | Asks the model on the phone (Foundation Models) for a decision. |
 | `App/Screens/` | The screens and drawings, in SwiftUI. |
-| `App/EndSignal.swift` | The alarm at the end (AlarmKit), or a notification. |
+| `App/EndSignal.swift` | The notice, the notification that brings Knock to the front, and the alarm behind it (AlarmKit). |
 | `UITests/` | A walk through every screen on a simulator. |
 | `site/` | The website and the demo. |
 
@@ -33,7 +35,8 @@ at once, and can be taken back on the same day.
 A knock touches the screen and jolts the phone at the same moment. `KnockDetector`
 in `Core` counts only what does both: a touch, and within a tenth of a second a sudden
 change in the motion sensor. Three knocks, with no pause longer than 1.2 seconds, open
-the talk. The setup learns from three knocks: half of the weakest is enough later.
+the talk. The setup learns from three knocks: a knock must have 80% of the
+weakest later, so firm touches do not count.
 
 The sensor runs only while the gate is open and the first screen is shown. It needs no
 permission. A button does the same, also for VoiceOver.
@@ -43,9 +46,12 @@ permission. A button does the same, also for VoiceOver.
 The model reads the reason and suggests an answer. The rules have the last word:
 
 - After two questions it must decide.
-- A pass is never longer than the rules allow. It is 5 minutes at most if the
-  reason was used today already, if someone stayed too long, or if something was
+- A pass is never longer than the rules allow. It is 5 minutes at most if a pass
+  was used today for nearly the same reason, if someone stayed too long, or if something was
   untrue.
+- Only the records say what was asked before, not the model. A no does not count.
+- If the model claims a repeat, simple rules decide. If it says no to a clear first
+  reason, Knox asks a question instead.
 - Without the model, or when it cannot answer, simple rules decide.
 
 ## Truth

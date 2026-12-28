@@ -5,8 +5,10 @@ public struct Choices: Codable, Equatable, Sendable {
     public internal(set) var userName = ""
     public internal(set) var keeperName = Rules.keeperNames[0]
     public var hasSounds = true
-    /// How strong a knock must be, once the app has learned it.
-    public internal(set) var knockLimit: Double?
+    /// The weakest of the three knocks that the app learned.
+    var weakestKnock: Double?
+    /// Earlier versions saved half of it instead.
+    var knockLimit: Double?
     public internal(set) var night = Night.standard
     public internal(set) var freeMinutes = Rules.standardFreeMinutes
     /// Starts tomorrow.
@@ -17,6 +19,11 @@ public struct Choices: Codable, Equatable, Sendable {
     var loweredFrom: Int?
     /// The raise for tomorrow that the lowering cancelled. Undoing brings it back.
     var cancelledRaise: Int?
+
+    /// How strong a knock must be, once the app has learned it.
+    public var neededKnock: Double? {
+        (weakestKnock ?? knockLimit.map { $0 * 2 }).map(KnockDetector.limit(forWeakest:))
+    }
 
     /// Letters, digits, spaces and a few signs, so a name can be nothing else.
     public static func cleanName(_ text: String) -> String {
@@ -56,7 +63,8 @@ extension CoachState {
 
     /// Learns from three knocks how strong this person knocks.
     public mutating func learnKnock(_ strengths: [Double]) {
-        settings.knockLimit = KnockDetector.limit(for: strengths) ?? settings.knockLimit
+        guard strengths.count >= KnockDetector.needed, let weakest = strengths.min() else { return }
+        settings.weakestKnock = weakest
     }
 
     public mutating func setSounds(_ on: Bool) { settings.hasSounds = on }

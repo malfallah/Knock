@@ -39,11 +39,12 @@ enum Switches {
         return state
     }
 
-    /// Both automations seem to work.
+    /// All automations seem to work.
     private static func tryDoor(_ state: inout CoachState, _ now: Moment) {
         let earlier = Moment(now.date.addingTimeInterval(-60))
         _ = state.appOpened("Instagram", via: "sample", now: earlier)
         state.appClosed("Instagram", now: Moment(earlier.date.addingTimeInterval(5)))
+        _ = state.timeChecked(isPhoneLocked: false, now: now)
         state.cameToFront(now: now)
     }
 
@@ -67,14 +68,14 @@ enum Switches {
     static func answer(to reason: String) -> Answer? {
         guard Switches["COACH_SCRIPT"] != nil else { return nil }
         return switch reason {
-        case "Check something quick": Answer(decision: .ask, minutes: 0, isRepeat: false, reply: "Check what exactly?")
+        case "Check something quick": Answer(decision: .ask, minutes: 0, reply: "Check what exactly?")
         case "Just bored":
-            Answer(decision: .deny, minutes: 0, isRepeat: false, reply: "Boredom passes on its own. Try the window first.")
+            Answer(decision: .deny, minutes: 0, reply: "Boredom passes on its own. Try the window first.")
         case "Now it is for a party":
-            Answer(decision: .deny, minutes: 0, isRepeat: false, reply: "", doubt: "First it was homework, now it is a party.")
+            Answer(decision: .deny, minutes: 0, reply: "", doubt: "First it was homework, now it is a party.")
         case "I only used it for 5 minutes today":
-            Answer(decision: .allow, minutes: 6, isRepeat: false, reply: "Fine.", claim: .minutesUsed(5))
-        default: Answer(decision: .allow, minutes: 6, isRepeat: false, reply: "Reply, then come back.")
+            Answer(decision: .allow, minutes: 6, reply: "Fine.", claim: .minutesUsed(5))
+        default: Answer(decision: .allow, minutes: 6, reply: "Reply, then come back.")
         }
     }
 }

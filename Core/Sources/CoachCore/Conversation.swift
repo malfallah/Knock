@@ -6,7 +6,6 @@ public struct Answer: Equatable, Sendable {
 
     let decision: Decision
     let minutes: Int
-    let isRepeat: Bool
     let reply: String
     /// A sentence our records may know better.
     let claim: Claim?
@@ -14,21 +13,29 @@ public struct Answer: Equatable, Sendable {
     let doubt: String
 
     public init(
-        decision: Decision, minutes: Int, isRepeat: Bool, reply: String, claim: Claim? = nil, doubt: String = ""
+        decision: Decision, minutes: Int, reply: String, claim: Claim? = nil, doubt: String = ""
     ) {
         self.claim = claim
         self.doubt = doubt
         self.decision = decision
         self.minutes = minutes
-        self.isRepeat = isRepeat
         self.reply = reply
     }
 
     public var isDoubted: Bool { !doubt.isEmpty }
 
+    /// Says that something was asked before. Only our records can know that.
+    public var claimsRepeat: Bool {
+        "\(reply) \(doubt)".lowercased().contains(
+            /\b(ask\w*|said|say|mention\w*|told|used|gave|had|request\w*|heard|discussed)\b[^.?!]{0,40}\b(already|earlier|before|again|previously)\b|\b(already|earlier|before|again|previously)\b[^.?!]{0,40}\b(ask\w*|said|mention\w*|told|used|gave|had|request\w*|heard|discussed)\b|\bsame (reason|thing|request|purpose|question)\b|\brepeat\w*\b|\blast time\b/
+        )
+    }
+
+    public var isAllowed: Bool { decision == .allow }
+
     /// For the test of the model.
     public var summary: String {
-        "\(isRepeat ? "repeat" : "new"), \(decision), \(minutes) min\(doubt.isEmpty ? "" : ", doubted: \(doubt)"): \(reply)"
+        "\(decision), \(minutes) min\(doubt.isEmpty ? "" : ", doubted: \(doubt)"): \(reply)"
     }
 }
 
@@ -51,8 +58,8 @@ public struct Conversation: Sendable {
     static let reasonLimit = 140
     /// One letter can carry thousands of accents, so its parts count too.
     static let scalarLimit = 300
-    /// Shorter answers, like "yes please", are only compared as the first reason.
-    static let wordsToCompare = 3
+    /// How much of what two reasons name must be the same to call them the same.
+    static let sameShare = 0.75
 
     public let id = UUID()
     public let app: GatedApp
@@ -82,8 +89,8 @@ public struct Conversation: Sendable {
     public mutating func add(_ reason: String, answer: Answer, state: CoachState, maxMinutes: Int, now: Date) {
         guard !isDecided else { return }
         let reason = Self.clean(reason)
-        let earlier = sameReason(turns.map(\.reason) + [reason], in: state)
-        isRepeat = isRepeat || answer.isRepeat || earlier != nil
+        let earlier = earlierPass(for: reason, in: state)
+        isRepeat = isRepeat || earlier != nil
         let asked = turns.count
         let finding = finding(in: answer, reason: reason, state: state, now: now)
         let outcome: Outcome
@@ -93,15 +100,16 @@ public struct Conversation: Sendable {
         case .allow where finding != nil, .ask where finding != nil, .deny where finding != nil && asked == 0:
             outcome = asked < Rules.questions
                 ? .ask("What is it really for?") : .deny("Come back when you can tell me plainly.")
-        // A repeated reason is challenged once before it can get a pass.
-        case .allow where isRepeat && asked == 0:
-            outcome = .ask(Self.challenge(earlier))
+        // The reason of an earlier pass is challenged once before it can get a pass.
+        case .allow where asked == 0 && earlier != nil:
+            let time = earlier?.date.formatted(date: .omitted, time: .shortened) ?? ""
+            outcome = .ask("You had a pass for that at \(time). What's different now?")
         case .allow:
             var most = min(maxMinutes, Rules.longestPass)
             if isRepeat || wasUntrue || state.overstayedToday { most = min(most, Rules.shortPass) }
             let minutes = min(max(1, answer.minutes), max(1, most))
             // The model may have promised another number of minutes.
-            let reply = Self.short(answer.reply)
+            let reply = answer.claimsRepeat ? "" : Self.short(answer.reply)
             let isSafe = !reply.isEmpty && (minutes == answer.minutes || !reply.contains(where: \.isNumber))
             outcome = .allow(minutes: minutes, isSafe ? reply : "Do that one thing, then come back.")
         case .ask where asked < Rules.questions:
@@ -139,26 +147,29 @@ public struct Conversation: Sendable {
         return Finding(kind: .doubtful, said: reason, because: doubt)
     }
 
-    /// An earlier check in today with the same words. An allowed pass that was
-    /// never used does not count: trying again is honest.
-    private func sameReason(_ reasons: [String], in state: CoachState) -> CheckInRecord? {
-        let new = reasons.map(Self.plain)
+    /// A pass that was used today for nearly the same reason. A no, or a talk that
+    /// went nowhere, does not count: trying again is honest.
+    public func earlierPass(for reason: String, in state: CoachState) -> CheckInRecord? {
+        let new = (turns.map(\.reason) + [Self.clean(reason)]).joined(separator: ". ")
         return state.checkIns.last { record in
-            guard record.id != id, record.decision != .allowed || record.passID != nil else { return false }
-            let old = record.reasons.map(Self.plain)
-            if let first = new.first, !first.isEmpty, first == old.first { return true }
-            return new.contains { $0.count >= Self.wordsToCompare && old.contains($0) }
+            guard record.id != id, record.decision == .allowed, record.passID != nil else { return false }
+            return Self.isNearlySame(new, record.reasons.joined(separator: ". "))
         }
+    }
+
+    /// The same thing to do, and nearly the same people, places and topics.
+    static func isNearlySame(_ a: String, _ b: String) -> Bool {
+        let (first, second) = (Reading(a), Reading(b))
+        guard !first.things.isEmpty, !second.things.isEmpty else {
+            let words = plain(a)
+            return !words.isEmpty && words == plain(b)
+        }
+        let shared = Double(first.things.intersection(second.things).count)
+        return first.kind == second.kind && shared >= sameShare * Double(first.things.union(second.things).count)
     }
 
     private static func plain(_ text: String) -> [String] {
         text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
-    }
-
-    private static func challenge(_ earlier: CheckInRecord?) -> String {
-        guard let earlier else { return "You already asked for that today. What's different now?" }
-        let time = earlier.date.formatted(date: .omitted, time: .shortened)
-        return "You said the same at \(time). What's different now?"
     }
 
     /// At most two sentences, on one line.

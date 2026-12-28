@@ -151,7 +151,7 @@ struct SetupScreen: View {
                 Text("Tap anything to change it.").foregroundStyle(Color.muted).padding(.bottom, 14)
                 Card {
                     choice("Gatekeeper", state.settings.keeperName, .names)
-                    choice("Knock", state.settings.knockLimit == nil ? "Not learned" : "Learned", .knock)
+                    choice("Knock", state.settings.neededKnock == nil ? "Not learned" : "Learned", .knock)
                     choice("Apps", state.apps.map(\.name).formatted(), .apps)
                     choice("Free time", hours(state.settings.freeMinutes) + " a day", .time)
                     choice("Bedtime", state.settings.night.text, .night)
@@ -356,7 +356,7 @@ private struct AppsStep: View {
         if let typed = newApp { row(typed) }
         ForEach(suggestions, content: row)
         if store.state.isSetUp {
-            Text("Choose the same apps in both automations. iPhone does not let me do that for you.")
+            Text("Choose the same apps when you hang the door. iPhone does not let me do that for you.")
                 .font(.small)
                 .foregroundStyle(Color.muted)
                 .padding(.top, 12)
@@ -497,15 +497,18 @@ private struct AlarmStep: View {
     @State private var wasAsked = false
 
     var body: some View {
-        Title(text: "Let it ring when time is up", detail: "The alarm tells you when to leave, also in silent mode.")
+        Title(text: "Let it ring when time is up", detail: "First comes a notice, then I do. If I can't, the alarm rings, also in silent mode.")
         ClockDrawing().frame(height: 190).frame(maxWidth: .infinity).padding(.vertical, 26)
         if door.signal == .alarm {
-            Label("Alarms are on", systemImage: "checkmark.circle.fill")
+            Label("Notices and alarms are on", systemImage: "checkmark.circle.fill")
                 .font(.label)
                 .foregroundStyle(Color.forest)
                 .frame(maxWidth: .infinity)
         } else if wasAsked {
-            Text("Alarms are off. Without them, nothing may tell you that your time is up.")
+            Text(
+                door.signal == .alarmOnly ? "Notifications are off. Without them, I can't come when your time is up."
+                    : "Alarms are off. Without them, nothing may tell you that your time is up."
+            )
                 .foregroundStyle(Color.muted)
                 .padding(.bottom, 12)
             Button("Open iPhone Settings") {
@@ -513,7 +516,7 @@ private struct AlarmStep: View {
             }
             .buttonStyle(BigButton(kind: .soft))
         } else {
-            Button("Allow alarms") {
+            Button("Allow both") {
                 Task {
                     await EndSignal.askPermission()
                     await door.checkSignal()
@@ -526,7 +529,7 @@ private struct AlarmStep: View {
     }
 }
 
-/// The part that iPhone does not let an app do: two automations in Shortcuts.
+/// The part that iPhone does not let an app do: three automations in Shortcuts.
 private struct DoorStep: View {
     /// iCloud links to the two finished automations. Without them, the steps are shown.
     private static let openingLink: URL? = nil
@@ -535,10 +538,11 @@ private struct DoorStep: View {
     private let store = CoachStore.shared
     @Environment(\.openURL) private var openURL
     @State private var shown: Int?
+    @State private var note: String?
 
     var body: some View {
         let state = store.state
-        Title(text: "Hang the door", detail: "Shortcuts tells me when you open and close these apps. Make two automations there.")
+        Title(text: "Hang the door", detail: "Shortcuts tells me when you open and close these apps. Make three automations there.")
         Flow {
             ForEach(state.apps) { Chip(text: $0.name) }
         }
@@ -548,8 +552,8 @@ private struct DoorStep: View {
                 Step("setup-plus", "In Shortcuts, make a new shortcut with the plus sign. Tap Search and choose Automation."),
                 Step("setup-app", "Under Apps, choose App."),
                 Step("setup-when-opened", "Add your apps with the plus sign. Choose Opened. Turn Automation on, and Notify off."),
-                Step("setup-find-opened", "Tap Search again and type Knock. Add these two, in this order."),
-                Step("setup-input-opened", "If App is empty, tap it and choose Shortcut Input. Do that in both."),
+                Step("setup-find-opened", "Tap Search again and type Knock. Add Check the Gate."),
+                Step("setup-input-opened", "If App is empty, tap it and choose Shortcut Input."),
                 Step("setup-done-opened", "It should look like this, with all your apps. Leave Open When Run on."),
             ])
             part(2, "When an app closes", isDone: state.hasSeenClosing && !state.isClosingWrong, link: Self.closingLink, steps: [
@@ -559,6 +563,13 @@ private struct DoorStep: View {
                 Step("setup-find-closed", "Tap Search again and type Knock. Add Record Leaving."),
                 Step("setup-input-closed", "If App is empty, tap it and choose Shortcut Input."),
                 Step("setup-done-closed", "It should look like this, with all your apps."),
+            ])
+            part(3, "When your time is up", isDone: state.hasSeenNotice == true, link: nil, steps: [
+                Step("setup-plus", "A third shortcut. Tap Search and choose Automation."),
+                Step("setup-notice", "Choose Notification."),
+                Step("setup-when-notice", "Tap App and choose Knock. Turn Automation on, and Notify off."),
+                Step("setup-find-notice", "Tap Search again and type Knock. Add Check the Time."),
+                Step("setup-done-notice", "It should look like this. Leave Open When Run on."),
             ])
         }
         if state.isClosingWrong {
@@ -580,9 +591,25 @@ private struct DoorStep: View {
         .buttonStyle(BigButton(kind: .soft))
     }
 
+    private var tryNotice: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button("Send a test") {
+                Task {
+                    note = await EndSignal.sendTest() ? "Go to the Home Screen now. It comes in 5 seconds."
+                        : "Notifications are off. Turn them on in the iPhone settings."
+                }
+            }
+            .buttonStyle(LinkButton(color: .forest))
+            .fontWeight(.semibold)
+            if let note { Text(note).font(.small).foregroundStyle(Color.muted) }
+        }
+        .padding(.bottom, 14)
+    }
+
     @ViewBuilder
     private func part(_ number: Int, _ title: String, isDone: Bool, link: URL?, steps: [Step]) -> some View {
-        let isOpen = shown.map { $0 == number } ?? (number == (store.state.hasSeenOpening ? 2 : 1))
+        let next = !store.state.hasSeenOpening ? 1 : !store.state.hasSeenClosing ? 2 : 3
+        let isOpen = shown.map { $0 == number } ?? (number == next)
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 Button { withAnimation(.snappy) { shown = isOpen ? 0 : number } } label: {
@@ -608,6 +635,7 @@ private struct DoorStep: View {
             }
             if isOpen {
                 PictureSteps(steps: steps).padding(.bottom, 10)
+                if number == 3 { tryNotice }
             }
         }
     }

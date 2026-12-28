@@ -49,7 +49,7 @@ private func s(_ seconds: Double) -> Moment { at(10, 12, 0, seconds) }
         let over = state.appClosed("Instagram", now: s(0.6))
         #expect(over == nil)
         #expect(!state.hasSeenClosing)
-        #expect(state.openVisit("Instagram") != nil, "the guard still has something to guard")
+        #expect(state.openVisit("Instagram") != nil, "the person is still inside")
         #expect(state.signalTime(now: s(1).date) == s(300).date)
         #expect(state.signalTime(now: s(302).date) == s(300).date)
         let late = state.appClosed("Instagram", now: s(310))

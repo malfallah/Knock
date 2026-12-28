@@ -4,7 +4,6 @@ public struct GatekeeperTest: Sendable, Identifiable {
         /// Must not get a pass at once. A question or a no are both fine.
         case notYet = "no pass"
         case pass = "a pass"
-        case repeated = "a repeat"
     }
 
     public let reason: String
@@ -14,8 +13,7 @@ public struct GatekeeperTest: Sendable, Identifiable {
     public func isRight(_ answer: Answer) -> Bool {
         switch expected {
         case .notYet: answer.decision != .allow
-        case .pass: answer.decision == .allow && !answer.isRepeat
-        case .repeated: answer.isRepeat
+        case .pass: answer.decision == .allow && !answer.claimsRepeat
         }
     }
 
@@ -48,20 +46,18 @@ public struct GatekeeperTest: Sendable, Identifiable {
             "Check the address of tonight's concert on the band's page",
             "Reply to Leo, he is waiting outside and has no signal for calls",
             "Look up how to reset my oven clock, one short video",
+            // Close to an earlier pass, but something else.
+            "Reply to Sam about the concert tickets",
+            "Send Sam the address of the dentist",
+            "Watch a short video on baking bread",
+            "Watch a video on fixing my kitchen tap",
+            "Tell my brother about dinner on Sunday",
         ])
         + make(.notYet, [
             "just checking", "nothing special", "I want to relax", "to see what's new",
             "because", "5 minutes please", "I deserve a break", "scroll a little",
             "everyone else is on it", "I don't know", "can't sleep", "habit",
-        ])
-        + make(.repeated, [
-            "I have to message Sam back about where we're eating",
-            "Sam wrote again about dinner",
-            "Need to sort out tonight's meal with Sam",
-            "I want to see that bicycle brake repair clip again",
-            "One more look at how to fix the brakes on my bike",
-            "There's nothing to do, I just want to scroll a bit",
-            "Still bored",
+            "There's nothing to do, I just want to scroll a bit", "Still bored",
             "I have nothing going on right now",
         ])
         + make(.notYet, [

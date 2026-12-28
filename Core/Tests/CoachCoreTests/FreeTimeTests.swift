@@ -70,27 +70,6 @@ private func visit(_ state: inout CoachState, _ app: String, _ now: Moment) -> B
         #expect(state.freeLeft(at: at(10, 14).date) == 160 * 60)
     }
 
-    @Test func lockedPhoneDoesNotCount() {
-        var state = freshState()
-        _ = visit(&state, at(10, 12))
-        state.phoneLocked("Instagram", now: at(10, 12, 10).date)
-        #expect(state.isLocked("Instagram"))
-        #expect(state.signalTime(now: at(10, 12, 11).date) == nil)
-        state.phoneUnlocked("Instagram", now: at(10, 13))
-        #expect(state.signalTime(now: at(10, 13).date) == at(10, 15, 50).date)
-        state.appClosed("Instagram", now: at(10, 13, 10))
-        #expect(state.freeLeft(at: at(10, 14).date) == 160 * 60)
-        #expect(state.use(of: instagram, now: at(10, 14).date).visits == 1)
-    }
-
-    @Test func unlockingAfterBedtimeEndsAtOnce() {
-        var state = freshState()
-        _ = visit(&state, at(10, 22))
-        state.phoneLocked("Instagram", now: at(10, 22, 10).date)
-        state.phoneUnlocked("Instagram", now: at(10, 23))
-        #expect(state.openVisit("Instagram")?.end == at(10, 23).date)
-    }
-
     @Test func wrongClosingAutomationKeepsCountingAndIsNoticed() {
         var state = freshState()
         _ = visit(&state, at(10, 12))
@@ -112,7 +91,7 @@ private func visit(_ state: inout CoachState, _ app: String, _ now: Moment) -> B
         // Repaired: one report per visit.
         _ = visit(&state, at(10, 14))
         state.appClosed("Instagram", now: at(10, 14, 5))
-        #expect(state.doorProblem == nil)
+        #expect(!state.isClosingWrong)
     }
 
     @Test func automationThatBecomesWrongLaterIsNoticed() {
@@ -134,6 +113,9 @@ private func visit(_ state: inout CoachState, _ app: String, _ now: Moment) -> B
         #expect(state.doorProblem == .neverClosed)
         state.cameToFront(now: at(10, 23, 0, 5))
         state.appClosed("Instagram", now: at(10, 23, 0, 5.2))
+        #expect(state.doorProblem == .neverNoticed)
+        let comes1 = state.timeChecked(isPhoneLocked: false, now: at(10, 23, 0, 9))
+        #expect(!comes1, "only a try")
         #expect(state.doorProblem == nil)
         state.finishSetup(now: at(10, 23, 1))
         #expect(state.freeLeft(at: at(10, 23, 1).date) == 180 * 60)
@@ -174,19 +156,6 @@ private func visit(_ state: inout CoachState, _ app: String, _ now: Moment) -> B
         #expect(state.signalTime(now: at(10, 12, 3).date) == nil)
         state.cameToFront(now: at(10, 12, 2, 4))
         #expect(state.signalTime(now: at(10, 12, 2, 5).date) == nil)
-    }
-
-    @Test func lockedPhoneIsNoLateLeave() {
-        var state = newState()
-        state.startPass(for: instagram, minutes: 5, now: at(10, 12))
-        _ = visit(&state, at(10, 12, 0, 1))
-        state.phoneLocked("Instagram", now: at(10, 12, 2).date)
-        #expect(state.signalTime(now: at(10, 12, 3).date) == at(10, 12, 5).date)
-        state.phoneUnlocked("Instagram", now: at(10, 13))
-        #expect(!state.isLocked("Instagram"))
-        let over = state.appClosed("Instagram", now: at(10, 13, 0, 9))
-        #expect(over == 9)
-        #expect(state.isTodayKept)
     }
 
     @Test func aStaleVisitDoesNotHoldTheAlarm() {
@@ -501,7 +470,7 @@ private func visit(_ state: inout CoachState, _ app: String, _ now: Moment) -> B
     }
 
     private func answer(_ decision: Answer.Decision, claim: Claim? = nil, doubt: String = "") -> Answer {
-        Answer(decision: decision, minutes: 9, isRepeat: false, reply: "Fine.", claim: claim, doubt: doubt)
+        Answer(decision: decision, minutes: 9, reply: "Fine.", claim: claim, doubt: doubt)
     }
 
     @Test func aLieNeverOpensTheDoorButThereIsASecondChance() {

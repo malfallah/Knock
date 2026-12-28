@@ -50,7 +50,7 @@ struct HomeScreen: View {
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 28)
             .padding(.bottom, 12)
-            .onKnocks(sensor, isOn: isOpen, limit: store.state.settings.knockLimit) { _ in knock() }
+            .onKnocks(sensor, isOn: isOpen, limit: store.state.settings.neededKnock) { _ in knock() }
         } bottom: {
             buttons
         }
@@ -155,12 +155,15 @@ struct HomeScreen: View {
 
     private var problem: Problem? {
         if let text = store.storageProblem { return Problem(text: text) }
-        if let signal = door.signal, signal != .alarm {
-            return Problem(text: "Alarms are off, so nothing rings when your time is up.", step: .alarm)
+        switch door.signal {
+        case .alarmOnly: return Problem(text: "Notifications are off, so I can't come when your time is up.", step: .alarm)
+        case .noticeOnly, .nothing: return Problem(text: "Alarms are off, so nothing rings when your time is up.", step: .alarm)
+        case .alarm, nil: break
         }
         return switch store.state.doorProblem {
         case .neverOpened: Problem(text: "Your door is not connected yet.", step: .door)
         case .neverClosed: Problem(text: "I can't see yet when you close an app.", step: .door)
+        case .neverNoticed: Problem(text: "I can't come yet when your time is up.", step: .door)
         case .closingWrong: Problem(text: "One automation is set up wrong.", step: .door)
         case nil: nil
         }

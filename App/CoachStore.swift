@@ -66,7 +66,7 @@ final class CoachStore {
             state = changed
             save()
         }
-        EndSignal.shared.update(to: state.signalTime(now: Clock.now.date))
+        EndSignal.shared.update(to: state.signal(now: Clock.now.date))
         return result
     }
 

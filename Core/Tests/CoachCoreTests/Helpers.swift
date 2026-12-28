@@ -34,8 +34,12 @@ extension Moment {
     var day: Int { day(.standard) }
 }
 
-func allow(_ minutes: Int, isRepeat: Bool = false, _ reply: String = "Fair.") -> Answer {
-    Answer(decision: .allow, minutes: minutes, isRepeat: isRepeat, reply: reply)
+func allow(_ minutes: Int, _ reply: String = "Fair.") -> Answer {
+    Answer(decision: .allow, minutes: minutes, reply: reply)
 }
-let ask = Answer(decision: .ask, minutes: 0, isRepeat: false, reply: "Checking what?")
-let deny = Answer(decision: .deny, minutes: 0, isRepeat: false, reply: "No.")
+let ask = Answer(decision: .ask, minutes: 0, reply: "Checking what?")
+let deny = Answer(decision: .deny, minutes: 0, reply: "No.")
+
+extension CoachState {
+    func signalTime(now: Date) -> Date? { signal(now: now)?.end }
+}

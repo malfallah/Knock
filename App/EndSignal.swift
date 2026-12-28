@@ -5,18 +5,20 @@ import Foundation
 import SwiftUI
 import UserNotifications
 
-/// Tells the person that the pass is over while they are still in the app: an
-/// alarm that rings until it is answered, or a notification if alarms are off.
+/// Tells the person that the time is almost up, and then that it is up. The
+/// second notification also starts the automation that brings our app to the
+/// front. If that does not work, an alarm rings until it is answered.
 @MainActor
 final class EndSignal {
     static let shared = EndSignal()
 
-    /// The guard gets a moment to act first. If it works, the alarm never rings.
+    /// The automation gets a moment to act first. If it works, the alarm never rings.
     private static let alarmDelay: TimeInterval = 5
     private static let alarmID = UUID(uuidString: "6F1B7C52-3C0B-4B7E-9A53-0E6C5D0F7A11")!
-    private static let noticeID = "pass-end"
+    private static let endID = "pass-end"
+    private static let noticeID = "pass-notice"
 
-    private var wanted: Date?
+    private var wanted: CoachState.Signal?
     private var queue: Task<Void, Never>?
 
     /// Asks once each. iOS remembers the answers and does not ask again.
@@ -27,25 +29,32 @@ final class EndSignal {
     }
 
     /// What can reach the person at the end.
-    enum State: Equatable { case alarm, noticeOnly, nothing }
+    enum State: Equatable {
+        /// Notifications and the alarm, as it should be.
+        case alarm
+        case alarmOnly, noticeOnly, nothing
+    }
 
     static func state() async -> State {
         #if DEBUG
         if Switches["COACH_ALARM"] != nil { return .alarm }
         #endif
-        if AlarmManager.shared.authorizationState == .authorized { return .alarm }
-        let settings = await UNUserNotificationCenter.current().notificationSettings()
-        return settings.authorizationStatus == .authorized ? .noticeOnly : .nothing
+        let hasAlarm = AlarmManager.shared.authorizationState == .authorized
+        return await mayNotify() ? (hasAlarm ? .alarm : .noticeOnly) : (hasAlarm ? .alarmOnly : .nothing)
+    }
+
+    private static func mayNotify() async -> Bool {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .authorized
     }
 
     /// Sets the signal for this time, or takes it back. Changes run one by one.
-    func update(to end: Date?) {
-        guard end != wanted || queue == nil else { return }
-        wanted = end
+    func update(to signal: CoachState.Signal?) {
+        guard signal != wanted || queue == nil else { return }
+        wanted = signal
         let earlier = queue
         queue = Task {
             await earlier?.value
-            if let problem = await Self.apply(end) { CoachStore.shared.note(problem) }
+            if let problem = await Self.apply(signal) { CoachStore.shared.note(problem) }
         }
     }
 
@@ -54,27 +63,42 @@ final class EndSignal {
         await queue?.value
     }
 
-    private static func apply(_ end: Date?) async -> String? {
+    private static func apply(_ signal: CoachState.Signal?) async -> String? {
         // The signal is already going off. Only leaving the app may stop it.
-        if let end, end <= .now, let set = scheduled, abs(set.timeIntervalSince(end)) < 1 { return nil }
+        if let signal, signal.end <= .now, let set = scheduled, abs(set.timeIntervalSince(signal.end)) < 1 { return nil }
         cancel()
-        scheduled = end
-        guard var end else { return nil }
+        scheduled = signal?.end
+        guard let signal else { return nil }
         // The time can be up at once, when the phone is unlocked at night.
-        end = max(end, .now)
+        let end = max(signal.end, .now)
         do {
+            let mayNotify = await mayNotify()
+            if mayNotify {
+                // A moment later, so the time is surely up when the automation looks.
+                try await notify(
+                    endID, at: end.addingTimeInterval(0.5), "Time's up", "Close the app now.", isQuiet: signal.isQuiet
+                )
+                if let notice = signal.notice, notice > .now {
+                    let minutes = Int((signal.end.timeIntervalSince(notice) / 60).rounded())
+                    try await notify(noticeID, at: notice, "\(count(minutes, "minute")) left", "Time to wrap it up.")
+                }
+            }
+            if signal.isQuiet { return nil }
             if AlarmManager.shared.authorizationState == .authorized {
                 try await setAlarm(at: end.addingTimeInterval(alarmDelay))
-                return nil
+                return mayNotify ? nil : "Notifications are off, only the alarm is set"
             }
-            guard await UNUserNotificationCenter.current().notificationSettings()
-                .authorizationStatus == .authorized
-            else { return "No signal at the end of the pass: alarms and notifications are off" }
-            try await setNotice(at: end)
-            return "Alarms are off, using a notification"
+            return mayNotify ? "Alarms are off, using a notification"
+                : "No signal at the end of the pass: alarms and notifications are off"
         } catch {
             return "The signal at the end of the pass failed: \(error)"
         }
+    }
+
+    /// For the setup: starts the automation, if there is one.
+    static func sendTest() async -> Bool {
+        guard await mayNotify() else { return false }
+        return (try? await notify("test", at: .now.addingTimeInterval(5), "Test", "If your door is ready, Knock now has a third tick.")) != nil
     }
 
     /// The end that the signal was set for. Kept, because iOS can stop our app.
@@ -87,7 +111,9 @@ final class EndSignal {
         // Both throw when there is no such alarm, which is fine.
         try? AlarmManager.shared.stop(id: alarmID)
         try? AlarmManager.shared.cancel(id: alarmID)
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [noticeID])
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: [endID, noticeID])
+        center.removeDeliveredNotifications(withIdentifiers: [endID, noticeID])
     }
 
     private static func setAlarm(at date: Date) async throws {
@@ -112,17 +138,15 @@ final class EndSignal {
         )
     }
 
-    private static func setNotice(at end: Date) async throws {
+    private static func notify(
+        _ id: String, at date: Date, _ title: String, _ text: String, isQuiet: Bool = false
+    ) async throws {
         let content = UNMutableNotificationContent()
-        content.title = "Time's up"
-        content.body = "Close the app now."
-        content.sound = .default
-        let trigger = UNTimeIntervalNotificationTrigger(
-            timeInterval: max(1, end.timeIntervalSinceNow), repeats: false
-        )
-        try await UNUserNotificationCenter.current().add(
-            UNNotificationRequest(identifier: noticeID, content: content, trigger: trigger)
-        )
+        content.title = title
+        content.body = text
+        if isQuiet { content.interruptionLevel = .passive } else { content.sound = .default }
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(0.1, date.timeIntervalSinceNow), repeats: false)
+        try await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
     }
 }
 

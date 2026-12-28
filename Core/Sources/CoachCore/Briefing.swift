@@ -21,14 +21,12 @@ public enum Briefing {
         }
 
         lines.append("")
-        let earlier = state.checkIns.filter {
-            // A pass that was never used is not worth mentioning.
-            $0.id != talk.id && ($0.decision != .allowed || $0.passID != nil)
-        }
+        // Told about every no, the model takes each new reason for a repeat.
+        let earlier = state.checkIns.filter { $0.id != talk.id && $0.decision == .allowed && $0.passID != nil }
         if earlier.isEmpty {
-            lines.append("Nothing was asked before today.")
+            lines.append("No pass was used today.")
         } else {
-            lines.append("Already asked today:")
+            lines.append("Passes used today:")
             lines += memory(earlier, state: state)
         }
 
@@ -55,24 +53,15 @@ public enum Briefing {
     static func memory(_ all: [CheckInRecord], state: CoachState) -> [String] {
         let older = all.dropLast(fullRecords)
         var lines: [String] = []
-        if !older.isEmpty {
-            let allowed = older.count { $0.decision == .allowed }
-            lines.append("- Before that: \(older.count) more requests, \(allowed) allowed.")
-        }
+        if !older.isEmpty { lines.append("- Before that: \(older.count) more.") }
         lines += all.suffix(fullRecords).map { line($0, pass: state.pass(for: $0)) }
         return lines
     }
 
     private static func line(_ record: CheckInRecord, pass: Pass?) -> String {
         let reasons = record.reasons.joined(separator: " / ")
-        let result = switch record.decision {
-        case .denied: "no"
-        case .unfinished: "left without an answer"
-        case .allowed:
-            "allowed \(record.minutes) minutes"
-                + (pass.map { $0.over > Rules.grace ? ", stayed too long" : ", left on time" } ?? "")
-        }
-        return "- \(clock(record.date)), \(record.app). Reason: \(reasons). Decision: \(result)."
+        let result = pass.map { $0.over > Rules.grace ? ", stayed too long" : ", left on time" } ?? ""
+        return "- \(clock(record.date)), \(record.app), \(record.minutes) minutes\(result). Reason: \(reasons)."
     }
 
     private static func clock(_ date: Date) -> String {

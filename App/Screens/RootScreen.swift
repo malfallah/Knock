@@ -28,6 +28,7 @@ struct RootScreen: View {
                     // before. A talk that is not decided decides for itself.
                     if store.state.isSetUp, !isTalking { go(.home) }
                 }
+                .onChange(of: store.state.timeUpCount) { if store.state.isSetUp { go(.home) } }
                 .onChange(of: isOpen(gate)) { _, isOpen in
                     // The rules may close the gate in the middle of a talk.
                     if !isOpen, case .checkIn = place { go(.home) }

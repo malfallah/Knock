@@ -36,7 +36,7 @@ struct SettingsScreen: View {
                 Card {
                     SettingRow(title: "Your name", value: settings.userName.isEmpty ? "Add it" : settings.userName) { go(.edit(.names)) }
                     SettingRow(title: "Gatekeeper", value: settings.keeperName) { go(.edit(.names)) }
-                    SettingRow(title: "Knock", value: settings.knockLimit == nil ? "Not learned" : "Learned") { go(.edit(.knock)) }
+                    SettingRow(title: "Knock", value: settings.neededKnock == nil ? "Not learned" : "Learned") { go(.edit(.knock)) }
                 }
                 Card {
                     SettingRow(title: "Apps", value: state.apps.isEmpty ? "None" : state.apps.map(\.name).formatted()) { go(.edit(.apps)) }

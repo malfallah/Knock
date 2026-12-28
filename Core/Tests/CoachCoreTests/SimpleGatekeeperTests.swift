@@ -119,6 +119,23 @@ private func usedDay() -> CoachState {
         #expect(minutes(judge("Reply to Sam about the tickets", state: state)) == 4)
     }
 
+    /// Seen on a real iPhone: the model said no to everything, because it was asked before.
+    @Test func aModelThatIsStuckOnNoDoesNotDecideAlone() {
+        func check(_ reply: String, _ reason: String, _ decision: Answer.Decision = .deny, doubt: String = "") -> Answer {
+            SimpleGatekeeper.check(
+                Answer(decision: decision, minutes: 0, reply: reply, doubt: doubt), to: reason,
+                in: Conversation(app: instagram), state: newState()
+            )
+        }
+        #expect(check("You asked this before.", "Reply to Sam about dinner").isAllowed)
+        #expect(check("It was asked before.", "Just bored").decision == .deny)
+        #expect(check("It was asked before.", "Check something quick").decision == .ask)
+        #expect(check("That can wait.", "Reply to Sam about dinner").decision == .ask)
+        #expect(check("That can wait.", "Just bored").reply == "That can wait.")
+        #expect(check("Who is Sam?", "Reply to Sam about dinner", .ask).reply == "Who is Sam?")
+        #expect(check("", "Reply to Sam about dinner", doubt: "First it was homework.").isDoubted)
+    }
+
     @Test func aChangedStoryIsDoubtedOnceAndNeverOpens() {
         let talk = judge("Something for school", "It's for a party")
         #expect(talk.turns.last?.finding?.kind == .doubtful)

@@ -16,38 +16,6 @@ private let savedBefore = #"""
         #expect(CoachState(firstVersion: Data(savedBefore.utf8), now: at(10, 12)) == nil, "it is not the first version")
     }
 
-    @Test func freeTimeEndsEvenIfTheGuardDiedOnTheLockedPhone() throws {
-        var state = freshState()
-        state.plant(goal: 7, now: at(10, 12))
-        _ = state.appOpened("Instagram", via: "test", now: at(10, 12))
-        state.phoneLocked("Instagram", now: at(10, 12, 10).date)
-        state.guardStopped("Instagram", isPhoneLocked: true, now: at(10, 12, 20))
-        #expect(state.signalTime(now: at(10, 13).date) == at(10, 15, 10).date)
-        #expect(state.freeLeft(at: at(10, 13, 20).date) == 110 * 60)
-        // Nobody knows if this was the person or the locked phone.
-        state.appClosed("Instagram", now: at(10, 18))
-        #expect(state.isTodayKept)
-        #expect(state.hasGaps)
-        #expect(state.freeLeft(at: at(10, 18).date) == 155 * 60, "a locked phone costs little")
-    }
-
-    @Test func noAlarmAtNightForALockedPhone() {
-        var state = freshState()
-        _ = state.appOpened("Instagram", via: "test", now: at(10, 22))
-        state.phoneLocked("Instagram", now: at(10, 22, 5).date)
-        state.guardStopped("Instagram", isPhoneLocked: true, now: at(10, 23))
-        #expect(state.signalTime(now: at(10, 23).date) == nil)
-    }
-
-    @Test func aGuardThatDiesOnAnOpenPhoneJustGoesOn() {
-        var state = freshState()
-        _ = state.appOpened("Instagram", via: "test", now: at(10, 12))
-        state.phoneLocked("Instagram", now: at(10, 12, 10).date)
-        state.guardStopped("Instagram", isPhoneLocked: false, now: at(10, 12, 20))
-        #expect(!state.hasGaps)
-        #expect(state.freeLeft(at: at(10, 12, 20).date) == 170 * 60)
-    }
-
     @Test(arguments: [true, false]) func aLateReportDoesNotEndTheNewVisit(hasPass: Bool) {
         var state = hasPass ? newState() : freshState()
         _ = state.appOpened("Reddit", via: "test", now: at(10, 11))
@@ -80,15 +48,6 @@ private let savedBefore = #"""
         #expect(state.gate(at: at(11, 18)) == .done(until: at(12, 18).date))
         state.advance(to: at(12, 18))
         #expect(state.freeLeft(at: at(12, 18).date) == 180 * 60)
-    }
-
-    @Test func aPhoneLockedOvernightDoesNotUseUpTheNextDay() {
-        var state = freshState()
-        _ = state.appOpened("Instagram", via: "test", now: at(10, 22))
-        state.phoneLocked("Instagram", now: at(10, 22, 5).date)
-        state.guardStopped("Instagram", isPhoneLocked: true, now: at(11, 7))
-        #expect(state.signalTime(now: at(11, 7).date) == nil)
-        #expect(state.freeLeft(at: at(11, 9).date) == 180 * 60)
     }
 
     @Test func aLaterMorningIsShownTheEveningBefore() {
