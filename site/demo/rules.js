@@ -61,10 +61,14 @@ function judge(reason, talk) {
   const wasUntrue = talk.turns.some(t => t.finding?.kind === 'untrue')
   const amount = Math.max(1, Math.round(use.minutes))
   let finding = null
-  const number = Number((text.match(/\b(\d+)\b/) || [])[1] || 0)
-  if (/first time today,?( i (promise|swear))?\s*[.!]?\s*$|haven't (opened|used|been on) (it|this)( yet)? today/.test(text) && !has(text, 'since|not|yesterday') && use.count >= 2) {
+  // Only the plain sentence counts, so an honest one is never taken for it.
+  const it = `(?:it|this|${talk.app.toLowerCase()})`, end = '(?: at all)?(?:,? (?:i promise|i swear))?\\s*(?:[.,!]|$)', plain = text.trim()
+  const isFirst = new RegExp(`^(?:(?:it's|its|it is|this is) )?(?:my |the )?first time today${end}|^i (?:haven't|have not) (?:opened|used|been on) ${it}(?: yet)? today${end}`).test(plain)
+  const said = plain.match(new RegExp(`^i(?:'ve| have)?(?: only| just)? (?:(?:used|been on|was on) ${it} (?:for )?(?:only )?(\\d+)|spent (?:only )?(\\d+)) min(?:ute)?s?(?: on ${it})? today${end}`))
+  const number = said ? Number(said[1] || said[2]) : 0
+  if (isFirst && use.count >= 2) {
     finding = { kind: 'untrue', said: 'First time today', because: `${use.count} visits, ${plural(amount, 'minute')}` }
-  } else if (number && /(used|spent|was on|been on)( it| this)?( for)?( only)? \d+ min(ute)?s? today/.test(text) && use.minutes > number * 2 + 5) {
+  } else if (number && use.minutes > number * 2 + 5) {
     finding = { kind: 'untrue', said: plural(number, 'minute'), because: `${plural(amount, 'minute')} today` }
   } else if (!talk.turns.some(t => t.finding) && asked && has(text, 'party|funny|memes?|fun|scroll') && talk.turns.some(t => has(t.reason.toLowerCase(), 'homework|work|school|teacher'))) {
     finding = { kind: 'doubtful', because: 'First it was for work, and now it is for fun.' }

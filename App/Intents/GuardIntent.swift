@@ -36,9 +36,9 @@ struct GuardIntent: LongRunningIntent {
                 store.note("Guard not needed, the app was closed")
             }
         } catch {
-            // Without the guard nobody notices when the phone is unlocked. If it is
-            // still locked, the next opening or closing goes on from here.
-            if store.state.isLocked(app), UIApplication.shared.isProtectedDataAvailable { store.change { $0.phoneUnlocked(app, now: Clock.now) } }
+            // Without the guard nobody notices when the phone is unlocked.
+            let isPhoneLocked = !UIApplication.shared.isProtectedDataAvailable
+            store.change { $0.guardStopped(app, isPhoneLocked: isPhoneLocked, now: Clock.now) }
             store.note("Guard stopped early: \(error)")
             throw error
         }

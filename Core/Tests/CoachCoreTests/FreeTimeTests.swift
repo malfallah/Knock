@@ -366,7 +366,7 @@ private func visit(_ state: inout CoachState, _ app: String, _ now: Moment) -> B
     }
 
     private func check(_ claim: Claim, _ reason: String, _ app: GatedApp = instagram, _ state: CoachState? = nil) -> Finding? {
-        FactCheck.check(claim, reason: reason, app: app, state: state ?? day(), now: at(10, 14).date)
+        FactCheck.check(claim, reason: reason, app: app, state: state ?? day(), now: at(10, 14).date, calendar: newYork)
     }
 
     @Test func untrueClaimsAreFound() {
@@ -379,6 +379,9 @@ private func visit(_ state: inout CoachState, _ app: String, _ now: Moment) -> B
         "I haven't opened Reddit today, only this", "This is the first time today I need it for work",
         "I haven't used my passes yet", "It's not my first time today", "I haven't opened it since lunch today",
         "I haven't opened the message my sister sent today", "Is it my first time today?",
+        "Sam sent me a code today, I haven't used it", "My sister posted a video today, I haven't opened it yet",
+        "My daughter walked for the first time today, I want to post the video", "It's his first time today",
+        "My match is today. I haven't opened it today",
     ])
     func honestWordsAboutVisits(_ words: String) {
         #expect(check(.firstVisit, words) == nil)
@@ -388,6 +391,8 @@ private func visit(_ state: inout CoachState, _ app: String, _ now: Moment) -> B
         "I only used 10 minutes last time", "Yesterday I only used it for 10 minutes", "I need 10 minutes today",
         "I used it for 10 minutes today to answer Tom", "I have not used it for 10 minutes today",
         "I only used TikTok for 10 minutes today", "I used 10 minutes of my first pass today",
+        "This morning I used it for 10 minutes, but today's match is on now",
+        "An hour ago I used it for 10 minutes. Today is Sam's birthday", "My oven broke. I used it for 10 minutes today",
     ])
     func honestWordsAboutMinutes(_ words: String) {
         #expect(check(.minutesUsed(10), words) == nil)
@@ -401,6 +406,53 @@ private func visit(_ state: inout CoachState, _ app: String, _ now: Moment) -> B
         state.startPass(for: instagram, minutes: 5, now: at(10, 18))
         #expect(check(.minutesUsed(1), "I only used it for 1 minute today", instagram, state) == nil)
         #expect(state.use(of: instagram, now: at(10, 18).date).seconds < 301)
+    }
+
+    @Test(arguments: [
+        "It's my first time opening it today", "But it's my first time on Instagram today!", "I haven't even opened it today",
+        "I have a reason. I haven't been on Instagram today",
+    ])
+    func moreWaysToSayFirst(_ words: String) { #expect(check(.firstVisit, words) != nil) }
+
+    @Test(arguments: [
+        "I've only used Instagram for 10 minutes today", "I only spent 10 minutes on it today", "I was only on it for 10 minutes today",
+        "I've used it for only 10 minutes today", "Today I only used it for 10 minutes",
+    ])
+    func moreWaysToSayMinutes(_ words: String) { #expect(check(.minutesUsed(10), words) != nil) }
+
+    /// The closing is lost, and hours later our app or another one is opened.
+    @Test(arguments: [true, false]) func aLostClosingBeforeTheEndAccusesNobody(isOurs: Bool) {
+        var state = freshState()
+        _ = visit(&state, at(10, 12))
+        state.appClosed("Instagram", now: at(10, 12, 1))
+        _ = visit(&state, at(10, 12, 5))
+        let later = at(10, 13, 55)
+        if isOurs { state.cameToFront(now: later) } else { _ = visit(&state, "Reddit", later) }
+        #expect(check(.minutesUsed(10), "I only used it for 10 minutes today", instagram, state) == nil)
+        // The report was only a little late: all is known again.
+        state.appClosed("Instagram", now: at(10, 13, 55, 1))
+        #expect(check(.minutesUsed(10), "I only used it for 10 minutes today", instagram, state) != nil)
+    }
+
+    @Test func afterMidnightTodayIsUnclear() {
+        var state = day()
+        state.settings.night = Night(start: 60, end: 390)
+        let claim = { (now: Moment) in
+            FactCheck.check(.firstVisit, reason: "It's my first time today", app: instagram, state: state, now: now.date, calendar: newYork)
+        }
+        #expect(claim(at(10, 23)) != nil)
+        #expect(claim(at(11, 0, 20)) == nil)
+    }
+
+    @Test func earlierIsTrueIfItWasTrueOnce() {
+        var state = newState()
+        for (hour, minute) in [(12, 0), (13, 5)] {
+            state.startPass(for: instagram, minutes: 1, now: at(10, hour))
+            _ = visit(&state, at(10, hour, 0, 1))
+            state.appClosed("Instagram", now: at(10, hour, minute))
+        }
+        #expect(check(.leftOnTime, "I left on time earlier", instagram, state) == nil)
+        #expect(check(.leftOnTime, "I left on time last time", instagram, state) != nil)
     }
 
     @Test func theBenefitOfTheDoubt() {

@@ -29,6 +29,14 @@ public struct Moment: Sendable {
         return minuteOfDay < night.end ? calendarDay - 1 : calendarDay
     }
 
+    /// The last time the clock showed this minute of the day, or now.
+    func last(minuteOfDay minute: Int) -> Date {
+        let parts = DateComponents(hour: minute / 60, minute: minute % 60)
+        return calendar.nextDate(
+            after: date.addingTimeInterval(1), matching: parts, matchingPolicy: .nextTime, direction: .backward
+        ) ?? date.addingTimeInterval(-86_400)
+    }
+
     /// The next time the clock shows this minute of the day.
     func next(minuteOfDay minute: Int) -> Date {
         let parts = DateComponents(hour: minute / 60, minute: minute % 60)

@@ -22,7 +22,7 @@ function unlock() {
   }
 }
 for (const kind of ['pointerdown', 'touchend', 'click']) addEventListener(kind, unlock, true)
- addEventListener('keydown', unlock)
+addEventListener('keydown', unlock)
 async function play(name) {
   if (!state.sounds || !audio) return
   const buffer = await buffers[name]
@@ -330,7 +330,7 @@ const acts = {
   change(to) { changing = true; go(to) },
   edit: to => go(to),
   go(to) { talk = null; go(to) },
-  finish() { play('key'); Object.assign(state, { isSetUp: true, used: 0, visits: {}, passes: [], reasons: [], emergency: false, day: dayOf(state.now) }); go('home') },
+  finish() { play('key'); Object.assign(state, { isSetUp: true, loweredFrom: null, raisedOn: null, nextFree: null, nextNight: null, used: 0, visits: {}, passes: [], reasons: [], emergency: false, day: dayOf(state.now) }); go('home') },
   keeper(name) { draft.keeper = name; draw(true) },
   drop(name) { state.apps = state.apps.filter(a => a !== name); draw(true) },
   add(name) { state.apps.push(name); draw(true) },

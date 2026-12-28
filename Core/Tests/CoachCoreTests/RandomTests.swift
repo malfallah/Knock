@@ -60,7 +60,11 @@ private struct Dice: RandomNumberGenerator {
                 guard let app = inside else { break }
                 state.phoneLocked(app, now: time)
                 time += .random(in: 1...9000, using: &dice)
-                state.phoneUnlocked(app, now: now())
+                if Bool.random(using: &dice) {
+                    state.guardStopped(app, isPhoneLocked: true, now: now())
+                } else {
+                    state.phoneUnlocked(app, now: now())
+                }
             case 11: state.setFreeMinutes(.random(in: 1...33, using: &dice) * 15, now: time)
             default:
                 let start = Int.random(in: 0..<1440, using: &dice)

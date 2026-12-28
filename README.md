@@ -1,69 +1,123 @@
 <div align="center">
 
-<img src="App/Assets.xcassets/AppIcon.appiconset/icon.png" width="120" alt="The Knock icon: hills and a sun seen through a keyhole">
+<a href="https://malfallah.github.io/Screen-Time-Coach/"><img src="docs/art/hero.svg" width="100%" alt="Knock. Your apps have a door now. Knox, a friendly keyhole, gets a golden key."></a>
 
-# Knock
+<br><br>
 
-**Your apps have a door now.**
+<a href="https://malfallah.github.io/Screen-Time-Coach/"><img src="docs/art/button-try.svg" height="54" alt="Try it in your browser"></a>&nbsp;&nbsp;<a href="docs/INSTALL.md"><img src="docs/art/button-install.svg" height="54" alt="Put it on your iPhone"></a>
 
-You get free time every day. When it is used up, Knox asks what you want inside, and decides.
+<br>
 
-[![Build](https://github.com/malfallah/Screen-Time-Coach/actions/workflows/build.yml/badge.svg)](https://github.com/malfallah/Screen-Time-Coach/actions/workflows/build.yml)
-
-### [Try it in your browser](https://malfallah.github.io/Screen-Time-Coach/) · [Put it on an iPhone](docs/INSTALL.md)
+![iOS 27](https://img.shields.io/badge/iOS-27-2F5D46?style=flat-square)
+![Swift 6](https://img.shields.io/badge/Swift-6-2F5D46?style=flat-square)
+![On-device AI](https://img.shields.io/badge/AI-on--device-2F5D46?style=flat-square)
+![No tracking](https://img.shields.io/badge/tracking-none-2F5D46?style=flat-square)
+[![Build](https://img.shields.io/github/actions/workflow/status/malfallah/Screen-Time-Coach/build.yml?style=flat-square&label=build&color=2F5D46)](https://github.com/malfallah/Screen-Time-Coach/actions/workflows/build.yml)
 
 </div>
 
-| Free time | Knock | Go in | Good night |
-|:-:|:-:|:-:|:-:|
-| ![Hills seen through a keyhole, with the free time left](docs/screens/home-free.jpg) | ![Knox asks: What for, Sam?](docs/screens/knock.jpg) | ![The sun sets while a pass runs](docs/screens/pass.jpg) | ![Knox asleep at bedtime](docs/screens/bedtime.jpg) |
+<br>
 
-## What it does
+Most app blockers say no. **Knox asks why.**
 
-**Free time first.** 3 hours a day for all your chosen apps together, or what you set. No questions, no pop-ups.
+You get free time every day, and nobody bothers you while it lasts. When it is used up, your apps have a door, and behind it sits a gatekeeper who listens, thinks and decides.
 
-**Then a gatekeeper.** Say in your own words why you want in. Knox asks back if it is vague, picks a length that fits, or says no. You get 3 passes of up to 10 minutes, with 15 minutes between them, and one emergency pass.
+<br>
 
-**It knows what it saw.** "It's my first time today" is compared with your real visits. Knox speaks up only when the numbers clearly differ. If something just sounds off, it tells you why and lets you answer.
+<a href="https://malfallah.github.io/Screen-Time-Coach/demo/"><img src="docs/art/demo.webp" width="100%" alt="Someone writes: Just bored. Knox says: Not now. Then they write: Reply to my sister about dinner. Knox says: Go on, 4 minutes. A key turns, and the door opens."></a>
 
-**The sun sets.** While you are inside, the sun goes down. When it is gone, Knock comes back, and an alarm rings if you stay.
+<br><br>
 
-**Good night.** At bedtime everything closes, even with free time left.
+## A day with Knock
 
-**A tree grows** for every day you keep your limits. Miss a day and it waits. It never dies.
+<img src="docs/art/day.webp" width="100%" alt="Four screens from morning to night: 3 hours of free time, the talk with Knox, a sun that sets while a pass runs, and Knox asleep at bedtime.">
 
-| A yes | A doubt | An untruth | Your tree |
-|:-:|:-:|:-:|:-:|
-| ![Go on, Sam. 6 minutes.](docs/screens/yes.jpg) | ![That sounds like a lie, Sam.](docs/screens/doubt.jpg) | ![You said 5 minutes, I saw 52 minutes](docs/screens/untrue.jpg) | ![4 of 7 days kept](docs/screens/tree.jpg) |
+|  |  |
+|:--|:--|
+| **Free time** | 3 hours a day for all your chosen apps together, or what you set. |
+| **Passes** | Then 3 passes of up to 10 minutes. Knox picks the length that fits your reason. |
+| **A rest** | 15 minutes between two passes. |
+| **Emergency** | One pass of 5 minutes a day, no questions asked. |
+| **Bedtime** | Everything closes, even with free time left. |
 
-## Yours to set
+<br>
 
-| Names | Free time | Bedtime | Settings |
-|:-:|:-:|:-:|:-:|
-| ![Your name and the name of the gatekeeper](docs/screens/names.jpg) | ![3 hours of free time](docs/screens/time.jpg) | ![When do you sleep?](docs/screens/night.jpg) | ![All settings](docs/screens/settings.jpg) |
+## Meet Knox
 
-Setup asks one thing on each screen and shows everything together at the end. Later, less free time counts at once (and can be undone the same day), but more starts tomorrow, 15 minutes at a time, once a week. That keeps a weak moment from undoing a good plan.
+<img src="docs/art/moods.svg" width="100%" alt="Knox listens, reads, thinks, says yes, says not now, doubts and sleeps.">
 
-## Private, and free
+Knox has a face for every moment, and calls you by your name. Prefer someone else at the door? Pick **Future Self**, **Porter**, **Coach** or **Olive**, or make up your own.
 
-- The model that comes with iOS reads your reasons, on the phone and offline.
-- No account, no server, no tracking. The app talks to nobody.
-- No paid developer account. It works with a free Apple ID.
+<br>
 
-## What to know first
+<img src="docs/art/truth.webp" width="100%" alt="Knox knows what it saw. Two screens: That sounds like a lie, with the reason. And: That's not true. You said 5 minutes, I saw 52 minutes today.">
 
-- It is not in the App Store. You install it yourself and refresh it every 7 days.
-- It needs iOS 27 and an iPhone with Apple Intelligence.
-- It is a door, not a wall. Two automations in Shortcuts bring it to the front, and you can switch them off. Apple keeps real blocking for paid developer accounts.
+Knox speaks up only when the numbers clearly differ. If the records have a gap, you are believed. And a mere doubt never closes the door on its own.
 
-## How it is built
+<br>
 
-SwiftUI, App Intents, AlarmKit and Foundation Models, with no other dependencies. The rules live in [`Core`](Core), a Swift package without any screen, with tests for every rule. GitHub builds the app and walks through every screen on a simulator; the pictures above come from there.
+<img src="docs/art/tree.webp" width="100%" alt="Keep your limits and grow a tree. A tree with 4 of 7 days kept, and a grove with 3 grown trees.">
+
+<br><br>
+
+## Made to fit you
+
+<img src="docs/art/yours.webp" width="100%" alt="Four screens: your name and your gatekeeper, free time, bedtime, and all settings on one screen.">
+
+One question on each screen, and everything together at the end. Later, a stricter choice counts at once. A looser one waits until tomorrow, so a weak moment cannot undo a good plan.
+
+<br>
+
+## Private by design
+
+- **It thinks on your phone.** The model that comes with iOS reads your reasons, also in flight mode.
+- **It talks to nobody.** No account, no server, no tracking.
+- **It costs nothing.** A free Apple ID is enough.
+
+<br>
+
+## Get it
+
+You need an iPhone with Apple Intelligence and iOS 27. **[The guide](docs/INSTALL.md)** takes you through it step by step.
+
+> [!NOTE]
+> Knock is a door, not a wall. It is not in the App Store: you install it yourself and refresh it every 7 days. Two automations in Shortcuts bring it to the front, and you can switch them off. Apple keeps real blocking for paid developer accounts.
+
+<br>
+
+## Under the hood
+
+```mermaid
+flowchart LR
+    A([You open an app]) --> B{Free time left?}
+    B -- yes --> C([Go ahead])
+    B -- no --> D[Knock comes to the front]
+    D --> E[You say what for]
+    E --> F[The model on your phone reads it]
+    F --> G[The rules check it against the day]
+    G -- yes --> H([The key turns])
+    G -- no --> I([Not now])
+```
+
+The model only gives an opinion. The rules always have the last word, so no clever sentence gets more than the day allows.
+
+| Part | What is inside |
+|:--|:--|
+| [`Core`](Core) | Every rule, as a Swift package without a screen. Tested one by one, and with thousands of random events. |
+| [`App`](App) | SwiftUI, App Intents, AlarmKit and Foundation Models. Nothing from third parties but the font. |
+| [`UITests`](UITests) | A walk through every screen on a simulator. The screenshots above come from there. |
+| [`site`](site) | The website and its demo, in plain HTML, CSS and JavaScript. The demo answers with simple rules instead of the model. |
 
 ```bash
 swift test --package-path Core
 ```
 
-More in [how it works](docs/PLAN.md). The website and its demo are in [`site`](site). The demo has the same screens and sounds, but answers with simple rules instead of the model.
+[How it works, in detail](docs/PLAN.md)
 
-<sub>Knock is a personal project and is not connected to Apple or to any of the apps it guards. The font is Outfit, under the [Open Font License](App/Fonts/OFL.txt).</sub>
+<br>
+
+<div align="center">
+<img src="App/Assets.xcassets/AppIcon.appiconset/icon.png" width="72" alt="The Knock icon">
+
+<sub>Knock is a personal project. It is not connected to Apple or to any of the apps it guards.<br>The font is Outfit, under the <a href="App/Fonts/OFL.txt">Open Font License</a>.</sub>
+</div>

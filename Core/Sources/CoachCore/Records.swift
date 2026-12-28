@@ -51,6 +51,9 @@ public struct CheckInRecord: Codable, Equatable, Sendable, Identifiable {
 /// Everything about one day. Wiped when the night ends.
 struct DayRecord: Codable, Equatable, Sendable {
     var number: Int
+    var startedAt: Date?
+    /// A new bedtime started with this day.
+    var hasNewNight: Bool?
     var passes: [Pass] = []
     var checkIns: [CheckInRecord] = []
     /// Free time that was used, in seconds.
@@ -58,7 +61,9 @@ struct DayRecord: Codable, Equatable, Sendable {
     /// Visits to each app, with or without a pass.
     var uses: [String: Use] = [:]
     /// A closing was never reported.
-    var hasGaps = false
+    var hasGaps: Bool?
+    /// Apps that were left without a report so far, and when.
+    var unreported: [String: Date]?
     /// Someone stayed past the end of the free time.
     var stayedPastFree = false
     /// Someone stayed in an app overnight, past a pass of the day before.

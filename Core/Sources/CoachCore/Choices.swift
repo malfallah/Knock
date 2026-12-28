@@ -13,6 +13,8 @@ public struct Choices: Codable, Equatable, Sendable {
     var lastRaise: Date?
     /// The free time before it was lowered today. Until tomorrow, that can be undone.
     var loweredFrom: Int?
+    /// The raise for tomorrow that the lowering cancelled. Undoing brings it back.
+    var cancelledRaise: Int?
 
     /// Letters, digits, spaces and a few signs, so a name can be nothing else.
     public static func cleanName(_ text: String) -> String {
@@ -39,8 +41,7 @@ public struct Choices: Codable, Equatable, Sendable {
     public var mostToday: Int { max(freeMinutes, loweredFrom ?? 0) }
 
     /// Whether today's lower choice can still be taken back.
-    public var canUndo: Bool { mostToday > freeMinutes
-    }
+    public var canUndo: Bool { mostToday > freeMinutes }
 }
 
 extension CoachState {
@@ -68,7 +69,13 @@ extension CoachState {
         let minutes = min(max(minutes, Rules.freeMinutes.lowerBound), Rules.freeMinutes.upperBound)
         guard isSetUp, minutes > settings.mostToday else {
             if isSetUp { settings.loweredFrom = settings.mostToday }
-            if minutes < settings.freeMinutes || !isSetUp { settings.nextFreeMinutes = nil }
+            if minutes < settings.freeMinutes || !isSetUp {
+                settings.cancelledRaise = settings.nextFreeMinutes ?? settings.cancelledRaise
+                settings.nextFreeMinutes = nil
+            } else if minutes == settings.mostToday, let raise = settings.cancelledRaise {
+                settings.nextFreeMinutes = raise
+                settings.cancelledRaise = nil
+            }
             settings.freeMinutes = minutes
             limitVisits(now: now)
             return
@@ -83,7 +90,7 @@ extension CoachState {
         guard !isSetUp else { return }
         forgetVisits()
         isSetUp = true
-        today = DayRecord(number: now.day(settings.night))
+        today = DayRecord(number: now.day(settings.night), startedAt: now.date)
         note("Setup finished", now: now.date)
     }
 
@@ -93,6 +100,7 @@ extension CoachState {
         if let minutes = settings.nextFreeMinutes { settings.freeMinutes = minutes }
         settings.nextNight = nil
         settings.loweredFrom = nil
+        settings.cancelledRaise = nil
         settings.nextFreeMinutes = nil
     }
 }

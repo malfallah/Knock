@@ -13,6 +13,7 @@ public enum Gate: Equatable, Sendable {
 }
 
 /// Everything the app remembers. Pure logic: every call is told the time.
+/// Anything added later must be optional, or data saved before cannot be read.
 public struct CoachState: Codable, Equatable, Sendable {
     /// A gated app that was let through and has not been closed yet.
     public struct Visit: Codable, Equatable, Sendable {
@@ -26,7 +27,9 @@ public struct CoachState: Codable, Equatable, Sendable {
         /// When the phone was unlocked again. Nobody could leave before that.
         var unlockedAt: Date?
         /// Our app is on screen, so the person is out. Only the report is missing.
-        var isOut = false
+        var isOut: Bool?
+        /// The guard ended while the phone was locked, so nobody saw when it was unlocked.
+        var isUnsure: Bool?
         /// A closing was reported right after the opening.
         var hadQuickClosing = false
         var id = UUID()
@@ -43,7 +46,11 @@ public struct CoachState: Codable, Equatable, Sendable {
     /// Nobody leaves an app this soon after opening it. Such a report means that
     /// the closing automation also runs when an app is opened.
     static let shortestVisit: TimeInterval = 2
+    /// A closing report comes at most this long after another app is on screen.
+    static let reportDelay: TimeInterval = 10
     static let clockCorrection: TimeInterval = 300
+    /// A night that ends sooner after the start of a day does not start another.
+    static let shortestDay: TimeInterval = 8 * 3600
     static let logLimit = 300
     /// Less free time than this is not worth opening an app for.
     static let leastFree: TimeInterval = 20
@@ -93,7 +100,7 @@ public struct CoachState: Codable, Equatable, Sendable {
 
     public init(now: Moment) {
         createdAt = now.date
-        today = DayRecord(number: now.day(.standard))
+        today = DayRecord(number: now.day(.standard), startedAt: now.date)
     }
 
     /// The first version of the app saved other things too. The apps and the
@@ -104,8 +111,10 @@ public struct CoachState: Codable, Equatable, Sendable {
             let tree: Tree?
             let grove: [GrownTree]
             let celebrated: Int
+            /// Only newer versions have it, and those must not lose it.
+            let settings: Choices?
         }
-        guard let old = try? JSONDecoder().decode(Old.self, from: data) else { return nil }
+        guard let old = try? JSONDecoder().decode(Old.self, from: data), old.settings == nil else { return nil }
         self.init(now: now)
         apps = old.apps
         tree = old.tree
@@ -128,19 +137,22 @@ public struct CoachState: Codable, Equatable, Sendable {
     /// Starts a new day when it is time, and lets the tree grow for the days before.
     public mutating func advance(to now: Moment) {
         let day = now.day(settings.night)
-        guard day > today.number else {
+        guard startsNewDay(now) else {
             // The clock or the bedtime moved a little: this day was started already,
             // and it does not start twice. Much further back, the clock was wrong before.
-            if day < today.number - 1 { today.number = day }
+            if day < today.number - 1 {
+                today.number = day
+                today.startedAt = now.date
+            }
             return
         }
         // Days without our app have no broken pass, so they count as kept.
-        for past in today.number..<day {
+        for past in today.number..<max(day, today.number + 1) {
             judge(past, kept: past > today.number || today.wasKept, now: now.date)
         }
-        today = DayRecord(number: day)
+        today = DayRecord(number: day, startedAt: now.date, hasNewNight: settings.nextNight == nil ? nil : true)
         // Someone may still be inside since yesterday. Only the lateness counts today.
-        visits = visits.filter { !$0.value.isOut }
+        visits = visits.filter { $0.value.isOut != true }
         for key in visits.keys { visits[key]?.openedAt = now.date }
         applyNextSettings()
     }
@@ -148,7 +160,23 @@ public struct CoachState: Codable, Equatable, Sendable {
     /// For the screens: changes when a new day starts.
     public func day(at now: Moment) -> Int { now.day(settings.night) }
 
-    private func nextMorning(_ now: Moment) -> Date { now.next(minuteOfDay: settings.night.end) }
+    /// The number of the day says it. After a flight it can stay the same, and then
+    /// a whole night since the start of the day says it. A new bedtime is not a
+    /// flight: it must not be a way to get two days in one.
+    private func startsNewDay(_ now: Moment) -> Bool {
+        if now.day(settings.night) > today.number { return true }
+        guard let start = today.startedAt, isSetUp, today.hasNewNight != true else { return false }
+        let morning = now.last(minuteOfDay: settings.night.end)
+        let evening = Moment(morning, calendar: now.calendar).last(minuteOfDay: settings.night.start)
+        return evening >= start && morning.timeIntervalSince(start) >= Self.shortestDay
+    }
+
+    /// When the next day starts.
+    private func nextMorning(_ now: Moment) -> Date {
+        let morning = now.next(minuteOfDay: settings.night.end)
+        let next = Moment(morning, calendar: now.calendar)
+        return startsNewDay(next) ? morning : next.next(minuteOfDay: settings.night.end)
+    }
 
     private mutating func judge(_ day: Int, kept: Bool, now: Date) {
         guard var tree, day > tree.lastDay else { return }
@@ -182,7 +210,7 @@ public struct CoachState: Codable, Equatable, Sendable {
         if let pass, pass.isRunning(at: now.date) { return .running(pass) }
         // During the setup the door is tried out, also at night.
         if !isSetUp { return .free(Double(Rules.standardFreeMinutes * 60)) }
-        if settings.night.contains(now.minuteOfDay) { return .bedtime(until: nextMorning(now)) }
+        if settings.night.contains(now.minuteOfDay) { return .bedtime(until: now.next(minuteOfDay: settings.night.end)) }
         let free = freeLeft(at: now.date)
         if free >= Self.leastFree { return .free(free) }
         guard passesLeft > 0 else { return .done(until: nextMorning(now)) }
@@ -199,7 +227,7 @@ public struct CoachState: Codable, Equatable, Sendable {
         }
         let untilBedtime = Int(bedtime.timeIntervalSince(now.date) / 60)
         let most = min(Rules.longestPass, untilBedtime)
-        return most > 0 ? .open(maxMinutes: most) : .bedtime(until: nextMorning(now))
+        return most > 0 ? .open(maxMinutes: most) : .bedtime(until: now.next(minuteOfDay: settings.night.end))
     }
 
     // MARK: Pass
@@ -265,10 +293,14 @@ public struct CoachState: Codable, Equatable, Sendable {
     // MARK: Check ins
 
     public var checkIns: [CheckInRecord] { today.checkIns }
-    var lastPassOfToday: Pass? { today.passes.last }
+    var passesOfToday: [Pass] { today.passes }
+    /// When the first thing of this day happened.
+    var dayStart: Date? { today.startedAt }
     /// An app came without its name, or a closing was never reported, so the
     /// counts can be wrong.
-    var hasGaps: Bool { today.hasGaps || today.uses[Self.nameless] != nil }
+    var hasGaps: Bool {
+        today.hasGaps == true || today.unreported?.isEmpty == false || today.uses[Self.nameless] != nil
+    }
 
     func use(of app: GatedApp, now: Date) -> DayRecord.Use { today.uses[app.name] ?? DayRecord.Use() }
 
@@ -353,8 +385,7 @@ public struct CoachState: Codable, Equatable, Sendable {
         } else {
             lastOpening = Opening(app: key, date: now.date)
             if endVisit(key, now: now.date) {
-                today.hasGaps = true
-                note("\(key) opened again, but its last closing was never reported", now: now.date)
+                note("\(key) opened again, but its last closing was not reported yet", now: now.date)
             }
         }
         // Only one app is on screen.
@@ -396,8 +427,11 @@ public struct CoachState: Codable, Equatable, Sendable {
     private mutating func endVisit(_ key: String, isReported: Bool = false, now: Date) -> Bool {
         guard let visit = visits.removeValue(forKey: key) else { return false }
         today.uses[key, default: .init()].seconds += visit.used(until: visit.lockedAt ?? now)
-        // The end passed and no closing came, so nobody knows when it was.
-        if !isReported, visit.end < now { today.hasGaps = true }
+        if !isReported {
+            // The end passed and no closing came, so nobody knows when it was.
+            if visit.end < now { today.hasGaps = true }
+            today.unreported = (today.unreported ?? [:]).merging([key: now]) { $1 }
+        }
         if visit.passID == nil { today.freeUsed += visit.used(until: now) }
         return true
     }
@@ -422,7 +456,7 @@ public struct CoachState: Codable, Equatable, Sendable {
             if visit.lockedAt == nil { visits[key]?.lockedAt = now }
             return
         }
-        endVisit(key, now: now)
+        endVisit(key, isReported: true, now: now)
         pausedApp = key
         note("Phone locked, free time paused", now: now)
     }
@@ -449,6 +483,21 @@ public struct CoachState: Codable, Equatable, Sendable {
         note("Phone unlocked, free time goes on", now: now.date)
     }
 
+    /// The guard ended early. On a locked phone nobody will notice the unlocking
+    /// now, so the time goes on and the alarm comes. What is counted from here may
+    /// be the locked phone, so it is not held against anyone.
+    public mutating func guardStopped(_ shortcutText: String?, isPhoneLocked: Bool, now: Moment) {
+        let key = key(shortcutText)
+        guard isLocked(shortcutText) else { return }
+        if isPhoneLocked {
+            // With the door closed there is no time to go on with, and no alarm at night.
+            if pausedApp == key { guard case .free = gate(at: now) else { return } }
+            today.hasGaps = true
+        }
+        phoneUnlocked(shortcutText, now: now)
+        if isPhoneLocked { visits[key]?.isUnsure = true }
+    }
+
     /// A gated app was closed. Returns how long it was used past the end of its
     /// pass, or nil if it was never opened with a pass.
     @discardableResult
@@ -456,6 +505,16 @@ public struct CoachState: Codable, Equatable, Sendable {
         advance(to: now)
         let key = key(shortcutText)
         if pausedApp == key { pausedApp = nil }
+        if let since = today.unreported?[key], (0..<Self.reportDelay).contains(now.date.timeIntervalSince(since)) {
+            if visits[key] == nil {
+                // Our app or another one was faster than this report.
+                today.unreported?[key] = nil
+            } else if hasSeenClosing, !isClosingWrong, now.date.timeIntervalSince(since) < Self.shortestVisit {
+                today.unreported?[key] = nil
+                note("\(key) closed, reported after it was opened again", now: now.date)
+                return nil
+            }
+        }
         guard let visit = visits[key] else {
             if let last = lastOpening, last.app == key, now.date.timeIntervalSince(last.date) >= Self.shortestVisit {
                 // Our app was faster than this report, so the automation does work.
@@ -484,7 +543,7 @@ public struct CoachState: Codable, Equatable, Sendable {
 
     private mutating func leave(_ visit: Visit, key: String, now: Date) -> TimeInterval {
         let left = visit.lockedAt ?? now
-        let over = max(0, left.timeIntervalSince(max(visit.end, visit.unlockedAt ?? visit.end)))
+        let over = visit.isUnsure == true ? 0 : max(0, left.timeIntervalSince(max(visit.end, visit.unlockedAt ?? visit.end)))
         today.uses[key, default: .init()].seconds += over
         if visit.passID == nil {
             if over > Rules.grace { today.stayedPastFree = true }
@@ -507,7 +566,7 @@ public struct CoachState: Codable, Equatable, Sendable {
     /// When the person must be told that time is up: at the end of the visit
     /// that is going on, or of a pass that was just started and not used yet.
     public func signalTime(now: Date) -> Date? {
-        if let latest = visits.values.filter({ !$0.isOut }).map(\.end).max() { return latest }
+        if let latest = visits.values.filter({ $0.isOut != true }).map(\.end).max() { return latest }
         guard let pass, usedPassID != pass.id, now >= pass.start,
             now < pass.end.addingTimeInterval(Self.signalTail) else { return nil }
         return pass.end

@@ -65,7 +65,7 @@ private func s(_ seconds: Double) -> Moment { at(10, 12, 0, seconds) }
         let over = state.appClosed("Instagram", now: s(501))
         #expect(over == nil)
         #expect(state.isTodayKept)
-        #expect(state.log.contains { $0.text.contains("never reported") })
+        #expect(state.log.contains { $0.text.contains("not reported") })
     }
 
     @Test func visitsToTwoAppsAreKeptApart() {
