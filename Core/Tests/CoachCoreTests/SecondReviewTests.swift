@@ -73,9 +73,9 @@ private let savedBefore = #"""
         _ = state.appOpened("Instagram", via: "test", now: at(10, 23))
         state.appClosed("Instagram", now: at(10, 23, 59))
         state.advance(to: at(11, 1))
-        #expect(state.freeLeft(at: at(11, 1).date) == 121 * 60)
+        #expect(state.freeLeft(at: at(11, 1).date) == 61 * 60)
         state.advance(to: at(12, 1))
-        #expect(state.freeLeft(at: at(12, 1).date) == 180 * 60)
+        #expect(state.freeLeft(at: at(12, 1).date) == 120 * 60)
     }
 
     @Test func aFlightWestDoesNotCostADay() {

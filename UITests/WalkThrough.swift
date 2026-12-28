@@ -48,10 +48,10 @@ final class WalkThrough: XCTestCase {
         app.buttons["Next"].tap()
 
         expect("title", "How much time is free each day?")
-        expect("minutes", "3 h")
+        expect("minutes", "2 h")
         snap("04 free time")
         app.buttons["Less"].tap()
-        expect("minutes", "2 h 45 min")
+        expect("minutes", "1 h 45 min")
         app.buttons["Next"].tap()
 
         expect("title", "When do you sleep?")
@@ -98,17 +98,17 @@ final class WalkThrough: XCTestCase {
         expect("title", "You're all set, Sam")
         snap("08 all set")
         app.buttons["Free time"].tap()
-        expect("minutes", "2 h 45 min")
+        expect("minutes", "1 h 45 min")
         app.buttons["More"].tap()
         app.buttons["Done"].tap()
         expect("title", "You're all set, Sam")
         app.buttons["Close the door"].tap()
-        expect("title", "3 h left")
+        expect("title", "2 h left")
         XCTAssertTrue(app.buttons["warning"].exists, "the door was never tried")
 
         app.terminate()
         launch(["COACH_HOUR": "12"])
-        expect("title", "3 h left")
+        expect("title", "2 h left")
     }
 
     /// A talk that ends in a pass, and what is left after a restart.
@@ -225,7 +225,7 @@ final class WalkThrough: XCTestCase {
 
     func test7TreeAndGrove() {
         launch(["COACH_DAYS": "4", "COACH_HOUR": "12"])
-        expect("title", "3 h left")
+        expect("title", "2 h left")
         sleep(1)
         snap("32 home free")
         app.buttons["Tree"].tap()
@@ -264,13 +264,13 @@ final class WalkThrough: XCTestCase {
         snap("40 settings")
 
         app.buttons["Free time"].tap()
-        expect("minutes", "3 h")
+        expect("minutes", "2 h")
         app.buttons["More"].tap()
-        expect("minutes", "3 h 15 min")
+        expect("minutes", "2 h 15 min")
         XCTAssertFalse(app.buttons["More"].isEnabled, "one step is the most")
         app.buttons["Save"].tap()
         expect("title", "Settings")
-        XCTAssertEqual(app.buttons["Free time"].value as? String, "3 h a day, 3 h 15 min from tomorrow")
+        XCTAssertEqual(app.buttons["Free time"].value as? String, "2 h a day, 2 h 15 min from tomorrow")
         app.buttons["Free time"].tap()
         app.buttons["Less"].tap()
         app.buttons["Less"].tap()
@@ -281,10 +281,10 @@ final class WalkThrough: XCTestCase {
         // A slip can be undone the same day.
         app.buttons["Free time"].tap()
         for _ in 0..<2 { app.buttons["More"].tap() }
-        expect("minutes", "3 h")
+        expect("minutes", "2 h")
         app.buttons["Save"].tap()
         expect("title", "Settings")
-        XCTAssertEqual(app.buttons["Free time"].value as? String, "3 h a day, 3 h 15 min from tomorrow", "the raise is back too")
+        XCTAssertEqual(app.buttons["Free time"].value as? String, "2 h a day, 2 h 15 min from tomorrow", "the raise is back too")
 
         app.buttons["Gatekeeper"].tap()
         app.buttons["Future Self"].tap()

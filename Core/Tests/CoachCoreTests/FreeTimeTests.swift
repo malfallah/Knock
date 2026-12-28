@@ -118,7 +118,7 @@ private func visit(_ state: inout CoachState, _ app: String, _ now: Moment) -> B
         #expect(!comes1, "only a try")
         #expect(state.doorProblem == nil)
         state.finishSetup(now: at(10, 23, 1))
-        #expect(state.freeLeft(at: at(10, 23, 1).date) == 180 * 60)
+        #expect(state.freeLeft(at: at(10, 23, 1).date) == 120 * 60)
         #expect(state.gate(at: at(10, 23, 1)) == .bedtime(until: at(11, 6, 30).date))
     }
 

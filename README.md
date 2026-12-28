@@ -30,11 +30,11 @@ You get free time every day, and nobody bothers you while it lasts. When it is u
 
 ## A day with Knock
 
-<img src="docs/art/day.webp" width="100%" alt="Four screens from morning to night: 3 hours of free time, the talk with Knox, a sun that sets while a pass runs, and Knox asleep at bedtime.">
+<img src="docs/art/day.webp" width="100%" alt="Four screens from morning to night: 2 hours of free time, the talk with Knox, a sun that sets while a pass runs, and Knox asleep at bedtime.">
 
 |  |  |
 |:--|:--|
-| **Free time** | 3 hours a day for all your chosen apps together, or what you set. |
+| **Free time** | 2 hours a day for all your chosen apps together, or what you set. |
 | **Passes** | Then 3 passes of up to 10 minutes. Knox picks the length that fits your reason. |
 | **A rest** | 15 minutes between two passes. |
 | **Emergency** | One pass of 5 minutes a day, no questions asked. |

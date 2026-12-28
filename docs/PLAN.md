@@ -2,7 +2,7 @@
 
 ## The day
 
-1. **Free time.** All chosen apps share it: 3 hours, or what was set. Knox counts
+1. **Free time.** All chosen apps share it: 2 hours, or what was set. Knox counts
    and stays away. A notice comes 5 minutes before the end, and Knock when it is up.
    (Locking the phone usually closes the app too. If iOS does not report that, the
    time goes on, but nothing rings on a locked phone.)

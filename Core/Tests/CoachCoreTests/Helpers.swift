@@ -23,9 +23,10 @@ func newState(_ now: Moment = at(10, 12)) -> CoachState {
     return state
 }
 
-/// A set up app with its normal free time.
+/// A set up app with 3 hours of free time.
 func freshState(_ now: Moment = at(10, 12)) -> CoachState {
     var state = CoachState(now: now)
+    state.settings.freeMinutes = 180
     state.finishSetup(now: now)
     return state
 }

@@ -16,7 +16,7 @@ public enum Rules {
 
     // MARK: Free time
 
-    public static let standardFreeMinutes = 180
+    public static let standardFreeMinutes = 120
     public static let freeMinutes = 15...480
     /// How long before the end the person is told, in seconds.
     static let freeNotice: Double = 300

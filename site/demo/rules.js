@@ -3,7 +3,7 @@
 const DAY = 1440
 const APPS = ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'Snapchat', 'X', 'Reddit', 'WhatsApp', 'Netflix']
 const state = {
-  isSetUp: false, user: '', keeper: 'Knox', apps: ['Instagram', 'TikTok', 'YouTube'], free: 180, nextFree: null, raisedOn: null,
+  isSetUp: false, user: '', keeper: 'Knox', apps: ['Instagram', 'TikTok', 'YouTube'], free: 120, nextFree: null, raisedOn: null,
   night: [1350, 390], nextNight: null, sounds: true, tree: null, grove: [], now: 12 * 60,
   used: 0, passes: [], emergency: false, visits: {}, reasons: [], day: 0, opened: false, closed: false,
 }
@@ -16,7 +16,7 @@ const until = m => { const d = clockOf(m - clockOf(state.now)); return state.now
 function gate() {
   const s = state, last = s.passes.at(-1)
   if (last && s.now < last.end) return { is: 'running', pass: last, left: last.end - s.now }
-  if (!s.isSetUp) return { is: 'free', left: 180 }
+  if (!s.isSetUp) return { is: 'free', left: 120 }
   if (isNight()) return { is: 'bedtime', until: until(s.night[1]) }
   if (s.free - s.used >= .33) return { is: 'free', left: s.free - s.used }
   const normal = s.passes.filter(p => !p.emergency)
