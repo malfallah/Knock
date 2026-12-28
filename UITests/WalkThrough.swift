@@ -311,7 +311,9 @@ final class WalkThrough: XCTestCase {
         expect("gatekeeper", "Go on, Sam. 4 minutes.")
         snap("42 simple rules")
         app.buttons["Close"].tap()
+        expect("title", "3 passes left")
         app.buttons["Knock"].tap()
+        expect("gatekeeper", "What for, Sam?")
         say("Just bored")
         expect("gatekeeper", "Not now, Sam.")
     }

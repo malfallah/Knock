@@ -8,6 +8,9 @@ struct RootScreen: View {
     private let store = CoachStore.shared
     @Bindable private var door = Door.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Counts the talks. Without it, a quick second knock could bring back the
+    /// old talk while it is still fading out.
+    @State private var talks = 0
     @State private var place = CoachStore.shared.state.isSetUp ? Place.home : .setup
 
     var body: some View {
@@ -46,7 +49,7 @@ struct RootScreen: View {
             } else {
                 HomeScreen(gate: gate, now: now, go: go).transition(.opacity)
             }
-        case .checkIn(let app): CheckInScreen(app: app, go: go).transition(.move(edge: .bottom).combined(with: .opacity))
+        case .checkIn(let app): CheckInScreen(app: app, go: go).id(talks).transition(.move(edge: .bottom).combined(with: .opacity))
         case .tree: TreeScreen(go: go).transition(.opacity)
         case .grove: GroveScreen(go: go).transition(.opacity)
         case .plant: PlantScreen(go: go).transition(.opacity)
@@ -58,7 +61,10 @@ struct RootScreen: View {
     }
 
     private func go(_ next: Place) {
-        withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) { place = next }
+        withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) {
+            if case .checkIn = next, next != place { talks += 1 }
+            place = next
+        }
     }
 
     private var isTalking: Bool {
