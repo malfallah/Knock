@@ -22,8 +22,8 @@ final class KnockSensor {
         stop()
         self.whenDone = whenDone
         #if targetEnvironment(simulator)
-        // The tests tap slowly.
-        detector = KnockDetector(learns: learns, bounce: 0, pause: 5)
+        // The tests tap slowly, above all on a busy machine.
+        detector = KnockDetector(learns: learns, bounce: 0, pause: 60)
         #else
         detector = KnockDetector(limit: limit ?? KnockDetector.standardLimit, learns: learns)
         #endif

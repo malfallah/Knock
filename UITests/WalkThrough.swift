@@ -27,7 +27,9 @@ final class WalkThrough: XCTestCase {
         app.buttons["Next"].tap()
 
         expect("title", "Knock 3 times")
-        for _ in 0..<3 { app.windows.firstMatch.tap() }
+        knock(1)
+        knock(2)
+        app.windows.firstMatch.tap()
         expect("knock-note", "Got it. Knock again if you want to change it.")
         snap("09 learn knock")
         app.buttons["Next"].tap()
@@ -134,7 +136,8 @@ final class WalkThrough: XCTestCase {
         launch(["COACH_READY": "used", "COACH_HOUR": "12", "COACH_SCRIPT": "1"])
         expect("title", "3 passes left")
         // A simulator has no motion sensor, so taps stand in for knocks.
-        for _ in 0..<2 { app.windows.firstMatch.tap() }
+        knock(1)
+        knock(2)
         snap("17 two knocks")
         app.windows.firstMatch.tap()
         say("Now it is for a party")
@@ -311,6 +314,13 @@ final class WalkThrough: XCTestCase {
     }
 
     // MARK: Helpers
+
+    /// Waits until the dots show this knock.
+    private func knock(_ number: Int, line: UInt = #line) {
+        app.windows.firstMatch.tap()
+        let dots = app.descendants(matching: .any)["\(number) of 3 knocks"].firstMatch
+        XCTAssertTrue(dots.waitForExistence(timeout: 10), "knock \(number) was not felt", line: line)
+    }
 
     /// An app that is not in the list, so there is no link to open it.
     private func addMyGame() {

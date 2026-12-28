@@ -52,6 +52,7 @@ struct SettingsScreen: View {
                 Card {
                     Toggle(isOn: Binding { settings.hasSounds } set: { on in
                         store.change { $0.setSounds(on) }
+                        Sounds.prepare()
                         Sounds.play(.knock)
                     }) {
                         VStack(alignment: .leading, spacing: 0) {

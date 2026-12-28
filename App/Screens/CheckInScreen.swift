@@ -43,8 +43,8 @@ struct CheckInScreen: View {
         Page {
             Button("Close") { go(.home) }.frame(maxWidth: .infinity, alignment: .leading)
             // Above the keyboard there is little room, and the face must stay in view.
-            if isTyping { knox.frame(width: 80, height: 93) }
-            appMenu.frame(maxWidth: .infinity, alignment: .trailing)
+            if isTyping { knox.frame(width: 70, height: 82) }
+            appMenu.lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity, alignment: .trailing)
         } content: {
             VStack(alignment: .leading, spacing: 10) {
                 if !isTyping { knox.frame(height: 176).frame(maxWidth: .infinity).padding(.bottom, 6) }
