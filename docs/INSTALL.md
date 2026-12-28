@@ -5,7 +5,7 @@ You need an iPhone with Apple Intelligence, iOS 27, and a free Apple ID.
 ## 1. Install
 
 1. Sign in to GitHub and open the
-   [latest finished build](https://github.com/malfallah/Screen-Time-Coach/actions/workflows/build.yml?query=is%3Asuccess).
+   [latest finished build](https://github.com/malfallah/Knock/actions/workflows/build.yml?query=is%3Asuccess).
    Download **Knock-ipa** at the bottom of the page and unzip it.
 2. Install `Knock.ipa` with SideStore, AltStore or Sideloadly.
 3. **Do not put it inside LiveContainer.** Shortcuts would not see its actions.

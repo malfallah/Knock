@@ -1,10 +1,10 @@
 <div align="center">
 
-<a href="https://malfallah.github.io/Screen-Time-Coach/"><img src="docs/art/hero.svg" width="100%" alt="Knock. Your apps have a door now. Knox, a friendly keyhole, gets a golden key."></a>
+<a href="https://malfallah.github.io/Knock/"><img src="docs/art/hero.svg" width="100%" alt="Knock. Your apps have a door now. Knox, a friendly keyhole, gets a golden key."></a>
 
 <br><br>
 
-<a href="https://malfallah.github.io/Screen-Time-Coach/"><img src="docs/art/button-try.svg" height="54" alt="Try it in your browser"></a>&nbsp;&nbsp;<a href="docs/INSTALL.md"><img src="docs/art/button-install.svg" height="54" alt="Put it on your iPhone"></a>
+<a href="https://malfallah.github.io/Knock/"><img src="docs/art/button-try.svg" height="54" alt="Try it in your browser"></a>&nbsp;&nbsp;<a href="docs/INSTALL.md"><img src="docs/art/button-install.svg" height="54" alt="Put it on your iPhone"></a>
 
 <br>
 
@@ -12,7 +12,7 @@
 ![Swift 6](https://img.shields.io/badge/Swift-6-2F5D46?style=flat-square)
 ![On-device AI](https://img.shields.io/badge/AI-on--device-2F5D46?style=flat-square)
 ![No tracking](https://img.shields.io/badge/tracking-none-2F5D46?style=flat-square)
-[![Build](https://img.shields.io/github/actions/workflow/status/malfallah/Screen-Time-Coach/build.yml?style=flat-square&label=build&color=2F5D46)](https://github.com/malfallah/Screen-Time-Coach/actions/workflows/build.yml)
+[![Build](https://img.shields.io/github/actions/workflow/status/malfallah/Knock/build.yml?style=flat-square&label=build&color=2F5D46)](https://github.com/malfallah/Knock/actions/workflows/build.yml)
 
 </div>
 
@@ -24,7 +24,7 @@ You get free time every day, and nobody bothers you while it lasts. When it is u
 
 <br>
 
-<a href="https://malfallah.github.io/Screen-Time-Coach/demo/"><img src="docs/art/demo.webp" width="100%" alt="Someone writes: Just bored. Knox says: Not now. Then they write: Reply to my sister about dinner. Knox says: Go on, 4 minutes. A key turns, and the door opens."></a>
+<a href="https://malfallah.github.io/Knock/demo/"><img src="docs/art/demo.webp" width="100%" alt="Someone writes: Just bored. Knox says: Not now. Then they write: Reply to my sister about dinner. Knox says: Go on, 4 minutes. A key turns, and the door opens."></a>
 
 <br><br>
 
