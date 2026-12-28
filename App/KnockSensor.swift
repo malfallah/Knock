@@ -41,6 +41,7 @@ final class KnockSensor {
         if detector != nil { motion.stopAccelerometerUpdates() }
         ending?.cancel()
         detector = nil
+        whenDone = { _ in }
         strengths = []
         count = 0
     }
@@ -87,10 +88,27 @@ extension View {
         _ sensor: KnockSensor, isOn: Bool = true, learns: Bool = false, limit: Double? = nil,
         perform: @escaping ([Double]) -> Void
     ) -> some View {
-        contentShape(.rect)
+        modifier(Listening(sensor: sensor, isOn: isOn, learns: learns, limit: limit, perform: perform))
+    }
+}
+
+private struct Listening: ViewModifier {
+    let sensor: KnockSensor
+    let isOn: Bool
+    let learns: Bool
+    let limit: Double?
+    let perform: ([Double]) -> Void
+
+    @Environment(\.scenePhase) private var phase
+
+    func body(content: Content) -> some View {
+        // In the background the sensor would only cost battery.
+        let listens = isOn && phase == .active
+        content
+            .contentShape(.rect)
             .gesture(KnockGesture { sensor.touched(at: $0) })
-            .onChange(of: isOn, initial: true) {
-                if isOn { sensor.start(limit: limit, learns: learns, whenDone: perform) } else { sensor.stop() }
+            .onChange(of: listens, initial: true) {
+                if listens { sensor.start(limit: limit, learns: learns, whenDone: perform) } else { sensor.stop() }
             }
             .onDisappear { sensor.stop() }
             .sensoryFeedback(.impact(weight: .medium), trigger: sensor.count) { $1 > $0 }

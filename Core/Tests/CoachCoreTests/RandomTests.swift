@@ -38,8 +38,9 @@ private struct Dice: RandomNumberGenerator {
                     #expect(!isStopped)
                     inside = .some(app)
                 default:
-                    #expect(isStopped)
-                    leave()
+                    // A visit that may have been a locked phone costs less once it is over.
+                    #expect(isStopped || state.hasGaps)
+                    if isStopped { leave() } else { inside = .some(app) }
                 }
             case 4...6:
                 if let app = inside { state.appClosed(app, now: now()) }

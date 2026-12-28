@@ -37,7 +37,7 @@ jobs:
           grep -o -E '"(GateIntent|GateStatusIntent|GuardIntent|LeaveIntent)"' "$app/Metadata.appintents/extract.actionsdata" | sort -u | tee intents.txt
           test "$(wc -l < intents.txt)" -eq 4
           lipo -archs "$app/Knock" | grep -x arm64
-          for file in Outfit-Regular.ttf Outfit-SemiBold.ttf knock.wav yes.wav no.wav key.wav open.wav doubt.wav; do test -f "$app/$file"; done
+          for file in Outfit-Regular.ttf Outfit-SemiBold.ttf knock.wav rap.wav yes.wav no.wav key.wav open.wav doubt.wav; do test -f "$app/$file"; done
           # The switches for the walkthrough must not be in the app for the phone.
           if strings "$app/Knock" | grep COACH_; then exit 1; fi
           plutil -p "$app/Info.plist"

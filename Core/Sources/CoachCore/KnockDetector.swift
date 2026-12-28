@@ -10,7 +10,7 @@ public struct KnockDetector: Sendable {
     /// Before the app has learned how strong the person knocks.
     public static let standardLimit = 0.15
     /// Weaker than this is not a knock for anyone. Stronger is never asked for.
-    static let limits = 0.08...0.5
+    static let limits = 0.12...0.5
     /// The sensor may feel a knock a little before or after the screen does.
     static let before = 0.06
     static let after = 0.12
@@ -27,7 +27,8 @@ public struct KnockDetector: Sendable {
     private struct Jolt { let time, strength: Double }
     private var jolts: [Jolt] = []
     private var last: (x: Double, y: Double, z: Double)?
-    private var waitingTouch: Double?
+    private var waiting: [Double] = []
+    private var feltUntil = -Double.infinity
     private var lastKnock: Double?
 
     public init(limit: Double = standardLimit, learns: Bool = false, bounce: Double = 0.09, pause: Double = 1.2) {
@@ -46,8 +47,12 @@ public struct KnockDetector: Sendable {
     /// The screen was touched. Returns the strength if that completes a knock.
     public mutating func touch(at time: Double) -> Double? {
         if let lastKnock, time - lastKnock < bounce { return nil }
-        waitingTouch = time
-        return check(now: time)
+        // A knock can touch twice before its jolt is measured. The first one counts.
+        if let last = waiting.last, time - last < Self.after { return check() }
+        waiting.append(time)
+        // Without a motion sensor nothing would ever clear them.
+        if waiting.count > 6 { waiting.removeFirst() }
+        return check()
     }
 
     /// What the motion sensor says, about 100 times a second. Only changes
@@ -59,20 +64,22 @@ public struct KnockDetector: Sendable {
             jolts.removeAll { $0.time < time - 0.5 }
         }
         last = (x, y, z)
-        return check(now: time)
+        feltUntil = time
+        return check()
     }
 
-    private mutating func check(now: Double) -> Double? {
-        guard let touch = waitingTouch else { return nil }
-        let isOver = now >= touch + Self.after
+    private mutating func check() -> Double? {
+        guard let touch = waiting.first else { return nil }
+        // Touches and motion can arrive late, so the clock of the motion decides.
+        let isOver = feltUntil >= touch + Self.after
         let strongest = jolts.filter { $0.time >= touch - Self.before && $0.time <= touch + Self.after }.map(\.strength).max() ?? 0
         if strongest >= limit, isOver || !learns {
-            waitingTouch = nil
+            waiting.removeFirst()
             count = lastKnock.map { touch - $0 <= pause } == true ? count + 1 : 1
             lastKnock = touch
             return strongest
         }
-        if isOver { waitingTouch = nil }
+        if isOver { waiting.removeFirst() }
         return nil
     }
 }

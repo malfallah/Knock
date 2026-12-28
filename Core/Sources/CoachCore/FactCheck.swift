@@ -42,14 +42,14 @@ enum FactCheck {
         else { return nil }
         let use = state.use(of: app, now: now)
         let name = "(this app|\(NSRegularExpression.escapedPattern(for: app.id)))"
-        /// Nothing may follow that changes the meaning.
-        let end = #"( at all| yet)?(,? (i promise|i swear|really|honestly|trust me))?\s*([.,!;]|$)"#
+        /// It must be the last thing said: whatever follows could take it back.
+        let end = #"( at all| yet)?([.,!]? (i promise|i swear|really|honestly|trust me))?\s*[.!]*$"#
         /// Only the first words can say "it" and mean the app. Later, "it" may be anything.
         let filler = "((ok|okay|hey|hi|but|so|and|well|honestly|really|please|today|i swear|i promise),? )*"
         let first = "^" + filler
         let anySentence = "(^|[.!;] *)" + filler
         func says(_ pattern: (_ app: String) -> String) -> Bool {
-            has(first + pattern("(it|this|\(name))"), words) || has(anySentence + pattern(name), words)
+            has(first + pattern("(it|\(name))"), words) || has(anySentence + pattern(name), words)
         }
 
         switch claim {
@@ -65,13 +65,13 @@ enum FactCheck {
                 || says { i + "(used|spent|been|was) \(amount) (on|in|using) \($0) today" + end }
                 || says { i + "(used|spent) \(amount) today (on|in) \($0)" + end }
                 // "Today, I only used it for 5 minutes"
-                || has(first + "today,? " + i + "(used|been on|was on) (it|this|\(name)) \(amount)" + end, words)
+                || has(first + "today,? " + i + "(used|been on|was on) (it|\(name)) \(amount)" + end, words)
             guard number > 0, isSaid, use.seconds > Double(number * 2 + 5) * 60 else { return nil }
             return Finding(kind: .untrue, said: minutes(Double(number * 60)), because: "\(minutes(use.seconds)) today")
         case .leftOnTime:
             func left(_ when: String) -> Bool {
-                has(#"\bi (left|finished|closed it|stopped|came out|was out) (on time|in time|early) "# + when + end, words)
-                    || has(#"\bi kept my word "# + when + end, words)
+                has(anySentence + "i (left|finished|closed it|stopped|came out|was out) (on time|in time|early) " + when + end, words)
+                    || has(anySentence + "i kept my word " + when + end, words)
             }
             let passes = state.passesOfToday.filter { $0.end <= now }
             guard let last = passes.last, last.app == app.name, last.over > Rules.grace,

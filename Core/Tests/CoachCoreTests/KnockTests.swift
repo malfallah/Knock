@@ -59,6 +59,24 @@ private struct Phone {
         #expect(knocks.count == 3)
     }
 
+    @Test func aBounceWhileLearningCountsOnce() {
+        var detector = KnockDetector(learns: true)
+        let knocks = Phone(jolts: times.map { ($0, 0.4) }, touches: times + times.map { $0 + 0.1 }).play(&detector)
+        #expect(knocks.count == 3)
+    }
+
+    @Test func gentleTapsCannotBeLearned() {
+        var detector = KnockDetector(learns: true)
+        #expect(Phone(jolts: times.map { ($0, 0.06) }, touches: times).play(&detector).isEmpty)
+    }
+
+    /// The app was busy, so all touches come at once and the motion after them.
+    @Test(arguments: [true, false]) func knocksThatArriveLateCountToo(learns: Bool) {
+        var detector = KnockDetector(learns: learns)
+        for time in times { _ = detector.touch(at: time) }
+        #expect(Phone(jolts: times.map { ($0, 0.4) }).play(&detector).count == 3)
+    }
+
     @Test func aLongPauseStartsAgain() {
         var detector = KnockDetector()
         _ = Phone(jolts: [(1, 0.4), (1.4, 0.4), (3, 0.4)], touches: [1, 1.4, 3]).play(&detector)

@@ -3,7 +3,8 @@
 ## The day
 
 1. **Free time.** All chosen apps share it: 3 hours, or what was set. Knox counts
-   and stays away. A locked phone does not count.
+   and stays away. A locked phone does not count. (If iOS ends the guard while the
+   phone is locked, the alarm still comes, and at most 15 minutes are counted.)
 2. **Passes.** When it is used up, the gate closes. There are 3 passes of up to 10
    minutes, with 15 minutes between them. Knox picks the length.
 3. **Emergency.** One pass of 5 minutes a day, without a talk, also at night. The

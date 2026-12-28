@@ -303,7 +303,7 @@ private func visit(_ state: inout CoachState, _ app: String, _ now: Moment) -> B
     @Test func newBedtimeStartsTomorrow() {
         var state = freshState()
         state.setNight(Night(start: 60, end: 540))
-        #expect(state.gate(at: at(10, 23)) == .bedtime(until: at(11, 6, 30).date))
+        #expect(state.gate(at: at(10, 23)) == .bedtime(until: at(11, 9).date))
         state.advance(to: at(11, 6, 29))
         #expect(state.settings.night == .standard)
         state.advance(to: at(11, 6, 30))
@@ -382,6 +382,10 @@ private func visit(_ state: inout CoachState, _ app: String, _ now: Moment) -> B
         "Sam sent me a code today, I haven't used it", "My sister posted a video today, I haven't opened it yet",
         "My daughter walked for the first time today, I want to post the video", "It's his first time today",
         "My match is today. I haven't opened it today",
+        "I haven't used it today, only once for a minute", "I haven't used it today, other than at lunch",
+        "I didn't use it today, well, only twice", "It's my first time today, asking for homework",
+        "Homework is done. I didn't use this app today, but a little at lunch",
+        "I haven't opened it today. Only twice in the morning",
     ])
     func honestWordsAboutVisits(_ words: String) {
         #expect(check(.firstVisit, words) == nil)
@@ -393,6 +397,8 @@ private func visit(_ state: inout CoachState, _ app: String, _ now: Moment) -> B
         "I only used TikTok for 10 minutes today", "I used 10 minutes of my first pass today",
         "This morning I used it for 10 minutes, but today's match is on now",
         "An hour ago I used it for 10 minutes. Today is Sam's birthday", "My oven broke. I used it for 10 minutes today",
+        "I used it for 10 minutes today, then for 40 more", "I used it 10 minutes today, for homework, and 40 for fun",
+        "I was on it 10 minutes today, and 40 at lunch", "I spent 10 minutes on this today, the essay I mean",
     ])
     func honestWordsAboutMinutes(_ words: String) {
         #expect(check(.minutesUsed(10), words) == nil)
@@ -477,6 +483,12 @@ private func visit(_ state: inout CoachState, _ app: String, _ now: Moment) -> B
         _ = visit(&state, at(10, 12, 0, 1))
         state.appClosed("Instagram", now: at(10, 12, 5))
         #expect(check(.leftOnTime, "I want to reply in time for dinner", instagram, state) == nil)
+        for words in [
+            "I don't think I left on time last time.", "I'm not sure I left on time last time", "I wish I left on time last time",
+            "Sorry, I doubt I left on time last time", "I can't say I kept my word last time",
+        ] {
+            #expect(check(.leftOnTime, words, instagram, state) == nil)
+        }
         #expect(check(.leftOnTime, "I left on time last time", instagram, state)?.because == "Stayed 4 minutes too long")
     }
 

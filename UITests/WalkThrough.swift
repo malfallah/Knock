@@ -262,7 +262,7 @@ final class WalkThrough: XCTestCase {
         expect("minutes", "3 h")
         app.buttons["Save"].tap()
         expect("title", "Settings")
-        XCTAssertEqual(app.buttons["Free time"].value as? String, "3 h a day")
+        XCTAssertEqual(app.buttons["Free time"].value as? String, "3 h a day, 3 h 15 min from tomorrow", "the raise is back too")
 
         app.buttons["Gatekeeper"].tap()
         app.buttons["Future Self"].tap()

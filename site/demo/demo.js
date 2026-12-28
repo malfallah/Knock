@@ -330,7 +330,7 @@ const acts = {
   save() { save(); go('settings') },
   change(to) { changing = true; go(to) },
   edit: to => go(to),
-  go(to) { talk = null; go(to) },
+  go(to) { talk = null; raps = 0; clearTimeout(pause); go(to) },
   finish() { play('key'); Object.assign(state, { isSetUp: true, loweredFrom: null, raisedOn: null, nextFree: null, nextNight: null, used: 0, visits: {}, passes: [], reasons: [], emergency: false, day: dayOf(state.now) }); go('home') },
   keeper(name) { draft.keeper = name; draw(true) },
   drop(name) { state.apps = state.apps.filter(a => a !== name); draw(true) },

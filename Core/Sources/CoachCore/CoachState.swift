@@ -51,6 +51,8 @@ public struct CoachState: Codable, Equatable, Sendable {
     static let clockCorrection: TimeInterval = 300
     /// A night that ends sooner after the start of a day does not start another.
     static let shortestDay: TimeInterval = 8 * 3600
+    /// What a visit costs at most if nobody knows whether the phone was locked.
+    static let mostForUnsure: TimeInterval = 15 * 60
     static let logLimit = 300
     /// Less free time than this is not worth opening an app for.
     static let leastFree: TimeInterval = 20
@@ -87,6 +89,8 @@ public struct CoachState: Codable, Equatable, Sendable {
     private var visits: [String: Visit] = [:]
     /// The app whose free visit stopped counting because the phone was locked.
     private var pausedApp: String?
+    /// The day on which that was.
+    private var pausedDay: Int?
     /// The pass that was used or answered, so its signal is no longer needed.
     private var usedPassID: UUID?
     private var frontRequestedAt: Date?
@@ -143,6 +147,9 @@ public struct CoachState: Codable, Equatable, Sendable {
             if day < today.number - 1 {
                 today.number = day
                 today.startedAt = now.date
+            } else if day > today.number {
+                // Only the new bedtime moved the number. It is still the same day.
+                today.number = day
             }
             return
         }
@@ -164,7 +171,10 @@ public struct CoachState: Codable, Equatable, Sendable {
     /// a whole night since the start of the day says it. A new bedtime is not a
     /// flight: it must not be a way to get two days in one.
     private func startsNewDay(_ now: Moment) -> Bool {
-        if now.day(settings.night) > today.number { return true }
+        if now.day(settings.night) > today.number {
+            guard today.hasNewNight == true, let start = today.startedAt else { return true }
+            return !(0..<Self.shortestDay).contains(now.date.timeIntervalSince(start))
+        }
         guard let start = today.startedAt, isSetUp, today.hasNewNight != true else { return false }
         let morning = now.last(minuteOfDay: settings.night.end)
         let evening = Moment(morning, calendar: now.calendar).last(minuteOfDay: settings.night.start)
@@ -175,7 +185,14 @@ public struct CoachState: Codable, Equatable, Sendable {
     private func nextMorning(_ now: Moment) -> Date {
         let morning = now.next(minuteOfDay: settings.night.end)
         let next = Moment(morning, calendar: now.calendar)
-        return startsNewDay(next) ? morning : next.next(minuteOfDay: settings.night.end)
+        return opening(startsNewDay(next) ? morning : next.next(minuteOfDay: settings.night.end), now)
+    }
+
+    /// The night ends at this time. A new bedtime that starts then can last longer.
+    private func opening(_ morning: Date, _ now: Moment) -> Date {
+        let then = Moment(morning, calendar: now.calendar)
+        guard let night = settings.nextNight, night.contains(then.minuteOfDay), startsNewDay(then) else { return morning }
+        return then.next(minuteOfDay: night.end)
     }
 
     private mutating func judge(_ day: Int, kept: Bool, now: Date) {
@@ -210,7 +227,7 @@ public struct CoachState: Codable, Equatable, Sendable {
         if let pass, pass.isRunning(at: now.date) { return .running(pass) }
         // During the setup the door is tried out, also at night.
         if !isSetUp { return .free(Double(Rules.standardFreeMinutes * 60)) }
-        if settings.night.contains(now.minuteOfDay) { return .bedtime(until: now.next(minuteOfDay: settings.night.end)) }
+        if settings.night.contains(now.minuteOfDay) { return .bedtime(until: opening(now.next(minuteOfDay: settings.night.end), now)) }
         let free = freeLeft(at: now.date)
         if free >= Self.leastFree { return .free(free) }
         guard passesLeft > 0 else { return .done(until: nextMorning(now)) }
@@ -227,7 +244,7 @@ public struct CoachState: Codable, Equatable, Sendable {
         }
         let untilBedtime = Int(bedtime.timeIntervalSince(now.date) / 60)
         let most = min(Rules.longestPass, untilBedtime)
-        return most > 0 ? .open(maxMinutes: most) : .bedtime(until: now.next(minuteOfDay: settings.night.end))
+        return most > 0 ? .open(maxMinutes: most) : .bedtime(until: opening(now.next(minuteOfDay: settings.night.end), now))
     }
 
     // MARK: Pass
@@ -432,7 +449,10 @@ public struct CoachState: Codable, Equatable, Sendable {
             if visit.end < now { today.hasGaps = true }
             today.unreported = (today.unreported ?? [:]).merging([key: now]) { $1 }
         }
-        if visit.passID == nil { today.freeUsed += visit.used(until: now) }
+        if visit.passID == nil {
+            let used = visit.used(until: now)
+            today.freeUsed += visit.isUnsure == true ? min(used, Self.mostForUnsure) : used
+        }
         return true
     }
 
@@ -458,6 +478,7 @@ public struct CoachState: Codable, Equatable, Sendable {
         }
         endVisit(key, isReported: true, now: now)
         pausedApp = key
+        pausedDay = today.number
         note("Phone locked, free time paused", now: now)
     }
 
@@ -485,13 +506,15 @@ public struct CoachState: Codable, Equatable, Sendable {
 
     /// The guard ended early. On a locked phone nobody will notice the unlocking
     /// now, so the time goes on and the alarm comes. What is counted from here may
-    /// be the locked phone, so it is not held against anyone.
+    /// be the locked phone, so it costs little and is not held against anyone.
     public mutating func guardStopped(_ shortcutText: String?, isPhoneLocked: Bool, now: Moment) {
         let key = key(shortcutText)
+        advance(to: now)
         guard isLocked(shortcutText) else { return }
         if isPhoneLocked {
             // With the door closed there is no time to go on with, and no alarm at night.
-            if pausedApp == key { guard case .free = gate(at: now) else { return } }
+            // A phone locked since yesterday must not use up today.
+            if pausedApp == key { guard pausedDay == today.number, case .free = gate(at: now) else { return } }
             today.hasGaps = true
         }
         phoneUnlocked(shortcutText, now: now)
@@ -511,6 +534,8 @@ public struct CoachState: Codable, Equatable, Sendable {
                 today.unreported?[key] = nil
             } else if hasSeenClosing, !isClosingWrong, now.date.timeIntervalSince(since) < Self.shortestVisit {
                 today.unreported?[key] = nil
+                // It could also be the new visit that was this short.
+                today.hasGaps = true
                 note("\(key) closed, reported after it was opened again", now: now.date)
                 return nil
             }

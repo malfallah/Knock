@@ -62,7 +62,7 @@ function judge(reason, talk) {
   const amount = Math.max(1, Math.round(use.minutes))
   let finding = null
   // Only the plain sentence counts, so an honest one is never taken for it.
-  const it = `(?:it|this|${talk.app.toLowerCase()})`, end = '(?: at all)?(?:,? (?:i promise|i swear))?\\s*(?:[.,!]|$)', plain = text.trim()
+  const it = `(?:it|${talk.app.toLowerCase()})`, end = '(?: at all)?(?:[.,!]? (?:i promise|i swear))?\\s*[.!]*$', plain = text.trim()
   const isFirst = new RegExp(`^(?:(?:it's|its|it is|this is) )?(?:my |the )?first time today${end}|^i (?:haven't|have not) (?:opened|used|been on) ${it}(?: yet)? today${end}`).test(plain)
   const said = plain.match(new RegExp(`^i(?:'ve| have)?(?: only| just)? (?:(?:used|been on|was on) ${it} (?:for )?(?:only )?(\\d+)|spent (?:only )?(\\d+)) min(?:ute)?s?(?: on ${it})? today${end}`))
   const number = said ? Number(said[1] || said[2]) : 0

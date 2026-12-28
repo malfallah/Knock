@@ -28,7 +28,7 @@ private let savedBefore = #"""
         state.appClosed("Instagram", now: at(10, 18))
         #expect(state.isTodayKept)
         #expect(state.hasGaps)
-        #expect(state.freeLeft(at: at(10, 18).date) == 0)
+        #expect(state.freeLeft(at: at(10, 18).date) == 155 * 60, "a locked phone costs little")
     }
 
     @Test func noAlarmAtNightForALockedPhone() {
@@ -57,7 +57,7 @@ private let savedBefore = #"""
         _ = state.appOpened("Instagram", via: "test", now: at(10, 12, 1))
         state.appClosed("Instagram", now: at(10, 12, 1, 0.5))
         #expect(state.openVisit("Instagram") != nil)
-        #expect(!state.hasGaps)
+        #expect(state.hasGaps, "it could have been a very short visit")
         state.appClosed("Instagram", now: at(10, 12, 1, 6))
         #expect(state.openVisit("Instagram") == nil)
     }
@@ -80,6 +80,43 @@ private let savedBefore = #"""
         #expect(state.gate(at: at(11, 18)) == .done(until: at(12, 18).date))
         state.advance(to: at(12, 18))
         #expect(state.freeLeft(at: at(12, 18).date) == 180 * 60)
+    }
+
+    @Test func aPhoneLockedOvernightDoesNotUseUpTheNextDay() {
+        var state = freshState()
+        _ = state.appOpened("Instagram", via: "test", now: at(10, 22))
+        state.phoneLocked("Instagram", now: at(10, 22, 5).date)
+        state.guardStopped("Instagram", isPhoneLocked: true, now: at(11, 7))
+        #expect(state.signalTime(now: at(11, 7).date) == nil)
+        #expect(state.freeLeft(at: at(11, 9).date) == 180 * 60)
+    }
+
+    @Test func aLaterMorningIsShownTheEveningBefore() {
+        var state = newState()
+        state.setNight(Night(start: 1350, end: 540))
+        #expect(state.gate(at: at(10, 23)) == .bedtime(until: at(11, 9).date))
+        for hour in [13, 14, 15] { state.startPass(for: instagram, minutes: 1, now: at(10, hour)) }
+        #expect(state.gate(at: at(10, 16)) == .done(until: at(11, 9).date))
+        state.advance(to: at(11, 6, 30))
+        #expect(state.gate(at: at(11, 6, 30)) == .bedtime(until: at(11, 9).date))
+        state.settings.freeMinutes = 60
+        state.advance(to: at(11, 9))
+        guard case .free = state.gate(at: at(11, 9)) else { Issue.record("closed"); return }
+    }
+
+    /// Waking at 23:00 so far, and at 1:00 from now on.
+    @Test func anEarlyNightGivesNoSecondDay() {
+        var state = CoachState(now: at(10, 12))
+        state.setNight(Night(start: 900, end: 1380))
+        state.finishSetup(now: at(10, 12))
+        state.setNight(Night(start: 0, end: 60))
+        state.advance(to: at(10, 23))
+        _ = state.appOpened("Instagram", via: "test", now: at(10, 23))
+        state.appClosed("Instagram", now: at(10, 23, 59))
+        state.advance(to: at(11, 1))
+        #expect(state.freeLeft(at: at(11, 1).date) == 121 * 60)
+        state.advance(to: at(12, 1))
+        #expect(state.freeLeft(at: at(12, 1).date) == 180 * 60)
     }
 
     @Test func aFlightWestDoesNotCostADay() {

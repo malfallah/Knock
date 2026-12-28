@@ -5,11 +5,23 @@ import SwiftUI
 struct HomeScreen: View {
     let gate: Gate
     let now: Moment
-    let go: (RootScreen.Place) -> Void
+    private let goTo: (RootScreen.Place) -> Void
 
     private let store = CoachStore.shared
     private let door = Door.shared
     @State private var sensor = KnockSensor()
+
+    init(gate: Gate, now: Moment, go: @escaping (RootScreen.Place) -> Void) {
+        self.gate = gate
+        self.now = now
+        goTo = go
+    }
+
+    /// Whoever goes elsewhere is not knocking any more.
+    private func go(_ place: RootScreen.Place) {
+        sensor.stop()
+        goTo(place)
+    }
 
     var body: some View {
         if case .running(let pass) = gate { inside(pass) } else { outside }

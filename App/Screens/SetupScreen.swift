@@ -230,7 +230,8 @@ private struct StepPage<Top: View, Bottom: View>: View {
                 case .alarm: AlarmStep()
                 default: DoorStep()
                 }
-                Spacer(minLength: 0)
+                // There the whole screen listens.
+                if step != .knock { Spacer(minLength: 0) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 28)
@@ -320,13 +321,13 @@ private struct KnockStep: View {
                 .frame(height: 230)
                 .padding(.vertical, 18)
             KnockDots(count: hasLearned && sensor.count == 0 ? KnockDetector.needed : sensor.count)
-            Text(hasLearned ? "Got it. Knock again if you want to change it." : "No luck? Knock a little harder. You can always tap instead.")
+            Text(hasLearned ? "Got it. Knock again if you want to change it." : "No luck? Knock a little harder. There is always a button too.")
                 .foregroundStyle(Color.muted)
                 .multilineTextAlignment(.center)
                 .padding(.top, 18)
                 .accessibilityIdentifier("knock-note")
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onKnocks(sensor, learns: true) { strengths in
             store.change { $0.learnKnock(strengths) }
             Sounds.play(.yes)
