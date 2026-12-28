@@ -24,7 +24,7 @@ You get free time every day, and nobody bothers you while it lasts. When it is u
 
 <br>
 
-<a href="https://malfallah.github.io/Knock/demo/"><img src="docs/art/demo.webp" width="100%" alt="Someone writes: Just bored. Knox says: Not now. Then they write: Reply to my sister about dinner. Knox says: Go on, 4 minutes. A key turns, and the door opens."></a>
+<a href="https://malfallah.github.io/Knock/demo/"><img src="docs/art/demo.webp" width="100%" alt="Someone knocks three times and writes: Just bored. Knox says: Not now. Then they write: Reply to my sister about dinner. Knox says: Go on, 4 minutes. A key turns, and the door opens."></a>
 
 <br><br>
 
@@ -39,6 +39,12 @@ You get free time every day, and nobody bothers you while it lasts. When it is u
 | **A rest** | 15 minutes between two passes. |
 | **Emergency** | One pass of 5 minutes a day, no questions asked. |
 | **Bedtime** | Everything closes, even with free time left. |
+
+<br>
+
+## You really knock
+
+Three knocks with your knuckle on the screen, and Knox opens the talk. The touch and the motion sensor feel it together, so a soft tap or a walk does not count. Knock learns how strong you knock, and there is always a button for those who prefer to tap.
 
 <br>
 
@@ -92,7 +98,7 @@ flowchart LR
     A([You open an app]) --> B{Free time left?}
     B -- yes --> C([Go ahead])
     B -- no --> D[Knock comes to the front]
-    D --> E[You say what for]
+    D -- 3 knocks --> E[You say what for]
     E --> F[The model on your phone reads it]
     F --> G[The rules check it against the day]
     G -- yes --> H([The key turns])

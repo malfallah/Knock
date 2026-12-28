@@ -17,7 +17,7 @@ const buffers = {}
 function unlock() {
   if (audio) return audio.state === 'running' || audio.resume()
   audio = new (window.AudioContext || window.webkitAudioContext)()
-  for (const name of ['knock', 'yes', 'no', 'key', 'open', 'doubt']) {
+  for (const name of ['knock', 'rap', 'yes', 'no', 'key', 'open', 'doubt']) {
     buffers[name] = fetch(`../assets/${name}.wav`).then(r => r.arrayBuffer()).then(b => new Promise((yes, no) => audio.decodeAudioData(b, yes, no))).catch(() => null)
   }
 }
@@ -55,11 +55,11 @@ const screens = {
   home() {
     const g = gate(), dark = g.is === 'bedtime'
     if (g.is === 'running') return running(g)
-    const picture = { free: () => openKeyhole(g.left / state.free, growth()), open: () => knox('listening', { lock: 1 }), bedtime: () => knox('asleep', { tint: '#4A7A5F' }) }[g.is] || (() => knox('asleep'))
+    const picture = { free: () => openKeyhole(g.left / state.free, growth()), open: () => `<div class="rap" data-act="rap">${knox('listening', { lock: 1 })}</div>`, bedtime: () => knox('asleep', { tint: '#4A7A5F' }) }[g.is] || (() => knox('asleep'))
     const passes = plural(3 - state.passes.filter(p => !p.emergency).length, 'pass', 'passes')
     const [title, detail] = {
       free: () => [hours(Math.ceil(g.left)) + ' left', 'Your free time today. No need to knock.'],
-      open: () => [passes + ' left', `Your free time is used up. Up to ${plural(g.most, 'minute')}${passes === '1 pass' ? '' : ' each'}.`],
+      open: () => [passes + ' left', `Knock 3 times on ${safe(state.keeper)}. Up to ${plural(g.most, 'minute')}${passes === '1 pass' ? '' : ' each'}.`],
       waiting: () => ['Closed until ' + clock(g.until), `A short rest between passes. ${passes} left.`],
       done: () => ['Closed until ' + clock(g.until), 'That was enough for today.'],
       bedtime: () => ['Closed until ' + clock(g.until), `${safe(state.keeper)} is asleep. You should be too.`],
@@ -67,8 +67,8 @@ const screens = {
     const tree = button('See your tree', 'go:tree', 'soft')
     return page({
       dark, center: 1, top: link('Tree', 'go:tree') + link('Settings', 'go:settings'),
-      body: `<div class="grow"></div><div style="height:min(300px,38vh)">${picture()}</div><div class="grow"></div>${state.user ? `<p>Hi ${safe(state.user)}</p>` : ''}<h1>${title}</h1><p style="margin-bottom:10px">${detail}</p>`,
-      feet: g.is === 'open' ? button('Knock', 'knock') : g.is === 'free' ? tree : dark ? emergency('line') : emergency() + tree,
+      body: `<div class="grow"></div><div style="height:min(300px,38vh)">${picture()}</div>${g.is === 'open' ? '<div class="raps" aria-hidden="true"><i></i><i></i><i></i></div>' : ''}<div class="grow"></div>${state.user ? `<p>Hi ${safe(state.user)}</p>` : ''}<h1>${title}</h1><p style="margin-bottom:10px">${detail}</p>`,
+      feet: g.is === 'open' ? button('Or tap here', 'knock', 'soft').replace('<button', '<button aria-label="Knock"') : g.is === 'free' ? tree : dark ? emergency('line') : emergency() + tree,
     })
   },
   names: () => step('Who is who?', 'In the app, your name never leaves the phone. Here, it never leaves this page.', `
@@ -322,6 +322,7 @@ function jump(to) {
 }
 
 // MARK: Taps
+let raps = 0, pause
 const acts = {
   start() { play('knock'); go('names') },
   back() { changing ? (changing = false, go('done')) : go(STEPS[STEPS.indexOf(place) - 1] || 'welcome') },
@@ -338,7 +339,19 @@ const acts = {
   sounds() { state.sounds = !state.sounds; draw(true); play('knock') },
   goal(days) { goal = Number(days); draw(true) },
   plant() { state.tree = { goal, kept: 0 }; go('tree') },
-  knock() { if (!state.apps.length) return go('apps'); talk = { app: state.waiting && state.apps.includes(state.waiting) ? state.waiting : state.apps[0], turns: [] }; place = 'talk'; draw(); play('knock'); $('#say').focus() },
+  // In the app, the iPhone feels real knocks. A page is not told about them.
+  rap() {
+    clearTimeout(pause); raps++; play('rap')
+    document.querySelectorAll('.raps i').forEach((dot, i) => dot.classList.toggle('on', i < raps))
+    $('.rap').animate?.([{ transform: 'none' }, { transform: 'scale(.92)' }, { transform: 'scale(1.05)' }, { transform: 'none' }], 300)
+    pause = setTimeout(() => {
+      const isDone = raps >= 3
+      raps = 0
+      if (place !== 'home' || gate().is !== 'open') return
+      isDone ? acts.knock(true) : document.querySelectorAll('.raps i').forEach(dot => dot.classList.remove('on'))
+    }, raps >= 3 ? 300 : 1500)
+  },
+  knock(isKnocked) { if (!state.apps.length) return go('apps'); talk = { app: state.waiting && state.apps.includes(state.waiting) ? state.waiting : state.apps[0], turns: [] }; place = 'talk'; draw(); if (isKnocked !== true) play('knock'); $('#say').focus() },
   other() { talk.app = state.apps[(state.apps.indexOf(talk.app) + 1) % state.apps.length]; draw(true) },
   open,
   early() { state.passes.at(-1).end = state.now; go('home') },

@@ -9,6 +9,7 @@ struct HomeScreen: View {
 
     private let store = CoachStore.shared
     private let door = Door.shared
+    @State private var sensor = KnockSensor()
 
     var body: some View {
         if case .running(let pass) = gate { inside(pass) } else { outside }
@@ -25,6 +26,7 @@ struct HomeScreen: View {
             VStack(spacing: 0) {
                 Spacer(minLength: 8)
                 picture.frame(maxHeight: 330)
+                if isOpen { KnockDots(count: sensor.count).padding(.top, 14) }
                 Spacer(minLength: 20)
                 if !store.state.settings.userName.isEmpty {
                     Text("Hi \(store.state.settings.userName)").foregroundStyle(isNight ? .soft : Color.muted).padding(.bottom, 2)
@@ -33,8 +35,10 @@ struct HomeScreen: View {
                 if let problem { warning(problem) }
             }
             .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
             .padding(.horizontal, 28)
             .padding(.bottom, 12)
+            .onKnocks(sensor, isOn: isOpen, limit: store.state.settings.knockLimit) { _ in knock() }
         } bottom: {
             buttons
         }
@@ -51,7 +55,7 @@ struct HomeScreen: View {
             )
             .accessibilityElement()
             .accessibilityLabel("An open keyhole with sunny hills behind it")
-        case .open: Knox(showsLock: true)
+        case .open: Knox(showsLock: true).modifier(Knocked(count: sensor.count))
         case .bedtime: Knox(mood: .asleep, tint: .nightFrame)
         default: Knox(mood: .asleep)
         }
@@ -75,7 +79,13 @@ struct HomeScreen: View {
     private var buttons: some View {
         switch gate {
         case .open:
-            Button("Knock") { knock() }.buttonStyle(BigButton())
+            Button("Or tap here") {
+                Sounds.play(.knock)
+                knock()
+            }
+            .buttonStyle(BigButton(kind: .soft))
+            .accessibilityLabel("Knock")
+            .accessibilityInputLabels(["Knock", "Or tap here"])
         case .free:
             Button("See your tree") { go(.tree) }.buttonStyle(BigButton(kind: .soft))
         case .bedtime:
@@ -96,6 +106,10 @@ struct HomeScreen: View {
         }
     }
 
+    private var isOpen: Bool {
+        if case .open = gate { true } else { false }
+    }
+
     private var isNight: Bool {
         if case .bedtime = gate { true } else { false }
     }
@@ -112,7 +126,7 @@ struct HomeScreen: View {
     private var detail: String {
         switch gate {
         case .free: "Your free time today. No need to knock."
-        case .open(let most): "Your free time is used up. Up to \(count(most, "minute"))\(store.state.passesLeft == 1 ? "" : " each")."
+        case .open(let most): "Knock 3 times on the screen. Up to \(count(most, "minute"))\(store.state.passesLeft == 1 ? "" : " each")."
         case .waiting: "A short rest between passes. \(count(store.state.passesLeft, "pass", "passes")) left."
         case .done: "That was enough for today."
         case .bedtime: "\(store.state.settings.keeperName) is asleep. You should be too."

@@ -65,7 +65,7 @@ async function record(browser, temp, webp) {
   const base = `http://localhost:${server.address().port}`
   await page.goto(base)
   await page.setContent(`<base href="${base}/">` + style + `<div class="panel" style="width:960px;height:640px;border-radius:0">${hills('#FBE9C6', '<circle cx="640" cy="130" r="66" fill="#F2C879"/>', '#9DB98E', '#5F8A63')}
-    <div class="words" style="top:150px;left:56px;width:440px"><h2 style="font-size:54px">Say what for.<br>Knox decides.</h2><p>In your own words, on your phone, offline.</p></div><div class="phone" style="left:600px;top:22px;width:288px;height:597px"><iframe style="width:390px;height:836px;transform:scale(.693);transform-origin:0 0" src="demo/?start=used"></iframe></div></div>`)
+    <div class="words" style="top:150px;left:56px;width:440px"><h2 style="font-size:54px">Knock 3 times.<br>Say what for.</h2><p>Knox listens and decides, on your phone, offline.</p></div><div class="phone" style="left:600px;top:22px;width:288px;height:597px"><iframe style="width:390px;height:836px;transform:scale(.693);transform-origin:0 0" src="demo/?start=used"></iframe></div></div>`)
   const phone = page.frameLocator('iframe'), frame = () => page.frames()[1]
   await phone.getByText('3 passes left').waitFor()
   await frame().addStyleTag({ content: '#demo{display:none!important}' })
@@ -75,11 +75,12 @@ async function record(browser, temp, webp) {
   const camera = (async () => { while (isOn) { const at = Date.now(); const file = `${temp}/f${shots.length}.png`; await page.screenshot({ path: file }); shots.push([file, at]); await new Promise(next => setTimeout(next, Math.max(0, 66 - (Date.now() - at)))) } })()
   const rest = ms => page.waitForTimeout(ms)
   const say = async words => { await phone.locator('#say').pressSequentially(words, { delay: 45 }); await rest(250); await phone.locator('#say').press('Enter') }
+  const knock = async () => { for (let i = 0; i < 3; i++) { await phone.locator('.rap').click(); await rest(230) } await phone.locator('#say').waitFor() }
   await rest(900)
-  await phone.getByRole('button', { name: 'Knock', exact: true }).click(); await rest(900)
+  await knock(); await rest(900)
   await say('Just bored'); await phone.getByText('Boredom passes').waitFor(); await rest(1900)
   await phone.getByRole('button', { name: 'Close' }).click(); await rest(500)
-  await phone.getByRole('button', { name: 'Knock', exact: true }).click(); await rest(700)
+  await knock(); await rest(700)
   await say('Reply to my sister about dinner'); await phone.getByText('Reply, then come back').waitFor(); await rest(1500)
   await phone.getByRole('button', { name: 'Open the door' }).click(); await phone.getByText('4 minutes left').waitFor(); await rest(2000)
   isOn = false; await camera; server.close()

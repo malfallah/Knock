@@ -3,10 +3,10 @@ import SwiftUI
 
 /// The choices, one on each screen. The settings open the same screens later.
 enum SetupStep: Int, CaseIterable {
-    case welcome, names, apps, time, night, alarm, door, done
+    case welcome, names, knock, apps, time, night, alarm, door, done
 
     static let key = "setupStep"
-    static let numbered: [SetupStep] = [.names, .apps, .time, .night, .alarm, .door]
+    static let numbered: [SetupStep] = [.names, .knock, .apps, .time, .night, .alarm, .door]
 }
 
 /// What is typed or turned before it is saved.
@@ -151,6 +151,7 @@ struct SetupScreen: View {
                 Text("Tap anything to change it.").foregroundStyle(Color.muted).padding(.bottom, 14)
                 Card {
                     choice("Gatekeeper", state.settings.keeperName, .names)
+                    choice("Knock", state.settings.knockLimit == nil ? "Not learned" : "Learned", .knock)
                     choice("Apps", state.apps.map(\.name).formatted(), .apps)
                     choice("Free time", hours(state.settings.freeMinutes) + " a day", .time)
                     choice("Bedtime", state.settings.night.text, .night)
@@ -222,6 +223,7 @@ private struct StepPage<Top: View, Bottom: View>: View {
             VStack(alignment: .leading, spacing: 0) {
                 switch step {
                 case .names: NamesStep(draft: $draft)
+                case .knock: KnockStep()
                 case .apps: AppsStep()
                 case .time: TimeStep(minutes: $draft.minutes)
                 case .night: NightStep(night: $draft.night)
@@ -301,6 +303,35 @@ private struct NamesStep: View {
 
     private func limited(_ text: Binding<String>) -> Binding<String> {
         Binding { text.wrappedValue } set: { text.wrappedValue = String($0.prefix(Rules.nameLimit)) }
+    }
+}
+
+private struct KnockStep: View {
+    private let store = CoachStore.shared
+    @State private var sensor = KnockSensor()
+    @State private var hasLearned = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Title(text: "Knock 3 times", detail: "With your knuckle, here on the screen. I learn how strong you knock.")
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Knox(mood: hasLearned && sensor.count == 0 ? .yes : .listening, showsLock: true)
+                .modifier(Knocked(count: sensor.count))
+                .frame(height: 230)
+                .padding(.vertical, 18)
+            KnockDots(count: hasLearned && sensor.count == 0 ? KnockDetector.needed : sensor.count)
+            Text(hasLearned ? "Got it. Knock again if you want to change it." : "No luck? Knock a little harder. You can always tap instead.")
+                .foregroundStyle(Color.muted)
+                .multilineTextAlignment(.center)
+                .padding(.top, 18)
+                .accessibilityIdentifier("knock-note")
+        }
+        .frame(maxWidth: .infinity)
+        .onKnocks(sensor, learns: true) { strengths in
+            store.change { $0.learnKnock(strengths) }
+            Sounds.play(.yes)
+            withAnimation(.smooth) { hasLearned = true }
+        }
     }
 }
 

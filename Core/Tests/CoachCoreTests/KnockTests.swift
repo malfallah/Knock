@@ -1,0 +1,88 @@
+import Foundation
+import Testing
+@testable import CoachCore
+
+/// A phone in a hand: gravity, a little trembling, and jolts at the given times.
+private struct Phone {
+    var jolts: [(time: Double, strength: Double)] = []
+    var touches: [Double] = []
+    var shaking = 0.01
+
+    /// Plays everything at 100 Hz. Returns the strengths of the knocks.
+    func play(_ detector: inout KnockDetector, for seconds: Double = 4) -> [Double] {
+        var knocks: [Double] = [], waiting = touches.sorted()
+        for step in 0..<Int(seconds * 100) {
+            let time = Double(step) / 100
+            while let touch = waiting.first, touch <= time {
+                waiting.removeFirst()
+                if let knock = detector.touch(at: touch) { knocks.append(knock) }
+            }
+            var z = -0.8 + shaking * sin(time * 40)
+            // A knock rings for a few hundredths of a second.
+            for jolt in jolts where time >= jolt.time && time < jolt.time + 0.05 {
+                z += jolt.strength * (Int((time - jolt.time) * 100 + 0.5).isMultiple(of: 2) ? 1 : -0.6)
+            }
+            if let knock = detector.moved(x: 0.1, y: -0.6, z: z, at: time) { knocks.append(knock) }
+        }
+        return knocks
+    }
+}
+
+@Suite struct KnockTests {
+    private let times = [1.0, 1.4, 1.8]
+
+    @Test(arguments: [-0.04, 0, 0.03, 0.08]) func threeKnocksAreFelt(delay: Double) {
+        var detector = KnockDetector()
+        let knocks = Phone(jolts: times.map { ($0 + delay, 0.4) }, touches: times).play(&detector)
+        #expect(knocks.count == 3)
+        #expect(detector.count == 3)
+    }
+
+    @Test func softTapsAreNotKnocks() {
+        var detector = KnockDetector()
+        #expect(Phone(jolts: times.map { ($0, 0.03) }, touches: times).play(&detector).isEmpty)
+    }
+
+    @Test func aPhoneThatIsPutDownIsNotKnockedOn() {
+        var detector = KnockDetector()
+        #expect(Phone(jolts: times.map { ($0, 2) }, touches: [2.5]).play(&detector).isEmpty)
+    }
+
+    @Test func walkingAndTappingIsNotKnocking() {
+        var detector = KnockDetector()
+        #expect(Phone(touches: times, shaking: 0.25).play(&detector).isEmpty)
+    }
+
+    @Test func aBounceCountsOnce() {
+        var detector = KnockDetector()
+        let knocks = Phone(jolts: times.map { ($0, 0.4) }, touches: times + times.map { $0 + 0.05 }).play(&detector)
+        #expect(knocks.count == 3)
+    }
+
+    @Test func aLongPauseStartsAgain() {
+        var detector = KnockDetector()
+        _ = Phone(jolts: [(1, 0.4), (1.4, 0.4), (3, 0.4)], touches: [1, 1.4, 3]).play(&detector)
+        #expect(detector.count == 1)
+    }
+
+    @Test func theAppLearnsHowStrongYouKnock() throws {
+        var learning = KnockDetector(learns: true)
+        let gentle = Phone(jolts: times.map { ($0, 0.13) }, touches: times)
+        let strengths = gentle.play(&learning)
+        #expect(strengths.count == 3)
+        var state = freshState()
+        state.learnKnock(strengths)
+        let limit = try #require(state.settings.knockLimit)
+        var detector = KnockDetector(limit: limit)
+        #expect(gentle.play(&detector).count == 3)
+        state.learnKnock([1])
+        #expect(state.settings.knockLimit == limit, "one knock is not enough to learn from")
+        #expect(KnockDetector.limit(for: [9, 9, 9]) == 0.5, "nobody has to hit the phone")
+    }
+
+    @Test func everyKnockIsCountedOnlyOnce() {
+        var detector = KnockDetector(learns: true)
+        #expect(Phone(jolts: times.map { ($0, 1) }, touches: times).play(&detector).count == 3)
+        #expect(detector.count == 3)
+    }
+}

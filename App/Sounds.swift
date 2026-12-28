@@ -3,7 +3,7 @@ import AVFoundation
 /// Short sounds. Silent mode and the switch in the settings turn them off.
 @MainActor
 enum Sounds {
-    enum Name: String, CaseIterable { case knock, yes, no, key, open, doubt }
+    enum Name: String, CaseIterable { case knock, rap, yes, no, key, open, doubt }
 
     private static var players: [Name: AVAudioPlayer] = [:]
 

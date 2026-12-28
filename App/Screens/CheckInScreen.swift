@@ -64,7 +64,6 @@ struct CheckInScreen: View {
         .defaultScrollAnchor(.bottom)
         .onAppear {
             Gatekeeper.warmUp()
-            Sounds.play(.knock)
             isTyping = true
         }
         // Leaving takes the question back.

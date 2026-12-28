@@ -82,6 +82,11 @@ p { margin: 8px 0 0; color: var(--muted); text-wrap: pretty }
 @keyframes hop { 45% { transform: translateY(-24px) } }
 @keyframes pop { from { transform: scale(.1); opacity: 0 } }
 
+.rap { height: 100%; cursor: pointer; touch-action: manipulation; transform-origin: 50% 100% }
+.raps { display: flex; justify-content: center; gap: 12px; margin-top: 14px }
+.raps i { width: 13px; height: 13px; border-radius: 50%; background: #CBD8C0; transition: .2s cubic-bezier(.2, 1.6, .4, 1) }
+.raps i.on { background: #2F5D46; transform: scale(1.25) }
+
 /* The talk */
 .talk { gap: 10px }
 .face { height: min(176px, 24vh); transition: height .35s; margin-bottom: 4px }

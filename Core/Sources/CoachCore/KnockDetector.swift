@@ -1,0 +1,78 @@
+import Foundation
+
+/// Tells a knock from a tap. A knock does two things at the same moment: it
+/// touches the screen, and it jolts the phone. A soft tap does not jolt it, and
+/// a phone that is only moved is not touched.
+///
+/// Times are seconds since the phone was started, strengths are in g.
+public struct KnockDetector: Sendable {
+    public static let needed = 3
+    /// Before the app has learned how strong the person knocks.
+    public static let standardLimit = 0.15
+    /// Weaker than this is not a knock for anyone. Stronger is never asked for.
+    static let limits = 0.08...0.5
+    /// The sensor may feel a knock a little before or after the screen does.
+    static let before = 0.06
+    static let after = 0.12
+
+    public let limit: Double
+    /// Waits for the whole jolt, to know how strong it was.
+    public let learns: Bool
+    /// One knock can touch the screen twice.
+    let bounce: Double
+    /// A longer pause than this starts the counting again.
+    public let pause: Double
+    public private(set) var count = 0
+
+    private struct Jolt { let time, strength: Double }
+    private var jolts: [Jolt] = []
+    private var last: (x: Double, y: Double, z: Double)?
+    private var waitingTouch: Double?
+    private var lastKnock: Double?
+
+    public init(limit: Double = standardLimit, learns: Bool = false, bounce: Double = 0.09, pause: Double = 1.2) {
+        self.limit = learns ? Self.limits.lowerBound : limit
+        self.learns = learns
+        self.bounce = bounce
+        self.pause = pause
+    }
+
+    /// Half of the weakest knock, so a knock on a lazy day still counts.
+    public static func limit(for strengths: [Double]) -> Double? {
+        guard strengths.count >= needed, let weakest = strengths.min() else { return nil }
+        return min(max(weakest / 2, limits.lowerBound), limits.upperBound)
+    }
+
+    /// The screen was touched. Returns the strength if that completes a knock.
+    public mutating func touch(at time: Double) -> Double? {
+        if let lastKnock, time - lastKnock < bounce { return nil }
+        waitingTouch = time
+        return check(now: time)
+    }
+
+    /// What the motion sensor says, about 100 times a second. Only changes
+    /// matter, so gravity and the way the phone is held do not.
+    public mutating func moved(x: Double, y: Double, z: Double, at time: Double) -> Double? {
+        if let last {
+            let change = ((x - last.x) * (x - last.x) + (y - last.y) * (y - last.y) + (z - last.z) * (z - last.z)).squareRoot()
+            jolts.append(Jolt(time: time, strength: change))
+            jolts.removeAll { $0.time < time - 0.5 }
+        }
+        last = (x, y, z)
+        return check(now: time)
+    }
+
+    private mutating func check(now: Double) -> Double? {
+        guard let touch = waitingTouch else { return nil }
+        let isOver = now >= touch + Self.after
+        let strongest = jolts.filter { $0.time >= touch - Self.before && $0.time <= touch + Self.after }.map(\.strength).max() ?? 0
+        if strongest >= limit, isOver || !learns {
+            waitingTouch = nil
+            count = lastKnock.map { touch - $0 <= pause } == true ? count + 1 : 1
+            lastKnock = touch
+            return strongest
+        }
+        if isOver { waitingTouch = nil }
+        return nil
+    }
+}

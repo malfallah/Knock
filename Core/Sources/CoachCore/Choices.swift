@@ -5,6 +5,8 @@ public struct Choices: Codable, Equatable, Sendable {
     public internal(set) var userName = ""
     public internal(set) var keeperName = Rules.keeperNames[0]
     public var hasSounds = true
+    /// How strong a knock must be, once the app has learned it.
+    public internal(set) var knockLimit: Double?
     public internal(set) var night = Night.standard
     public internal(set) var freeMinutes = Rules.standardFreeMinutes
     /// Starts tomorrow.
@@ -50,6 +52,11 @@ extension CoachState {
     public mutating func setKeeperName(_ name: String) {
         let name = Choices.cleanName(name)
         settings.keeperName = name.isEmpty ? Rules.keeperNames[0] : name
+    }
+
+    /// Learns from three knocks how strong this person knocks.
+    public mutating func learnKnock(_ strengths: [Double]) {
+        settings.knockLimit = KnockDetector.limit(for: strengths) ?? settings.knockLimit
     }
 
     public mutating func setSounds(_ on: Bool) { settings.hasSounds = on }

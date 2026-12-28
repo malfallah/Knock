@@ -26,6 +26,12 @@ final class WalkThrough: XCTestCase {
         snap("02 names")
         app.buttons["Next"].tap()
 
+        expect("title", "Knock 3 times")
+        for _ in 0..<3 { app.windows.firstMatch.tap() }
+        expect("knock-note", "Got it. Knock again if you want to change it.")
+        snap("09 learn knock")
+        app.buttons["Next"].tap()
+
         expect("title", "Which apps need a door?")
         let field = app.textFields["Any app name"]
         field.tap()
@@ -88,7 +94,7 @@ final class WalkThrough: XCTestCase {
     func test2TalkAndPass() {
         launch(["COACH_READY": "used", "COACH_HOUR": "12", "COACH_SCRIPT": "1"])
         expect("title", "3 passes left")
-        expect("detail", "Your free time is used up. Up to 10 minutes each.")
+        expect("detail", "Knock 3 times on the screen. Up to 10 minutes each.")
         XCTAssertFalse(app.buttons["warning"].exists)
         snap("10 home closed")
         addMyGame()
@@ -126,7 +132,11 @@ final class WalkThrough: XCTestCase {
 
     func test3Doubt() {
         launch(["COACH_READY": "used", "COACH_HOUR": "12", "COACH_SCRIPT": "1"])
-        app.buttons["Knock"].tap()
+        expect("title", "3 passes left")
+        // A simulator has no motion sensor, so taps stand in for knocks.
+        for _ in 0..<2 { app.windows.firstMatch.tap() }
+        snap("17 two knocks")
+        app.windows.firstMatch.tap()
         say("Now it is for a party")
         expect("gatekeeper", "That sounds like a lie, Sam.")
         expect("reply", "What is it really for?")
@@ -261,7 +271,7 @@ final class WalkThrough: XCTestCase {
         XCTAssertEqual(app.buttons["Gatekeeper"].value as? String, "Future Self")
 
         for (row, title) in [
-            ("Bedtime", "When do you sleep?"), ("Apps", "Which apps need a door?"),
+            ("Knock", "Knock 3 times"), ("Bedtime", "When do you sleep?"), ("Apps", "Which apps need a door?"),
             ("Alarm", "Let it ring when time is up"), ("Door", "Hang the door"),
         ] {
             app.buttons[row].tap()

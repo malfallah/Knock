@@ -18,8 +18,8 @@ that app, its two shortcuts and its automations.
 
 ## 2. Go through the setup
 
-Open Knock. It asks one thing on each screen: names, apps, free time, bedtime,
-alarm and door. At the end you see all choices together and can change any of
+Open Knock. It asks one thing on each screen: names, your knock, apps, free
+time, bedtime, alarm and door. At the end you see all choices together and can change any of
 them.
 
 ## 3. Hang the door
@@ -62,6 +62,9 @@ These things can only be seen on a real iPhone.
 - [ ] **A pass ends:** the same should happen after a pass.
 - [ ] **Locked phone:** lock the phone inside an app for a few minutes. The free
       time should not go down.
+- [ ] **Your knock:** in **Settings > Knock**, knock 3 times with your knuckle. Then
+      try it on the first screen when your free time is used up. If soft taps count
+      too, or knocks do not, teach it again. Thick cases make knocks weaker.
 - [ ] **The gatekeeper:** turn on airplane mode, then **Settings > Check-up >
       Test the gatekeeper**. It tries 40 reasons and shows its score, and how many
       honest reasons it doubted.

@@ -27,6 +27,16 @@ at once, and can be taken back on the same day.
 | `UITests/` | A walk through every screen on a simulator. |
 | `site/` | The website and the demo. |
 
+## Knocking
+
+A knock touches the screen and jolts the phone at the same moment. `KnockDetector`
+in `Core` counts only what does both: a touch, and within a tenth of a second a sudden
+change in the motion sensor. Three knocks, with no pause longer than 1.2 seconds, open
+the talk. The setup learns from three knocks: half of the weakest is enough later.
+
+The sensor runs only while the gate is open and the first screen is shown. It needs no
+permission. A button does the same, also for VoiceOver.
+
 ## Who decides
 
 The model reads the reason and suggests an answer. The rules have the last word:
