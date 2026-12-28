@@ -34,7 +34,7 @@ You get free time every day. When it is used up, Knox asks what you want inside,
 
 | A yes | A doubt | An untruth | Your tree |
 |:-:|:-:|:-:|:-:|
-| ![Go on, Sam. 6 minutes.](docs/screens/yes.jpg) | ![That sounds like a lie, Sam.](docs/screens/doubt.jpg) | ![You said 1 minute, I saw 52 minutes](docs/screens/untrue.jpg) | ![4 of 7 days kept](docs/screens/tree.jpg) |
+| ![Go on, Sam. 6 minutes.](docs/screens/yes.jpg) | ![That sounds like a lie, Sam.](docs/screens/doubt.jpg) | ![You said 5 minutes, I saw 52 minutes](docs/screens/untrue.jpg) | ![4 of 7 days kept](docs/screens/tree.jpg) |
 
 ## Yours to set
 

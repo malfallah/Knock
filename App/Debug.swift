@@ -66,14 +66,15 @@ enum Switches {
     /// A gatekeeper that follows a script: the model does not run on a simulator.
     static func answer(to reason: String) -> Answer? {
         guard Switches["COACH_SCRIPT"] != nil else { return nil }
-        let words = reason.split(separator: " ", maxSplits: 1).map(String.init)
-        let reply = words.count > 1 ? words[1] : ""
-        return switch words.first {
-        case "allow": Answer(decision: .allow, minutes: 6, isRepeat: false, reply: reply)
-        case "deny": Answer(decision: .deny, minutes: 0, isRepeat: false, reply: reply)
-        case "doubt": Answer(decision: .deny, minutes: 0, isRepeat: false, reply: "", doubt: reply)
-        case "minutes": Answer(decision: .allow, minutes: 6, isRepeat: false, reply: "Fine.", claim: .minutesUsed(1))
-        default: Answer(decision: .ask, minutes: 0, isRepeat: false, reply: reply)
+        return switch reason {
+        case "Check something quick": Answer(decision: .ask, minutes: 0, isRepeat: false, reply: "Check what exactly?")
+        case "Just bored":
+            Answer(decision: .deny, minutes: 0, isRepeat: false, reply: "Boredom passes on its own. Try the window first.")
+        case "Now it is for a party":
+            Answer(decision: .deny, minutes: 0, isRepeat: false, reply: "", doubt: "First it was homework, now it is a party.")
+        case "I only used it for 5 minutes today":
+            Answer(decision: .allow, minutes: 6, isRepeat: false, reply: "Fine.", claim: .minutesUsed(5))
+        default: Answer(decision: .allow, minutes: 6, isRepeat: false, reply: "Reply, then come back.")
         }
     }
 }

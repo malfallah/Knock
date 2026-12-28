@@ -98,10 +98,10 @@ final class WalkThrough: XCTestCase {
         expect("gatekeeper", "What for, Sam?")
         sleep(1)
         snap("11 knock")
-        say("ask Checking what exactly?")
-        expect("gatekeeper", "Checking what exactly?")
+        say("Check something quick")
+        expect("gatekeeper", "Check what exactly?")
         snap("12 question")
-        say("allow Reply, then come back.")
+        say("Reply to my sister about dinner")
         expect("gatekeeper", "Go on, Sam. 6 minutes.")
         expect("reply", "Reply, then come back.")
         sleep(1)
@@ -127,34 +127,37 @@ final class WalkThrough: XCTestCase {
     func test3Doubt() {
         launch(["COACH_READY": "used", "COACH_HOUR": "12", "COACH_SCRIPT": "1"])
         app.buttons["Knock"].tap()
-        say("doubt First you said homework, now it is a party.")
+        say("Now it is for a party")
         expect("gatekeeper", "That sounds like a lie, Sam.")
         expect("reply", "What is it really for?")
-        XCTAssertTrue(app.staticTexts["Why I doubt it, First you said homework, now it is a party."].exists)
+        XCTAssertTrue(app.staticTexts["Why I doubt it, First it was homework, now it is a party."].exists)
         sleep(1)
         snap("20 doubt")
         // It says so only once, and a doubt alone does not close the door.
-        say("allow Reply, then come back.")
+        say("Reply to my sister about dinner")
         expect("gatekeeper", "Go on, Sam. 6 minutes.")
     }
 
     func test4Untrue() {
         launch(["COACH_READY": "used", "COACH_HOUR": "12", "COACH_SCRIPT": "1", "COACH_USED": "52"])
         app.buttons["Knock"].tap()
-        say("minutes I only used it for 1 minute today")
+        say("I only used it for 5 minutes today")
         expect("gatekeeper", "That's not true, Sam.")
-        XCTAssertTrue(app.staticTexts["You said, 1 minute"].exists)
+        XCTAssertTrue(app.staticTexts["You said, 5 minutes"].exists)
         XCTAssertTrue(app.staticTexts["I saw, 52 minutes today"].exists)
         sleep(1)
+        // iPhone sometimes covers its keyboard with a tip.
+        if app.buttons["Continue"].exists { app.buttons["Continue"].tap() }
+        sleep(1)
         snap("21 untrue")
-        say("allow Fine then.")
+        say("Reply to my sister about dinner")
         expect("gatekeeper", "Go on, Sam. 5 minutes.")
     }
 
     func test5DeniedAndNotInstalled() {
         launch(["COACH_READY": "used", "COACH_HOUR": "12", "COACH_SCRIPT": "1"])
         app.buttons["Knock"].tap()
-        say("deny Boredom passes on its own.")
+        say("Just bored")
         expect("gatekeeper", "Not now, Sam.")
         sleep(1)
         snap("22 no")
@@ -164,7 +167,7 @@ final class WalkThrough: XCTestCase {
 
         // The app is not installed, so the pass must be taken back.
         app.buttons["Knock"].tap()
-        say("allow Fine.")
+        say("Reply to my sister about dinner")
         expect("gatekeeper", "Go on, Sam. 6 minutes.")
         app.buttons["Open the door"].tap()
         let alert = app.alerts["Something went wrong"]
@@ -288,8 +291,8 @@ final class WalkThrough: XCTestCase {
         expect("title", "3 passes left")
         snap("50 large home")
         app.buttons["Knock"].tap()
-        say("ask Checking what exactly, and when are you done?")
-        expect("gatekeeper", "Checking what exactly, and when are you done?")
+        say("Check something quick")
+        expect("gatekeeper", "Check what exactly?")
         snap("51 large talk")
         app.buttons["Close"].tap()
         app.buttons["Settings"].tap()

@@ -41,15 +41,13 @@ struct CheckInScreen: View {
 
     private var chat: some View {
         Page {
-            Button("Close") { go(.home) }
-            Spacer()
-            appMenu
+            Button("Close") { go(.home) }.frame(maxWidth: .infinity, alignment: .leading)
+            // Above the keyboard there is little room, and the face must stay in view.
+            if isTyping { knox.frame(width: 80, height: 93) }
+            appMenu.frame(maxWidth: .infinity, alignment: .trailing)
         } content: {
             VStack(alignment: .leading, spacing: 10) {
-                Knox(mood: mood, badge: finding.map { $0.kind == .untrue ? .wrong : .unsure })
-                    .frame(height: isTyping ? 96 : 176)
-                    .frame(maxWidth: .infinity)
-                    .padding(.bottom, 6)
+                if !isTyping { knox.frame(height: 176).frame(maxWidth: .infinity).padding(.bottom, 6) }
                 ForEach(small) { line in bubble(line) }
                 if let finding { evidence(finding).transition(.offset(y: 14).combined(with: .opacity)) }
                 large
@@ -86,6 +84,10 @@ struct CheckInScreen: View {
     }
 
     // MARK: Parts
+
+    private var knox: some View {
+        Knox(mood: mood, badge: finding.map { $0.kind == .untrue ? .wrong : .unsure })
+    }
 
     private var name: String { store.state.settings.userName }
 

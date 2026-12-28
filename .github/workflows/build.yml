@@ -88,8 +88,10 @@ jobs:
           # Small copies as text, so the screens can be checked from the log alone.
           for f in shots/*.png; do
             [ -e "$f" ] || continue
-            sips -Z 1000 -s format jpeg -s formatOptions 60 "$f" --out small.jpg >/dev/null
-            echo "SHOT Knock/$(basename "$f") $(base64 -i small.jpg | tr -d '\n')"
+            sips -Z 1300 -s format jpeg -s formatOptions 75 "$f" --out small.jpg >/dev/null
+            # The log cuts very long lines.
+            base64 -i small.jpg | tr -d '\n' | fold -w 30000 | sed "s|^|SHOT Knock/$(basename "$f") |"
+            echo
           done
       - uses: actions/upload-artifact@v5
         if: always()
