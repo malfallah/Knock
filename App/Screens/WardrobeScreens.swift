@@ -245,7 +245,7 @@ private struct CostumeScreen: View {
     private var offer: String {
         let rank = costume.rank, missing = rank.price - store.state.coins
         if !store.state.has(rank) { return "\(rank.name) costumes open at level \(rank.level)." }
-        return missing > 0 ? "\(count(missing, "coin")) to go. Hard weeks pay double." : "You have enough for it."
+        return missing > 0 ? "\(count(missing, "coin")) to go. A good week brings you closer." : "You have enough for it."
     }
 
     private func buy() {

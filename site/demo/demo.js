@@ -4,7 +4,7 @@ const app = $('#app'), overlay = $('#overlay'), sheet = $('#sheet')
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 const wait = seconds => new Promise(done => setTimeout(done, seconds * 1000))
 const safe = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
-let place = 'welcome', talk = null, draft = {}, changing = false, inside = null, picked = 'lighter', isHard = false, shown = '', scrolled = 0, note = ''
+let place = 'welcome', talk = null, draft = {}, changing = false, inside = null, picked = 'fewer', isHard = false, shown = '', scrolled = 0, note = ''
 
 if (window.parent !== window) {
   document.body.classList.add('framed')
@@ -70,7 +70,7 @@ const screens = {
       done: () => ['Closed until ' + clock(g.until), 'That was enough for today.'],
       bedtime: () => ['Closed until ' + clock(g.until), `${safe(state.keeper)} is asleep. You should be too.`],
     }[g.is]()
-    const next = button(state.week && !state.week.isOver ? `${CHALLENGES[state.week.is].name}, ${state.week.days.filter(Boolean).length} of 7` : 'Start a challenge', 'go:challenge', 'soft')
+    const next = button(state.week && !state.week.isOver ? `${CHALLENGES[state.week.is][state.week.isHard ? 'more' : 'name']}, ${state.week.days.filter(Boolean).length} of 7` : 'Start a challenge', 'go:challenge', 'soft')
     return page({
       dark, center: 1, top: levels() + link('Settings', 'go:settings'),
       body: `${honor() ? `<p class="rank">${badge(honor())}</p>` : ''}<div class="grow"></div><div style="height:min(300px,38vh)">${picture()}</div>${g.is === 'open' ? '<div class="raps" aria-hidden="true"><i></i><i></i><i></i></div>' : ''}<div class="grow"></div>${state.user ? `<p>Hi ${safe(state.user)}</p>` : ''}<h1>${title}</h1><p style="margin-bottom:10px">${detail}</p>`,
@@ -114,14 +114,13 @@ const screens = {
   challenge() {
     const w = state.week && !state.week.isOver && state.week, top = link('Back', 'go:home') + levels()
     if (!w) return page({
-      top, body: `<div class="grow"></div><div style="height:min(130px,16vh)">${me()}</div><div class="grow"></div><h1>Pick your week</h1><p style="margin-bottom:12px">Every good day pays experience and coins. Less screen time pays more.</p>
-        <div class="mode">${[['Normal', false], ['Hard', true]].map(([name, is]) => `<button type="button" aria-label="${name}" aria-pressed="${isHard === is}" class="${isHard === is ? 'on' : ''}" data-act="mode:${is}">${name}${is ? ` <span>${coin}×2</span>` : ''}</button>`).join('')}</div>
-        <div class="picks">${Object.entries(CHALLENGES).map(([id, c]) => { const goal = nextGoal(isHard); return `<button type="button" class="${picked === id ? 'on' : ''}" aria-pressed="${picked === id}" data-act="pick:${id}"><b>${c.name}<small>${worth(id, goal)} XP · ${coin}${pay(id, goal, isHard)}</small></b>${c.rule(goal)}</button>` }).join('')}</div>`,
+      top, body: `<div class="grow"></div><div style="height:min(100px,12vh)">${me()}</div><div class="grow"></div><h1>Pick your week</h1><p style="margin-bottom:12px">This is what all seven days bring. Every good day pays a part of it.</p>
+        <div class="picks">${[false, true].flatMap(hard => ['fewer', 'evenings', 'lighter'].map(id => { const goal = nextGoal(hard), on = picked === id && isHard === hard; return `<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on}" data-act="pick:${id}:${hard}"><b>${CHALLENGES[id][hard ? 'more' : 'name']}<small>${worth(id, goal) * 10} XP · ${coin}${pay(id, goal, hard) * 10}</small></b>${CHALLENGES[id].rule(goal)}</button>` })).join('')}</div>`,
       feet: button('Start', 'begin'),
     })
     const good = isGood(w), last = w.days.length === 6
     const status = w.waits ? 'Today was used up already, so all seven days are still ahead.' : !good ? 'Today earns nothing.' + (last ? '' : ' Tomorrow is a new day.') : `${w.is === 'lighter' ? hours(Math.floor(usedToday())) + ' so far. ' : ''}Today is worth ${worth(w.is, w.goal)} XP and ${plural(pay(w.is, w.goal, w.isHard), 'coin')}.`
-    return page({ top, body: `<div class="grow"></div><div style="height:min(230px,30vh)">${me(w.waits || good ? 'yes' : 'listening')}</div><div class="grow"></div>${week(w.days, w.waits ? -1 : w.days.length)}<h1>${w.waits ? 'It starts tomorrow' : `Day ${w.days.length + 1} of 7`}</h1><p style="color:var(--ink)">${CHALLENGES[w.is].rule(w.goal)}.</p><p>${status}</p>` })
+    return page({ top, body: `<div class="grow"></div><div style="height:min(230px,30vh)">${me(w.waits || good ? 'yes' : 'listening')}</div><div class="grow"></div>${week(w.days, w.waits ? -1 : w.days.length)}<h1>${w.waits ? 'It starts tomorrow' : `Day ${w.days.length + 1} of 7`}</h1><p style="color:var(--ink)">${CHALLENGES[w.is].rule(w.goal)}.</p><p>${status}</p>`, feet: link('Leave this challenge', 'giveUp') })
   },
   result() {
     const w = state.week, good = w.days.filter(Boolean).length, isPerfect = good === 7
@@ -159,7 +158,7 @@ const screens = {
     const c = COSTUMES[shown], k = RANKS[c.rank], has = state.costumes.includes(shown), short = k.price - coins(), isLow = level() < k.level
     return page({
       top: link('Back', 'go:wardrobe') + `<span class="purse" aria-label="${plural(coins(), 'coin')}">${coin}${coins()}</span>`, center: 1,
-      body: `<div class="grow"></div><div class="cheer" style="height:min(300px,40vh)">${note === 'new' ? '<i></i>'.repeat(24) : ''}${knox(note === 'new' ? 'yes' : 'listening', { costume: shown })}</div><div class="grow"></div><p><span class="kind" style="background:${k.color}">${k.name}</span></p><h1>${c.name}</h1><p style="margin-bottom:10px">${has ? 'It is yours.' : isLow ? `${k.name} costumes open at level ${k.level}.` : short > 0 ? `${plural(short, 'coin')} to go. Hard weeks pay double.` : 'You have enough for it.'}</p>`,
+      body: `<div class="grow"></div><div class="cheer" style="height:min(300px,40vh)">${note === 'new' ? '<i></i>'.repeat(24) : ''}${knox(note === 'new' ? 'yes' : 'listening', { costume: shown })}</div><div class="grow"></div><p><span class="kind" style="background:${k.color}">${k.name}</span></p><h1>${c.name}</h1><p style="margin-bottom:10px">${has ? 'It is yours.' : isLow ? `${k.name} costumes open at level ${k.level}.` : short > 0 ? `${plural(short, 'coin')} to go. A good week brings you closer.` : 'You have enough for it.'}</p>`,
       feet: has ? button('Show it to a friend', 'go:card') + (state.costume === shown ? '' : button('Wear it', 'wear:costume:' + shown, 'soft')) : button(`Buy for <span class="purse">${coin}${k.price}</span>`, 'buy:' + shown, '', !canBuy(shown)).replace('<button', `<button aria-label="Buy for ${k.price} coins"`),
     })
   },
@@ -408,10 +407,11 @@ const acts = {
     try { navigator.share ? await navigator.share({ text }) : await navigator.clipboard.writeText(text); note = navigator.share ? '' : 'Copied. Send it to a friend.' } catch { note = '' }
     if (place === 'card') draw(true)
   },
-  mode(is) { isHard = is === 'true'; draw(true) },
+  giveUp() { dialog('Leave this challenge?', 'You keep what you earned so far. The big reward of the last day is gone.', button('Leave', 'gaveUp') + button('Stay', 'hush', 'soft')) },
+  gaveUp() { overlay.innerHTML = ''; state.week = null; go('challenge') },
   try(id) { shown = id; scrolled = $('.body').scrollTop; go('costume') },
   buy(id) { buy(id); play('key'); note = 'new'; draw(true); note = '' },
-  pick(id) { picked = id; draw(true) },
+  pick(what) { const [id, hard] = what.split(':'); picked = id; isHard = hard === 'true'; draw(true) },
   begin() { startWeek(picked, isHard); play('yes'); go('challenge') },
   seen(to) { state.week.isSeen = true; go(to) },
   wear(what) {

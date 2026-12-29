@@ -114,7 +114,7 @@ struct HomeScreen: View {
     }
 
     private var challenge: some View {
-        Button(store.state.runningWeek.map { "\($0.challenge.name), \($0.goodDays) of \(Rules.challengeDays)" } ?? "Start a challenge") {
+        Button(store.state.runningWeek.map { "\($0.challenge.name($0.isHard)), \($0.goodDays) of \(Rules.challengeDays)" } ?? "Start a challenge") {
             go(.challenge)
         }
         .buttonStyle(BigButton(kind: .soft))

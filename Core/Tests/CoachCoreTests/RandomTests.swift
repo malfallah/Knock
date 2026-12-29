@@ -68,6 +68,7 @@ private struct Dice: RandomNumberGenerator {
                 if let visit, visit.end <= time, visit.isOut != true { #expect(comes != isLocked) }
                 if isLocked, let signal = state.signal(now: time) { #expect(signal.isQuiet ? signal.end > time : signal.end >= time) }
             case 11: state.setFreeMinutes(.random(in: 1...33, using: &dice) * 15, now: time)
+            case 12 where Int.random(in: 0..<6, using: &dice) == 0: state.leaveWeek(now: now())
             case 12: state.startWeek(Challenge.allCases.randomElement(using: &dice)!, isHard: Bool.random(using: &dice), now: now())
             case 13:
                 state.seeResult()

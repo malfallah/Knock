@@ -33,9 +33,9 @@ function nextGoal(isHard) {
   return { minutes: Math.max(10, Math.floor(free * ((isMuch ? 70 : free > 60 ? 80 : 90) - (isHard ? 20 : 0)) / 100 / 5) * 5), passes: isHard ? 0 : 1, evening: (isMuch ? 120 : 60) + (isHard ? 60 : 0) }
 }
 const CHALLENGES = {
-  lighter: { name: 'Lighter week', rule: g => `At most ${hours(g.minutes)} a day in your apps` },
-  fewer: { name: 'Knock less', rule: g => g.passes ? 'At most 1 pass a day' : 'Only your free time, no passes' },
-  evenings: { name: 'Calm evenings', rule: g => `No app in the last ${g.evening === 60 ? 'hour' : hours(g.evening)} before bedtime` },
+  lighter: { name: 'Lighter week', more: 'Feather week', rule: g => `At most ${hours(g.minutes)} a day in your apps` },
+  fewer: { name: 'Knock less', more: 'No knocks', rule: g => g.passes ? 'At most 1 pass a day' : 'Only your free time, no passes' },
+  evenings: { name: 'Calm evenings', more: 'Long evenings', rule: g => `No app in the last ${g.evening === 60 ? 'hour' : hours(g.evening)} before bedtime` },
 }
 const usedToday = () => Object.values(state.visits).reduce((sum, v) => sum + v.minutes, 0)
 const isGood = ({ is, goal }) => !state.emergency && { lighter: () => usedToday() <= goal.minutes + 1, fewer: () => state.passes.length <= goal.passes, evenings: () => state.late >= goal.evening }[is]()

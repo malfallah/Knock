@@ -34,7 +34,7 @@ public struct Goal: Codable, Equatable, Sendable {
 public struct Week: Codable, Equatable, Sendable {
     public let challenge: Challenge
     public let goal: Goal
-    /// Asks for more and pays double.
+    /// Asks for more and pays double. The screens never call it hard, they show other challenges.
     public let isHard: Bool
     /// What it earned so far.
     public internal(set) var experience = 0
@@ -44,9 +44,11 @@ public struct Week: Codable, Equatable, Sendable {
     /// The last day that was judged. A day never counts twice, whatever the clock does.
     var lastDay: Int
     var isSeen: Bool?
+    /// Given up before the end.
+    var wasLeft: Bool?
 
     public var goodDays: Int { days.count(where: \.self) }
-    public var isOver: Bool { days.count >= Rules.challengeDays }
+    public var isOver: Bool { wasLeft == true || days.count >= Rules.challengeDays }
     public var isPerfect: Bool { goodDays >= Rules.challengeDays }
 }
 
@@ -224,6 +226,16 @@ extension CoachState {
     public var finishedWeek: Week? { week.flatMap { $0.isOver && $0.isSeen != true ? $0 : nil } }
     public var runningWeek: Week? { week.flatMap { $0.isOver ? nil : $0 } }
 
+    /// Ends the challenge early. What the days so far earned stays, only the extra
+    /// for a perfect week is gone.
+    public mutating func leaveWeek(now: Moment) {
+        advance(to: now)
+        guard runningWeek != nil else { return }
+        week?.wasLeft = true
+        week?.isSeen = true
+        note("Challenge left", now: now.date)
+    }
+
     public mutating func seeResult() { if week?.isOver == true { week?.isSeen = true } }
 
     /// What the next challenge would ask for.
@@ -240,6 +252,9 @@ extension CoachState {
     public func experience(for challenge: Challenge, goal: Goal) -> Int {
         Rules.experience(minutes: challenge == .lighter ? min(goal.minutes, settings.mostToday) : settings.mostToday)
     }
+
+    /// Good days that a perfect week is worth: the last one counts four times.
+    public static var fullWeek: Int { Rules.challengeDays + 3 }
 
     /// Coins for a good day of it.
     public func coins(for challenge: Challenge, goal: Goal, isHard: Bool) -> Int {

@@ -2,11 +2,12 @@ import CoachCore
 import SwiftUI
 
 extension Challenge {
-    var name: String {
+    /// The ones that ask for more have a name of their own.
+    func name(_ isHard: Bool) -> String {
         switch self {
-        case .lighter: "Lighter week"
-        case .fewer: "Knock less"
-        case .evenings: "Calm evenings"
+        case .lighter: isHard ? "Feather week" : "Lighter week"
+        case .fewer: isHard ? "No knocks" : "Knock less"
+        case .evenings: isHard ? "Long evenings" : "Calm evenings"
         }
     }
 
@@ -18,11 +19,11 @@ extension Challenge {
         }
     }
 
-    var symbol: String {
+    func symbol(_ isHard: Bool) -> String {
         switch self {
-        case .lighter: "hourglass"
-        case .fewer: "hand.raised.fill"
-        case .evenings: "moon.stars.fill"
+        case .lighter: isHard ? "wind" : "hourglass"
+        case .fewer: isHard ? "lock.fill" : "hand.raised.fill"
+        case .evenings: isHard ? "book.fill" : "moon.stars.fill"
         }
     }
 }
@@ -86,8 +87,9 @@ struct ChallengeScreen: View {
     let go: (RootScreen.Place) -> Void
 
     private let store = CoachStore.shared
-    @State private var picked = Challenge.lighter
+    @State private var picked = Challenge.fewer
     @State private var isHard = false
+    @State private var isLeaving = false
 
     var body: some View {
         Page {
@@ -103,7 +105,14 @@ struct ChallengeScreen: View {
         } bottom: {
             if store.state.runningWeek == nil {
                 Button("Start") { store.change { $0.startWeek(picked, isHard: isHard, now: Clock.now) } }.buttonStyle(BigButton())
+            } else {
+                Button("Leave this challenge") { isLeaving = true }.buttonStyle(LinkButton())
             }
+        }
+        .confirmationDialog("Leave this challenge?", isPresented: $isLeaving, titleVisibility: .visible) {
+            Button("Leave", role: .destructive) { store.change { $0.leaveWeek(now: Clock.now) } }
+        } message: {
+            Text("You keep what you earned so far. The big reward of the last day is gone.")
         }
         .sensoryFeedback(.selection, trigger: picked)
         .sensoryFeedback(.selection, trigger: isHard)
@@ -141,51 +150,31 @@ struct ChallengeScreen: View {
     @ViewBuilder
     private var choice: some View {
         Spacer(minLength: 0)
-        Knox().frame(maxHeight: 150).frame(maxWidth: .infinity)
+        Knox().frame(maxHeight: 110).frame(maxWidth: .infinity)
         Spacer(minLength: 0)
         title("Pick your week")
-        Text("Every good day pays experience and coins. Less screen time pays more.")
+        Text("This is what all seven days bring. Every good day pays a part of it.")
             .font(.lead)
             .foregroundStyle(Color.muted)
             .padding(.bottom, 6)
-        HStack(spacing: 4) {
-            mode("Normal", isOn: !isHard) { isHard = false }
-            mode("Hard", isOn: isHard) { isHard = true }
+        ForEach([false, true], id: \.self) { isHard in
+            ForEach([Challenge.fewer, .evenings, .lighter], id: \.self) { challenge in option(challenge, isHard) }
         }
-        .padding(4)
-        .background(Color.field, in: .capsule)
-        ForEach(Challenge.allCases, id: \.self) { challenge in option(challenge) }
     }
 
-    private func mode(_ name: String, isOn: Bool, choose: @escaping () -> Void) -> some View {
-        Button(action: choose) {
-            HStack(spacing: 6) {
-                Text(name).font(.label)
-                if name == "Hard" {
-                    Picture(pieces: Treasure.coin).frame(width: 19, height: 19)
-                    Text("×2").font(.small)
-                }
-            }
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .background(isOn ? Color.soft : .clear, in: .capsule)
-            .contentShape(.capsule)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(name)
-        .accessibilityHint(name == "Hard" ? "Asks for more and pays double" : "")
-        .accessibilityAddTraits(isOn ? .isSelected : [])
-    }
-
-    private func option(_ challenge: Challenge) -> some View {
-        let isOn = picked == challenge, goal = store.state.nextGoal(isHard: isHard)
-        let experience = store.state.experience(for: challenge, goal: goal)
-        let coins = store.state.coins(for: challenge, goal: goal, isHard: isHard)
-        return Button { picked = challenge } label: {
+    private func option(_ challenge: Challenge, _ isHard: Bool) -> some View {
+        let isOn = picked == challenge && self.isHard == isHard, goal = store.state.nextGoal(isHard: isHard)
+        let experience = store.state.experience(for: challenge, goal: goal) * CoachState.fullWeek
+        let coins = store.state.coins(for: challenge, goal: goal, isHard: isHard) * CoachState.fullWeek
+        return Button {
+            picked = challenge
+            self.isHard = isHard
+        } label: {
             HStack(spacing: 14) {
-                Image(systemName: challenge.symbol).imageScale(.large).frame(width: 30)
+                Image(systemName: challenge.symbol(isHard)).imageScale(.large).frame(width: 30)
                     .foregroundStyle(isOn ? Color.sun : .forest)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(challenge.name).font(.label)
+                    Text(challenge.name(isHard)).font(.label)
                     Text(challenge.rule(goal)).font(.small).opacity(0.85)
                 }
                 Spacer(minLength: 0)
@@ -205,8 +194,8 @@ struct ChallengeScreen: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(challenge.name)
-        .accessibilityValue("\(challenge.rule(goal)), \(experience) experience and \(count(coins, "coin")) a day")
+        .accessibilityLabel(challenge.name(isHard))
+        .accessibilityValue("\(challenge.rule(goal)), \(experience) experience and \(count(coins, "coin")) for all seven days")
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 

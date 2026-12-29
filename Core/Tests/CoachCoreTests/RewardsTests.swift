@@ -259,6 +259,23 @@ import Testing
         #expect(sorted == Costume.allCases)
     }
 
+    @Test func leavingKeepsWhatWasEarnedAndNoDayCountsTwice() {
+        var state = freshState()
+        state.settings.freeMinutes = 120
+        state.startWeek(.fewer, now: at(10, 12))
+        state.leaveWeek(now: at(13, 12))
+        #expect(state.experience == 60 && state.coins == 12)
+        #expect(state.runningWeek == nil && state.finishedWeek == nil)
+        #expect(state.visitors.isEmpty)
+        state.startWeek(.fewer, isHard: true, now: at(13, 13))
+        #expect(state.week?.days.isEmpty == true && state.countsToday)
+        state.advance(to: at(20, 12))
+        #expect(state.experience == 60 + 20 * CoachState.fullWeek)
+        #expect(state.finishedWeek?.coins == 8 * CoachState.fullWeek)
+        state.leaveWeek(now: at(20, 13))
+        #expect(state.finishedWeek != nil, "a finished one cannot be left")
+    }
+
     @Test func aHardWeekAsksForMoreAndPaysDouble() {
         for free in [60, 120, 420] {
             var easy = freshState()

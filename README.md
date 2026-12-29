@@ -64,7 +64,7 @@ Knox speaks up only when the numbers clearly differ. If the records have a gap, 
 
 <img src="docs/art/week.webp" width="100%" alt="Good weeks take you places. A path through the lands with costumes on the way, and a wardrobe with a ninja, a pirate, a superhero and more.">
 
-Less screen time earns more: half the time brings double the experience. The path brings coins and keys to new places behind the door. Coins buy 20 costumes for Knox, and the rare ones take high levels and hard weeks. Every tenth level is a title in bronze, silver, gold or diamond. None of it ever buys more time.
+Less screen time earns more: half the time brings double the experience. The path brings coins and keys to new places behind the door. Coins buy 20 costumes for Knox, and the rare ones take high levels and good weeks. Every tenth level is a title in bronze, silver, gold or diamond. None of it ever buys more time.
 
 <br><br>
 

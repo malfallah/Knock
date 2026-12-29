@@ -83,7 +83,11 @@ What it asks for depends on the free time. With more than 4 hours there is more 
 - Every 100 are a **level**. Levels are stops on a path that leads from the hills to the Moon.
 - Every fifth level is a **key** to the gate of the next place.
 - **Coins** come from levels (10, and 50 from the chest on every level that ends in 3 or 8) and
-  from good days: a fifth of their experience. A **hard** week asks for more and pays double coins.
+  from good days: a fifth of their experience. Each challenge has a
+  second one that asks for more and pays double. The app never calls anything hard or easy, it only
+  shows what all seven days bring.
+- One challenge at a time. It can be left at any time: what was earned stays, the extra for the last
+  day is gone. A challenge never changes the free time.
 - Coins buy **costumes** for Knox, and nothing else. There are 20 in five ranks: common (80 coins),
   rare (200, from level 10), epic (400, level 20), legendary (800, level 30) and mythic (1,500,
   level 40). Nothing here ever gives more time.
