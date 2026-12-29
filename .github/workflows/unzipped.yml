@@ -1,0 +1,28 @@
+# Offers the app of a Build run without a zip around it, so a phone can open it. Publishes nothing.
+name: Unzipped app
+on:
+  workflow_dispatch:
+    inputs:
+      run: { description: "Number of the Build run", required: true }
+permissions:
+  actions: read
+  contents: read
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ inputs.run }}
+    steps:
+      - run: |
+          gh run download "$RUN" -n Knock-ipa
+          unzip -tq Knock.ipa
+          unzip -p Knock.ipa Payload/Knock.app/Info.plist | python3 -c '
+          import plistlib, sys
+          d = plistlib.loads(sys.stdin.buffer.read())
+          print("APP", d["CFBundleIdentifier"], d["CFBundleShortVersionString"], d["CFBundleVersion"])'
+      - uses: actions/upload-artifact@v7
+        with:
+          path: Knock.ipa
+          archive: false
