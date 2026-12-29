@@ -194,6 +194,7 @@ final class WalkThrough: XCTestCase {
         snap("22 no")
         XCTAssertTrue(app.buttons["Emergency pass, 1 left"].exists)
         // A no does not end the talk.
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "the keyboard must stay for another try")
         say("Still bored")
         expect("gatekeeper", "Not now, Sam.")
         say("Reply to my sister about dinner")

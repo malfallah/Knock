@@ -251,11 +251,10 @@ struct CheckInScreen: View {
                 }
             }
             .buttonStyle(BigButton())
-        case .deny:
-            // Not the end: another try may be better.
-            EmergencyButton { go(.home) }
-            field
-        case nil, .ask:
+        case nil, .ask, .deny:
+            // A no is not the end: another try may be better. The field is the same
+            // one all the time, so the keyboard stays.
+            if case .deny = talk.outcome { EmergencyButton { go(.home) } }
             field
         }
     }
