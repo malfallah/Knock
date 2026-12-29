@@ -20,13 +20,14 @@ struct Drawing<Content: View>: View {
 
 func point(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
 
-/// A picture made of areas and discs, in a box of 100 by 100.
+/// A picture made of areas and discs.
 struct Picture: View {
     let pieces: [Piece]
+    var box = CGSize(width: 100, height: 100)
 
     var body: some View {
         Canvas { context, size in
-            context.scaleBy(x: size.width / 100, y: size.height / 100)
+            context.scaleBy(x: size.width / box.width, y: size.height / box.height)
             for piece in pieces {
                 let n = piece.numbers
                 var path = Path()

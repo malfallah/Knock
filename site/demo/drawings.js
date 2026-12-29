@@ -3,8 +3,9 @@
 const KEYHOLE = 'M120 22a80 80 0 0 1 46 145l26 66q4 13-10 13H58q-14 0-10-13l26-66A80 80 0 0 1 120 22z'
 const FOREST = '#2F5D46', INK = '#1F2A22', FIELD = '#FFFDF8', SAND = '#F2ECDF'
 
-function knox(mood = 'listening', { badge, lock, tint = FOREST, eye = FIELD, pupil = INK } = {}) {
+function knox(mood = 'listening', { badge, costume, lock, tint = FOREST, eye = FIELD, pupil = INK } = {}) {
   let eyes = '', lids = ''
+  const wear = COSTUMES[costume], layer = part => wear ? `<g transform="translate(0 -80)">${picture(wear[part])}</g>` : ''
   for (const side of [-1, 1]) {
     const x = 120 + side * 29
     if (mood === 'yes' || mood === 'asleep') {
@@ -15,7 +16,7 @@ function knox(mood = 'listening', { badge, lock, tint = FOREST, eye = FIELD, pup
     const [dx, dy] = { thinking: [6, -7], reading: [0, 8], no: [0, 3], doubt: [0, 3] }[mood] || [0, 0]
     eyes += `<circle cx="${x}" cy="96" r="20" fill="${eye}"/><g class="pupils"><circle cx="${x + dx}" cy="${96 + dy}" r="10" fill="${pupil}"/><circle cx="${x + dx + 3.5}" cy="${93 + dy}" r="3" fill="#fff"/></g>`
     if (mood === 'no' || (mood === 'doubt' && side < 0)) {
-      lids += `<path d="M${x - 23} 72h46v${side < 0 ? 22 : 14}l-46 ${side < 0 ? -8 : 8}z" fill="${tint}"/>`
+      lids += `<path d="M${x - 23} 72h46v${side < 0 ? 22 : 14}l-46 ${side < 0 ? -8 : 8}z" fill="${wear?.mask || tint}"/>`
     } else if (mood === 'doubt') {
       lids += `<path d="M130 66q19-13 38-1" fill="none" stroke="${eye}" stroke-width="6" stroke-linecap="round"/>`
     }
@@ -30,32 +31,69 @@ function knox(mood = 'listening', { badge, lock, tint = FOREST, eye = FIELD, pup
   const sleep = mood === 'asleep' ? `<g fill="${tint === FOREST ? '#9DB98E' : SAND}" font-weight="600"><text x="204" y="58" font-size="34">z</text><text x="226" y="32" font-size="24">z</text></g>` : ''
   return `<svg class="knox ${mood}" viewBox="0 0 240 280" role="img" aria-label="Knox, ${mood}">
     <ellipse class="shadow" cx="120" cy="268" rx="54" ry="6.5" fill="${INK}" opacity=".13"/>
-    <g class="all"><g class="sway"><path d="${KEYHOLE}" fill="${tint}"/>
+    <g class="all"><g class="sway">${layer('back')}<path d="${KEYHOLE}" fill="${tint}"/>${wear ? `<clipPath id="body"><path d="${KEYHOLE}"/></clipPath><g clip-path="url(#body)">${layer('suit')}</g>` : ''}
     <path d="M122 38a64 64 0 0 1 34 117" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="5" stroke-linecap="round"/>
     <g class="eyes">${eyes}</g>${lids}
     <path d="${mouth}" fill="none" stroke="${eye}" stroke-width="5.5" stroke-linecap="round"/>
-    ${lock ? '<circle cx="120" cy="192" r="9" fill="#16291F"/><path d="M116 194h8l4 24h-16z" fill="#16291F"/>' : ''}${mark}${sleep}</g></g></svg>`
+    ${layer('front')}${lock ? '<circle cx="120" cy="192" r="9" fill="#16291F"/><path d="M116 194h8l4 24h-16z" fill="#16291F"/>' : ''}${mark}${sleep}</g></g></svg>`
 }
 
 // Pictures are lists of shapes in a box of 100 by 100: [color, x, y, x, y, …] is an area, [color, x, y, radius] a disc.
 // App/Screens/Pictures.swift is made from them by docs/art/pictures.js.
 const windows = (x, y, columns, rows, dark = []) => Array.from({ length: columns * rows }, (_, i) => i).filter(i => !dark.includes(i))
   .map(i => { const a = x + i % columns * 7, b = y + Math.floor(i / columns) * 10; return ['#FBD98A', a, b, a + 4, b, a + 4, b + 5, a, b + 5] })
+const turn = (cx, cy, r, from, to, steps = 24) => Array.from({ length: steps + 1 }, (_, i) => { const a = (from + (to - from) * i / steps) * Math.PI / 180; return [+(cx + r * Math.cos(a)).toFixed(1), +(cy + r * Math.sin(a)).toFixed(1)] })
+const ring = (color, cx, cy, inner, outer, from = 0, to = 360, steps = 32) => [color, ...turn(cx, cy, outer, from, to, steps).flat(), ...turn(cx, cy, inner, from, to, steps).reverse().flat()]
+const oval = (color, cx, cy, rx, ry) => [color, ...turn(0, 0, 1, 0, 345, 23).flatMap((_, i) => { const a = i * 15 * Math.PI / 180; return [+(cx + rx * Math.cos(a)).toFixed(1), +(cy + ry * Math.sin(a)).toFixed(1)] })]
+/// Costumes in a box of 240 by 360 that starts 80 above Knox. `back` is behind the body, `suit` is cut to
+/// its shape and lies under the face, `front` is on top. `mask` is the color around the eyes.
+const flip = art => art.map(([color, ...n]) => n.length === 3 ? [color, 240 - n[0], n[1], n[2]] : [color, ...n.map((v, i) => i % 2 ? v : 240 - v)])
+const both = (...art) => [...art, ...flip(art)]
+const star = (color, x, y, s) => [color, ...Array.from({ length: 10 }, (_, i) => { const a = (i * 36 - 90) * Math.PI / 180, q = i % 2 ? s * .45 : s; return [+(x + q * Math.cos(a)).toFixed(1), +(y + q * Math.sin(a)).toFixed(1)] }).flat()]
+const body = color => [color, 30, 245, 210, 245, 210, 330, 30, 330]
+const cap = (color, to) => [color, 30, 90, 210, 90, 210, to, 30, to]
+const COSTUMES = {
+  explorer: { name: 'Explorer', level: 2, back: [], suit: [body('#E3C993'), ...both(['#8A6B3E', 30, 245, 98, 245, 92, 330, 30, 330], ['#6B4A35', 62, 284, 86, 284, 84, 306, 58, 306], ['#C9A66B', 60, 284, 86, 284, 85.5, 291, 59, 291])],
+    front: [['#C2603A', 80, 240, 120, 250, 160, 240, 152, 258, 120, 282, 88, 258], ['#F2C879', 120, 260, 5], oval('#A9803F', 120, 130, 98, 15), oval('#C9A66B', 120, 127, 98, 14), ['#C9A66B', ...turn(120, 118, 46, 180, 360).flat(), 166, 126, 120, 134, 74, 126], ['#6B4A35', 74, 112, 166, 112, 167, 126, 120, 134, 73, 126]] },
+  chef: { name: 'Chef', level: 4, back: [], suit: [body('#FFFDF8'), ['#E4DFD0', 118, 250, 122, 250, 122, 330, 118, 330], ...both(['#1F2A22', 102, 276, 4], ['#1F2A22', 100, 294, 4], ['#1F2A22', 98, 312, 4])],
+    front: [['#C2603A', 78, 240, 120, 250, 162, 240, 158, 256, 132, 262, 140, 280, 120, 268, 100, 280, 108, 262, 82, 256], ['#E4DFD0', 84, 76, 27], ['#E4DFD0', 156, 76, 27], ['#FFFDF8', 88, 72, 26], ['#FFFDF8', 152, 72, 26], ['#FFFDF8', 120, 58, 34], ['#FFFDF8', 80, 82, 160, 82, 164, 126, 120, 134, 76, 126], ['#E4DFD0', 77, 112, 163, 112, 164, 126, 120, 134, 76, 126]] },
+  ninja: { name: 'Ninja', level: 7, back: [['#C2603A', 192, 138, 236, 118, 232, 138, 196, 152], ['#9C4629', 192, 144, 234, 150, 222, 166, 194, 154]], suit: [cap('#2B2F3A', 148), ['#2B2F3A', 30, 206, 210, 206, 210, 330, 30, 330], ['#454B5C', 72, 245, 92, 245, 150, 330, 126, 330], ['#454B5C', 168, 245, 148, 245, 90, 330, 114, 330], ['#C2603A', 30, 288, 210, 288, 210, 302, 30, 302], ['#C2603A', 30, 134, 210, 134, 210, 149, 30, 149], ['#DDE1EC', 98, 131, 142, 131, 142, 152, 98, 152], ['#8D95AB', 120, 141.5, 6]], front: [] },
+  pirate: { name: 'Pirate', level: 9, back: [], suit: [body('#FFFDF8'), ...[256, 274, 292, 310].map(y => ['#C2603A', 30, y, 210, y, 210, y + 8, 30, y + 8]), ...both(['#2A3564', 30, 245, 94, 245, 84, 330, 30, 330], ['#F2C879', 90, 245, 95, 245, 85, 330, 80, 330], ['#F2C879', 78, 268, 3.5], ['#F2C879', 74, 286, 3.5]), ['#6B4A35', 30, 302, 210, 302, 210, 314, 30, 314], ['#F2C879', 108, 299, 132, 299, 132, 317, 108, 317], ['#6B4A35', 113, 304, 127, 304, 127, 312, 113, 312]],
+    front: [['#F2C879', 22, 136, 46, 92, 84, 76, 120, 62, 156, 76, 194, 92, 218, 136, 170, 122, 120, 117, 70, 122], ['#1F2A22', 28, 131, 50, 97, 86, 82, 120, 68, 154, 82, 190, 97, 212, 131, 170, 117, 120, 112, 70, 117], ['#FFFDF8', 120, 90, 11], ['#FFFDF8', 113, 96, 127, 96, 126, 106, 114, 106], ['#1F2A22', 116, 90, 2.6], ['#1F2A22', 124, 90, 2.6]] },
+  hero: { name: 'Superhero', level: 12, mask: '#16384C', back: [['#C2603A', 70, 236, 170, 236, 230, 332, 176, 324, 120, 336, 64, 324, 10, 332], ['#9C4629', 70, 236, 100, 240, 64, 324, 38, 328], ['#9C4629', 170, 236, 140, 240, 176, 324, 202, 328]],
+    suit: [cap('#2F7FA3', 146), ['#16384C', 30, 140, 90, 146, 120, 152, 150, 146, 210, 140, 210, 196, 150, 204, 120, 194, 90, 204, 30, 196], body('#2F7FA3'), ['#F2C879', 30, 304, 210, 304, 210, 315, 30, 315], ['#C2603A', 30, 315, 210, 315, 210, 330, 30, 330]],
+    front: [['#C2603A', 72, 238, 120, 248, 168, 238, 172, 250, 120, 260, 68, 250], ['#F2C879', 120, 254, 146, 262, 140, 286, 120, 300, 100, 286, 94, 262], ['#16384C', 120, 271, 7], ['#16384C', 117, 272, 123, 272, 127, 289, 113, 289]] },
+  knight: { name: 'Knight', level: 14, back: [['#C2603A', 116, 100, 106, 62, 132, 30, 172, 28, 204, 58, 210, 92, 186, 70, 160, 66, 140, 78, 134, 102]], suit: [body('#B4BACB'), ['#8D95AB', 30, 268, 120, 282, 210, 268, 210, 273, 120, 287, 30, 273], ['#8D95AB', 30, 296, 120, 310, 210, 296, 210, 301, 120, 315, 30, 301]],
+    front: [['#C9CDDA', ...turn(120, 182, 85, 205, 335, 30).flat(), 196, 152, 120, 142, 44, 152], ['#8D95AB', 40, 148, 120, 136, 200, 148, 201, 158, 120, 147, 39, 158], ['#DDE1EC', 114, 98, 126, 98, 126, 140, 114, 140], ...both(['#B4BACB', 36, 156, 52, 156, 60, 222, 76, 250, 58, 244, 40, 216], ['#8D95AB', 46, 172, 3], ['#8D95AB', 50, 204, 3]), ['#C2603A', 104, 256, 136, 256, 136, 280, 120, 294, 104, 280], ['#F2C879', 117, 259, 123, 259, 123, 287, 117, 287], ['#F2C879', 107, 267, 133, 267, 133, 273, 107, 273]] },
+  wizard: { name: 'Wizard', level: 17, back: [['#2A3564', 74, 240, 166, 240, 216, 332, 24, 332]], suit: [body('#3B4A86'), ['#2A3564', 104, 245, 136, 245, 148, 330, 92, 330], star('#FBE7AE', 76, 290, 7), star('#FBE7AE', 166, 276, 6), star('#FBE7AE', 170, 312, 7), star('#FBE7AE', 66, 316, 5)],
+    front: [['#F2C879', 74, 240, 120, 249, 166, 240, 170, 250, 120, 260, 70, 250], ['#E0AE55', 120, 272, 8], oval('#2A3564', 120, 130, 100, 15), ['#3B4A86', 72, 126, 96, 72, 108, 34, 138, 6, 134, 34, 146, 78, 168, 126, 120, 134], ['#2A3564', 134, 34, 146, 78, 168, 126, 140, 131, 130, 80, 124, 24, 138, 6], ['#F2C879', 74, 118, 120, 126, 166, 118, 169, 128, 120, 137, 71, 128], star('#FBE7AE', 104, 96, 9), star('#FBE7AE', 130, 60, 7), star('#FBE7AE', 146, 104, 6)] },
+  sorcerer: { name: 'Sorcerer', level: 19, back: [['#A8322B', 60, 256, 34, 236, 10, 160, 40, 176, 70, 236, 170, 236, 200, 176, 230, 160, 206, 236, 180, 256, 238, 330, 206, 326, 180, 340, 150, 330, 120, 342, 90, 330, 60, 340, 34, 326, 2, 330], ['#D25B45', 34, 232, 16, 168, 38, 180, 62, 236], ['#D25B45', 206, 232, 224, 168, 202, 180, 178, 236]],
+    suit: [body('#28406B'), ['#3D5C93', 74, 245, 98, 245, 150, 330, 122, 330], ['#1B2C4E', 166, 245, 142, 245, 96, 330, 122, 330], ['#6B4A35', 30, 296, 210, 296, 210, 310, 30, 310], ...both(['#C9473C', 30, 245, 82, 245, 72, 330, 30, 330], ['#F2C879', 80, 245, 85, 245, 75, 330, 70, 330])],
+    front: [...both(['#C9473C', 40, 214, 56, 224, 84, 246, 90, 258, 66, 252, 46, 236]), ['#E0AE55', 82, 248, 120, 258, 158, 248, 158, 252, 120, 262, 82, 252], ['#F2C879', 120, 266, 15], ['#8F6A24', 120, 266, 11], ['#8CE0B0', 120, 266, 7], ['#E0AE55', 105, 263, 135, 263, 135, 269, 105, 269], ['#8CE0B0', 120, 266, 5]] },
+  racer: { name: 'Lightning', level: 22, mask: '#F2B93B', back: [], suit: [cap('#F2B93B', 204), body('#F2B93B'), ...both(['#C2603A', 30, 245, 70, 245, 62, 330, 30, 330]), ['#1F2A22', 30, 306, 210, 306, 210, 315, 30, 315]],
+    front: [...both(['#C2603A', 44, 142, 8, 112, 28, 146, 10, 146, 40, 172]), ring('#1F2A22', 91, 176, 22, 30), ring('#1F2A22', 149, 176, 22, 30), ['#FFFDF8', 128, 248, 98, 278, 116, 278, 108, 302, 142, 268, 124, 268]] },
+  king: { name: 'King', level: 24, back: [['#8E2F3F', 70, 236, 170, 236, 232, 332, 8, 332], ['#FFFDF8', 6, 324, 234, 324, 238, 338, 2, 338], ...[24, 56, 88, 120, 152, 184, 216].map(x => ['#1F2A22', x, 331, 2.6])], suit: [body('#8E2F3F'), ['#FFFDF8', 104, 245, 136, 245, 142, 330, 98, 330], ...[276, 294, 312].map((y, i) => ['#1F2A22', i % 2 ? 127 : 113, y, 3])],
+    front: [['#FFFDF8', 70, 236, 120, 246, 170, 236, 184, 254, 150, 268, 120, 272, 90, 268, 56, 254], ...[[76, 252], [98, 259], [142, 259], [164, 252]].map(([x, y]) => ['#1F2A22', x, y, 3]), ['#F2C879', 120, 262, 8], ['#C2603A', 120, 262, 4], ['#E0AE55', 74, 126, 66, 74, 92, 98, 120, 60, 148, 98, 174, 74, 166, 126, 120, 135], ['#F2C879', 74, 114, 120, 122, 166, 114, 166, 126, 120, 135, 74, 126], ['#F2C879', 66, 72, 7], ['#F2C879', 120, 58, 8], ['#F2C879', 174, 72, 7], ['#C2603A', 120, 128, 5], ['#3F8F99', 94, 124, 4.5], ['#3F8F99', 146, 124, 4.5]] },
+  astronaut: { name: 'Astronaut', level: 30, back: [['#8D95AB', 40, 252, 200, 252, 212, 318, 28, 318], ['#B4BACB', 117, 66, 123, 66, 123, 92, 117, 92], ['#C2603A', 120, 62, 8]], suit: [body('#DDE1EC'), ...both(['#C2603A', 30, 306, 76, 306, 74, 315, 30, 315], ['#2A3564', 30, 318, 74, 318, 73, 324, 30, 324]), ['#8D95AB', 94, 280, 146, 280, 146, 312, 94, 312], ['#C2603A', 104, 290, 4.5], ['#F2C879', 120, 290, 4.5], ['#8CC29A', 136, 290, 4.5], ['#FFFDF8', 100, 300, 140, 300, 140, 306, 100, 306]],
+    front: [ring('#DDE1EC', 120, 182, 83, 99, 0, 360, 60), ring('#B4BACB', 120, 182, 83, 87, 0, 360, 60), ['#B4BACB', 14, 164, 24, 160, 24, 206, 14, 202], ['#B4BACB', 226, 164, 216, 160, 216, 206, 226, 202], ['#FFFDF8', 58, 256, 182, 256, 186, 272, 54, 272], ['#C2603A', 56, 262, 184, 262, 185, 267, 55, 267]] },
+}
+/// Earned on the way. The last one that was reached is worn.
+const TITLES = [[1, 'Newcomer'], [3, 'Door Opener'], [6, 'Calm Mind'], [8, 'Habit Breaker'], [11, 'Wave Rider'], [13, 'Time Saver'], [16, 'Trail Finder'], [18, 'Peak Climber'], [21, 'City Light'], [23, 'Focus Hero'], [26, 'Moonwalker'], [27, 'Star Gazer'], [28, 'Keeper of Time'], [29, 'Legend'], [30, 'Master of Time']]
 const PLACES = {
-  hills: { name: 'Sunny hills', price: 0, sky: '#FBE9C6', sun: '#F2C879', far: '#9DB98E', near: '#5F8A63', deep: '#2F5D46', art: [] },
-  seaside: { name: 'Seaside', price: 5, sky: '#FCE6CF', sun: '#F4A973', far: '#86C1C0', near: '#3F8F99', deep: '#23565F', art: [
+  hills: { name: 'Sunny hills', level: 1, sky: '#FBE9C6', sun: '#F2C879', far: '#9DB98E', near: '#5F8A63', deep: '#2F5D46', art: [] },
+  seaside: { name: 'Seaside', level: 5, sky: '#FCE6CF', sun: '#F4A973', far: '#86C1C0', near: '#3F8F99', deep: '#23565F', art: [
     ['#6B4A35', 49, 12, 52, 12, 52, 80, 49, 80], ['#FFFDF8', 55, 16, 88, 70, 55, 70], ['#F3D9BC', 46, 26, 46, 70, 20, 70], ['#C2603A', 52, 12, 66, 7, 52, 3],
     ['#C2603A', 12, 76, 92, 76, 80, 96, 24, 96], ['#9C4629', 16, 83, 88, 83, 80, 96, 24, 96]] },
-  snow: { name: 'Snowy peaks', price: 8, sky: '#DCE8F1', sun: '#F8E2B0', far: '#B7CBDC', near: '#86A6C0', deep: '#38566F', art: [
-    ['#7C93AB', 62, 34, 112, 104, 16, 104], ['#FFFDF8', 62, 34, 78, 56, 69, 53, 62, 62, 55, 53, 47, 57], ['#5F7890', 26, 8, 78, 104, -26, 104], ['#6E88A1', 26, 8, 30, 104, -26, 104],
-    ['#FFFDF8', 26, 8, 43, 39, 34, 35, 27, 46, 18, 35, 9, 39]] },
-  desert: { name: 'Desert', price: 8, sky: '#FBDDB0', sun: '#E98F55', far: '#E3AC72', near: '#C47E4C', deep: '#74402A', art: [
+  desert: { name: 'Desert', level: 10, sky: '#FBDDB0', sun: '#E98F55', far: '#E3AC72', near: '#C47E4C', deep: '#74402A', art: [
     ['#3F7356', 44, 22, 58, 22, 58, 100, 44, 100], ['#3F7356', 51, 22, 7], ['#3F7356', 26, 58, 48, 58, 48, 68, 26, 68], ['#3F7356', 21, 42, 31, 42, 31, 63, 21, 63], ['#3F7356', 26, 42, 5], ['#3F7356', 26, 63, 5],
     ['#3F7356', 54, 46, 75, 46, 75, 56, 54, 56], ['#3F7356', 70, 28, 80, 28, 80, 51, 70, 51], ['#3F7356', 75, 28, 5], ['#3F7356', 75, 51, 5], ['#5C9272', 47, 24, 50, 24, 50, 96, 47, 96], ['#E0718C', 51, 14, 5]] },
-  city: { name: 'City at night', price: 12, sky: '#2A3564', sun: '#FBE7AE', far: '#46548F', near: '#2F3B70', deep: '#1B2349', isNight: true, art: [
+  snow: { name: 'Snowy peaks', level: 15, sky: '#DCE8F1', sun: '#F8E2B0', far: '#B7CBDC', near: '#86A6C0', deep: '#38566F', art: [
+    ['#7C93AB', 62, 34, 112, 104, 16, 104], ['#FFFDF8', 62, 34, 78, 56, 69, 53, 62, 62, 55, 53, 47, 57], ['#5F7890', 26, 8, 78, 104, -26, 104], ['#6E88A1', 26, 8, 30, 104, -26, 104],
+    ['#FFFDF8', 26, 8, 43, 39, 34, 35, 27, 46, 18, 35, 9, 39]] },
+  city: { name: 'City at night', level: 20, sky: '#2A3564', sun: '#FBE7AE', far: '#46548F', near: '#2F3B70', deep: '#1B2349', isNight: true, art: [
     ['#1B2349', -8, 52, 20, 52, 20, 104, -8, 104], ['#222C59', 22, 14, 50, 14, 50, 104, 22, 104], ['#222C59', 35, 0, 37, 0, 37, 14, 35, 14], ['#1B2349', 52, 38, 80, 38, 80, 104, 52, 104], ['#222C59', 82, 60, 106, 60, 106, 104, 82, 104],
     ...windows(-3, 59, 3, 3, [1, 5]), ...windows(27, 21, 3, 6, [0, 4, 8, 9, 14]), ...windows(57, 45, 3, 4, [2, 3, 7]), ...windows(87, 67, 2, 2, [1])] },
-  moon: { name: 'The Moon', price: 15, sky: '#171B30', sun: '#6DAFD4', land: '#8CC29A', far: '#B1B3C0', near: '#838698', deep: '#3D4053', isNight: true, art: [
+  moon: { name: 'The Moon', level: 25, sky: '#171B30', sun: '#6DAFD4', land: '#8CC29A', far: '#B1B3C0', near: '#838698', deep: '#3D4053', isNight: true, art: [
     ['#C2603A', 34, 62, 18, 88, 34, 84], ['#C2603A', 62, 62, 78, 88, 62, 84], ['#F2C879', 40, 88, 56, 88, 48, 104], ['#FFFDF8', 48, 8, 58, 26, 63, 48, 62, 88, 34, 88, 33, 48, 38, 26], ['#C2603A', 48, 8, 58, 26, 38, 26], ['#2A3564', 48, 48, 9], ['#86C1C0', 48, 48, 6]] },
 }
 const VISITORS = [
@@ -85,8 +123,36 @@ function openKeyhole(sun, { tint = FOREST, ...view } = {}) {
   return `<svg class="knox" viewBox="0 0 240 280" role="img" aria-label="An open keyhole with ${PLACES[view.place || 'hills'].name} behind it"><defs><clipPath id="${id}"><path d="${KEYHOLE}"/></clipPath></defs>
     <g clip-path="url(#${id})">${scenery(240, 280, sun, { x: .27, ...view })}</g><path d="${KEYHOLE}" fill="none" stroke="${tint}" stroke-width="11" stroke-linejoin="round"/></svg>`
 }
-const COATS = { forest: FOREST, clay: '#8F4630', ocean: '#285C78', plum: '#6A3F62' }
 
 const KEY = '<rect x="-4" y="-6" width="64" height="12" rx="5" fill="#E0AE55"/><path d="M36 4h9v15h-9zM50 4h9v11h-9z" fill="#E0AE55"/><circle cx="-22" cy="0" r="18.5" fill="none" stroke="#F2C879" stroke-width="13"/>'
 const MOON = '<svg viewBox="0 0 250 160" height="140" style="margin:16px auto" aria-hidden="true"><path d="M15 140A110 110 0 0 1 235 140" stroke="#4A7A5F" stroke-width="10" fill="none" stroke-linecap="round"/><circle cx="15" cy="140" r="13" fill="#F2C879"/><circle cx="235" cy="140" r="13" fill="#F2C879"/><path d="M118 66a34 34 0 1 0 38 46a30 30 0 0 1-38-46z" fill="#F2C879"/><g fill="#F2ECDF"><circle cx="74" cy="84" r="2.5"/><circle cx="182" cy="76" r="2.5"/><circle cx="168" cy="124" r="2.5"/></g></svg>'
 const BELL = '<svg viewBox="0 0 170 170" height="150" style="margin:18px auto" aria-hidden="true"><circle cx="85" cy="92" r="58" fill="#FFFDF8" stroke="#2F5D46" stroke-width="9"/><path d="M85 60v34l22 14" stroke="#2F5D46" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M22 52a34 34 0 0 1 30-28M148 52a34 34 0 0 0-30-28" stroke="#F2C879" stroke-width="11" fill="none" stroke-linecap="round"/></svg>'
+
+/// The path from the hills to the Moon. Drawn 360 wide, with 96 for every level.
+const TRAIL = { end: 30, step: 96, x: t => 180 + 78 * Math.sin(t * 1.15), top: 100, y: t => 100 + (30 - t + .5) * 96 }
+const nested = (svg, x, y, w, more = '') => svg.replace('<svg ', `<svg x="${x}" y="${y}" width="${w}" height="${w * 280 / 240}" ${more} `)
+function trail(level, costume) {
+  const { end, step, x, y } = TRAIL, height = TRAIL.top + end * step, all = Object.entries(PLACES)
+  const line = to => 'M' + Array.from({ length: Math.round((to - .4) * 12) + 1 }, (_, i) => { const t = Math.min(to, .4 + i / 12); return `${x(t).toFixed(1)} ${y(t).toFixed(1)}` }).join('L')
+  const lands = all.map(([, p], i) => {
+    const top = i === 5 ? -50 : y(i * 5 + 5) - 44, low = i ? y(i * 5) - 44 : height
+    const edge = i === 5 ? '' : `Q90 ${top - 34} 180 ${top}T360 ${top}`
+    const at = i * 5 + 2.5, side = x(at) > 180 ? 14 : 276
+    return { i, svg: `<path d="M0 ${top}${edge || 'H360'}V${low + 60}H0z" fill="${i === 5 ? p.deep : p.far}"/>${p.isNight ? STARS.map(([a, b], k) => `<circle cx="${a * 360}" cy="${top + 70 + b * 1000}" r="${k % 2 ? 1.6 : 2.6}" fill="#FBE7AE"/>`).join('') : ''}
+      <g transform="translate(${side} ${y(at) - 35}) scale(.7)">${picture(i ? p.art : VISITORS[0].art)}</g>` }
+  }).reverse().map(l => l.svg).join('')
+  const stops = Array.from({ length: end }, (_, k) => {
+    const n = k + 1, isIn = n <= level, X = x(n), Y = y(n), left = X > 180, dark = n >= 20
+    const suit = Object.entries(COSTUMES).find(([, c]) => c.level === n), title = TITLES.find(([l]) => l === n), gate = all.find(([, p]) => p.level === n && n > 1)
+    const words = [suit?.[1].name, gate?.[1].name, title && `“${title[1]}”`].filter(Boolean)
+    const label = `<g font-family="inherit" fill="${dark ? '#FFFDF8' : INK}" text-anchor="${left ? 'end' : 'start'}" opacity="${isIn ? 1 : .75}">${words.map((w, i) => `<text x="${X + (left ? -44 : 44)}" y="${Y + 5 + (i - (words.length - 1) / 2) * 21}" font-size="16" font-weight="${title && i === words.length - 1 ? 400 : 600}">${w}</text>`).join('')}</g>`
+    const stone = `<ellipse cx="${X}" cy="${Y + 5}" rx="25" ry="20" fill="${INK}" opacity=".16"/><ellipse cx="${X}" cy="${Y}" rx="25" ry="20" fill="${isIn ? '#F2C879' : '#FFFDF8'}"/>`
+    const thing = n === level ? '' : suit ? nested(knox('listening', { costume: suit[0] }), X - 27, Y - 58, 54, `opacity="${isIn ? 1 : .55}"`)
+      : gate ? `<g transform="translate(${X - 4} ${Y}) scale(.42)" opacity="${isIn ? 1 : .8}"><rect x="-4" y="-6" width="64" height="12" rx="5" fill="#A87A28"/><path d="M36 4h9v15h-9zM50 4h9v11h-9z" fill="#A87A28"/><circle cx="-22" r="18.5" fill="none" stroke="#A87A28" stroke-width="13"/></g>`
+      : `<text x="${X}" y="${Y + 6}" font-size="17" font-weight="600" text-anchor="middle" fill="${INK}">${n}</text>`
+    return stone + thing + label
+  }).reverse().join('')
+  return `<svg class="trail" viewBox="0 0 360 ${height}" role="img" aria-label="The path. You are on level ${level}"><g>${lands}</g>
+    <path d="${line(end)}" fill="none" stroke="#FFFDF8" stroke-opacity=".5" stroke-width="15" stroke-linecap="round" stroke-dasharray="1 24"/><path id="walked" d="" fill="none" stroke="#FFFDF8" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>${stops}
+    <g id="walker">${nested(knox('yes', { costume }), -33, -71, 66)}</g></svg>`
+}

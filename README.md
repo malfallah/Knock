@@ -62,9 +62,9 @@ Knox speaks up only when the numbers clearly differ. If the records have a gap, 
 
 <br>
 
-<img src="docs/art/week.webp" width="100%" alt="Good weeks take you places. A challenge on day 5 of 7, and places to open with keys: a seaside, snowy peaks, a desert, a city at night and the Moon.">
+<img src="docs/art/week.webp" width="100%" alt="Good weeks take you places. A path through the lands with costumes and titles on the way, and a wardrobe with a ninja, a pirate, a superhero and more.">
 
-Less screen time earns more: half the time brings double the experience. Every level is 5 keys, and a perfect week brings a visitor to your sky. Keys never buy more time.
+Less screen time earns more: half the time brings double the experience. Every level brings something: a costume for Knox, a title for you, or the key to a new place behind the door. It never buys more time.
 
 <br><br>
 

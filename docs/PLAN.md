@@ -80,8 +80,10 @@ What it asks for depends on the free time. With more than 4 hours there is more 
   not used. A lost day earns nothing, and the week goes on.
 - **Experience** for a good day is 2400 divided by the minutes that are allowed, from 5 to 40.
   Half the screen time earns double. The last day of a perfect week counts four times.
-- Every 100 are a **level**, and every level brings 5 **keys**.
-- Keys open places behind the door and colors for Knox. They never buy time.
+- Every 100 are a **level**. Levels are stops on a path that leads from the hills to the Moon.
+- Every fifth level is a **key** to the gate of the next place. On the others Knox gets a
+  **costume** or you get a **title**, up to level 30. Nothing on the path ever gives more time.
+- Costumes and places are chosen in the wardrobe. What is there follows from the level alone.
 - Each of the first three perfect weeks brings a visitor that stays in the sky.
 
 There is no server, so levels are compared by sending them to a friend.

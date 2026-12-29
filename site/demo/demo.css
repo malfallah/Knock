@@ -134,11 +134,14 @@ p { margin: 8px 0 0; color: var(--muted); text-wrap: pretty }
 .level i i { display: block; height: 100%; border-radius: 6px; background: var(--sun) }
 .week { display: grid; width: 100%; grid-template-columns: repeat(7, minmax(0, 34px)); justify-content: space-between; margin-bottom: 14px }
 .week svg { width: 100%; overflow: visible }
-.gold { display: inline-block; width: 30px; height: 14px; margin-right: 6px; vertical-align: -1px }
+.map { margin: 0 -28px; background: #3D4053 }
+.trail { display: block; width: 100%; height: auto; font-family: inherit }
+.trail .knox { overflow: visible }
+.trail .knox * { animation: none }
+.new::after { content: ""; display: inline-block; width: 9px; height: 9px; margin-left: 6px; border-radius: 5px; background: var(--alert); vertical-align: 2px }
 .things { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 12px; margin: 16px 0 18px }
-.things.four { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 8px }
 .things button { padding: 0; font-size: 14px }
-.things .knox { display: block; width: 100%; height: auto }
+.things .knox { display: block; width: 86%; height: auto; margin: 18px auto 2px; overflow: visible }
 .things .knox * { animation: none }
 .things b { display: block; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .things small { display: block; min-height: 20px; font-size: 14px }

@@ -303,7 +303,7 @@ private func visit(_ state: inout CoachState, _ app: String, _ now: Moment) -> B
         #expect(throws: (any Error).self) { try JSONDecoder().decode(CoachState.self, from: old) }
         let state = try #require(CoachState(firstVersion: old, now: at(10, 12)))
         #expect(state.apps.map(\.name) == ["My Game"])
-        #expect(state.keys == 10)
+        #expect(state.level == 3)
         #expect(!state.isSetUp)
         #expect(CoachState(firstVersion: Data("{}".utf8), now: at(10, 12)) == nil)
     }

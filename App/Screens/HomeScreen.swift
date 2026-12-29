@@ -31,8 +31,14 @@ struct HomeScreen: View {
 
     private var outside: some View {
         Page(background: isNight ? .night : .sand, ink: isNight ? .sand : .ink) {
-            Button { go(.places) } label: { Text("Level \(store.state.level)") }
-                .accessibilityHint("Shows your keys and what they open")
+            Button { go(.path) } label: {
+                HStack(spacing: 6) {
+                    Text("Level \(store.state.level)")
+                    if store.state.seenLevel < store.state.level { Circle().fill(Color.alert).frame(width: 9, height: 9) }
+                }
+            }
+            .accessibilityLabel("Level \(store.state.level)")
+            .accessibilityHint("Shows the path")
             Spacer()
             Button("Settings") { go(.settings) }
         } content: {
@@ -42,7 +48,7 @@ struct HomeScreen: View {
                 if isOpen { KnockDots(count: sensor.count).padding(.top, 14) }
                 Spacer(minLength: 20)
                 if !store.state.settings.userName.isEmpty {
-                    Text("Hi \(store.state.settings.userName)").foregroundStyle(isNight ? .soft : Color.muted).padding(.bottom, 2)
+                    Text("Hi \(store.state.settings.userName)" + (store.state.level > 2 ? " · \(store.state.title.name)" : "")).foregroundStyle(isNight ? .soft : Color.muted).padding(.bottom, 2)
                 }
                 headline(title, detail, color: isNight ? .soft : .muted)
                 if let problem { warning(problem) }

@@ -1,18 +1,6 @@
 import CoachCore
 import SwiftUI
 
-/// How many keys there are, with a small gold key.
-struct KeyCount: View {
-    let number: Int
-
-    var body: some View {
-        HStack(spacing: 7) {
-            Key().scaleEffect(0.22).frame(width: 29, height: 14)
-            Text("\(number)").contentTransition(.numericText())
-        }
-    }
-}
-
 extension Challenge {
     var name: String {
         switch self {
@@ -47,7 +35,7 @@ struct LevelBar: View {
         let done = store.state.levelProgress
         VStack(spacing: 6) {
             HStack {
-                Text("Level \(store.state.level)").font(.label)
+                Text("Level \(store.state.level)").font(.label).accessibilityIdentifier("level")
                 Spacer()
                 Text("\(done) of \(Rules.levelSize) XP").foregroundStyle(Color.muted).contentTransition(.numericText())
             }
@@ -60,8 +48,6 @@ struct LevelBar: View {
             }
             .frame(height: 12)
         }
-        .accessibilityElement()
-        .accessibilityLabel("Level \(store.state.level), \(done) of \(Rules.levelSize) experience")
     }
 }
 
@@ -77,12 +63,12 @@ struct WeekRow: View {
                 let isGood = i < days.count && days[i]
                 ZStack {
                     if isGood {
-                        Keyhole().fill(CoachStore.shared.state.coat.color)
+                        Keyhole().fill(Color.forest)
                         Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.white).offset(y: -5)
                     } else {
                         Keyhole().fill(i < days.count ? Color.ink.opacity(0.12) : Color.field)
                         if i == today {
-                            Keyhole().stroke(CoachStore.shared.state.coat.color, style: StrokeStyle(lineWidth: 3, lineJoin: .round))
+                            Keyhole().stroke(Color.forest, style: StrokeStyle(lineWidth: 3, lineJoin: .round))
                         }
                     }
                 }
@@ -106,7 +92,7 @@ struct ChallengeScreen: View {
         Page {
             Button("Back") { go(.home) }.buttonStyle(LinkButton(color: .ink))
             Spacer()
-            Button("Level \(store.state.level)") { go(.places) }.buttonStyle(LinkButton())
+            Button("Level \(store.state.level)") { go(.path) }.buttonStyle(LinkButton())
         } content: {
             VStack(alignment: .leading, spacing: 8) {
                 if let week = store.state.runningWeek { running(week) } else { choice }
@@ -155,7 +141,7 @@ struct ChallengeScreen: View {
         Knox().frame(maxHeight: 170).frame(maxWidth: .infinity)
         Spacer(minLength: 0)
         title("Pick your week")
-        Text("Good days earn experience, and less screen time earns more. Every level is \(Rules.levelKeys) keys.")
+        Text("Good days earn experience, and less screen time earns more. Every level brings something.")
             .font(.lead)
             .foregroundStyle(Color.muted)
             .padding(.bottom, 8)
@@ -227,7 +213,7 @@ struct ResultScreen: View {
             .padding(.horizontal, 28)
             .padding(.bottom, 12)
         } bottom: {
-            Button("Use your keys") { leave(to: .places) }.buttonStyle(BigButton())
+            Button("Walk the path") { leave(to: .path) }.buttonStyle(BigButton())
             Button("Next challenge") { leave(to: .challenge) }.buttonStyle(BigButton(kind: .soft))
         }
         .onAppear { withAnimation(reduceMotion ? nil : .spring(duration: 0.8, bounce: 0.4)) { hasLanded = true } }
@@ -272,138 +258,5 @@ private struct Burst: View {
         }
         .onAppear { withAnimation(.easeOut(duration: 2).delay(0.4)) { isOut = true } }
         .allowsHitTesting(false)
-    }
-}
-
-/// What keys open: places behind the door, and colors for the gatekeeper.
-struct PlacesScreen: View {
-    let go: (RootScreen.Place) -> Void
-
-    private enum Wish: Equatable {
-        case place(Place), coat(Coat)
-
-        var name: String {
-            switch self {
-            case .place(let place): place.name
-            case .coat(let coat): coat.name
-            }
-        }
-
-        var price: Int {
-            switch self {
-            case .place(let place): place.price
-            case .coat(let coat): coat.price
-            }
-        }
-    }
-
-    private let store = CoachStore.shared
-    @State private var wish: Wish?
-    @State private var isAsking = false
-    @State private var note: String?
-
-    var body: some View {
-        Page {
-            Button("Back") { go(.home) }.buttonStyle(LinkButton(color: .ink))
-            Spacer()
-            Button("Challenge") { go(.challenge) }.buttonStyle(LinkButton())
-        } content: {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Behind the door").font(.heading).accessibilityAddTraits(.isHeader).accessibilityIdentifier("title")
-                Text("You have \(count(store.state.keys, "key")).")
-                    .font(.lead)
-                    .foregroundStyle(Color.muted)
-                    .accessibilityIdentifier("detail")
-                LevelBar().padding(.top, 8)
-                if let note { Text(note).foregroundStyle(Color.alert).accessibilityIdentifier("note") }
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 14) {
-                    ForEach(Place.allCases, id: \.self) { place in
-                        item(.place(place), has: store.state.has(place), isOn: store.state.place == place) {
-                            Window(sunHeight: 1, place: place)
-                        }
-                    }
-                }
-                .padding(.top, 14)
-                Text("Colors").font(.label).padding(.top, 18)
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 4)) {
-                    ForEach(Coat.allCases, id: \.self) { coat in
-                        item(.coat(coat), has: store.state.has(coat), isOn: store.state.coat == coat) {
-                            Knox(tint: coat.color, isStill: true)
-                        }
-                    }
-                }
-                Text(visitors).foregroundStyle(Color.muted).padding(.top, 14)
-            }
-            .padding(.horizontal, 28)
-            .padding(.bottom, 16)
-        } bottom: {
-            ShareLink(item: "I'm on level \(store.state.level) with \(store.state.experience) XP in Knock. Which level are you?") {
-                Text("Compare with a friend")
-            }
-            .buttonStyle(BigButton(kind: .soft))
-        }
-        .confirmationDialog(wish.map { "\($0.name) for \(count($0.price, "key"))?" } ?? "", isPresented: $isAsking, titleVisibility: .visible) {
-            if let wish {
-                Button(buttonText(wish)) { take(wish) }
-            }
-        }
-        .sensoryFeedback(.success, trigger: store.state.keys)
-    }
-
-    private func buttonText(_ wish: Wish) -> String {
-        if case .place = wish { return "Open for \(count(wish.price, "key"))" }
-        return "Wear it for \(count(wish.price, "key"))"
-    }
-
-    private func item(_ wish: Wish, has: Bool, isOn: Bool, @ViewBuilder picture: () -> some View) -> some View {
-        Button { tap(wish, has: has) } label: {
-            VStack(spacing: 3) {
-                picture().opacity(has ? 1 : 0.5)
-                Text(wish.name).font(.small).lineLimit(1).minimumScaleFactor(0.7)
-                Group {
-                    if isOn {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.forest)
-                    } else if has {
-                        Text("Yours").foregroundStyle(Color.muted)
-                    } else {
-                        KeyCount(number: wish.price)
-                    }
-                }
-                .font(.small)
-                .frame(minHeight: 20)
-            }
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(has ? wish.name : "\(wish.name), \(count(wish.price, "key"))")
-        .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
-    }
-
-    private func tap(_ wish: Wish, has: Bool) {
-        note = nil
-        if has { return take(wish) }
-        let missing = wish.price - store.state.keys
-        guard missing <= 0 else {
-            note = "\(wish.name) needs \(count(missing, "more key"))."
-            return
-        }
-        self.wish = wish
-        isAsking = true
-    }
-
-    private func take(_ wish: Wish) {
-        store.change {
-            switch wish {
-            case .place(let place): $0.choose(place, now: Clock.now.date)
-            case .coat(let coat): $0.choose(coat, now: Clock.now.date)
-            }
-        }
-    }
-
-    private var visitors: String {
-        let here = store.state.visitors.map(\.name)
-        let next = here.count < Visitor.allCases.count ? "A perfect week brings \(here.isEmpty ? "a" : "another") visitor." : ""
-        return here.isEmpty ? next : "In your sky: \(here.formatted()). \(next)"
     }
 }

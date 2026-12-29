@@ -117,7 +117,7 @@ struct Window: View {
             Scenery(sunHeight: sunHeight, place: place, standsAt: 0.27)
                 .frame(width: 240, height: 280)
                 .clipShape(Keyhole())
-            Keyhole().stroke(CoachStore.shared.state.coat.color, style: StrokeStyle(lineWidth: 11, lineJoin: .round))
+            Keyhole().stroke(Color.forest, style: StrokeStyle(lineWidth: 11, lineJoin: .round))
         }
     }
 }

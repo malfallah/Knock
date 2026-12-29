@@ -4,7 +4,7 @@ const DAY = 1440
 const APPS = ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'Snapchat', 'X', 'Reddit', 'WhatsApp', 'Netflix']
 const state = {
   isSetUp: false, user: '', keeper: 'Knox', apps: ['Instagram', 'TikTok', 'YouTube'], free: 120, nextFree: null, raisedOn: null,
-  night: [1350, 390], nextNight: null, sounds: true, week: null, xp: 0, keys: 0, late: Infinity, places: ['hills'], place: 'hills', coats: ['forest'], coat: 'forest', perfect: 0, now: 12 * 60,
+  night: [1350, 390], nextNight: null, sounds: true, week: null, xp: 0, seen: 1, late: Infinity, place: 'hills', costume: '', perfect: 0, now: 12 * 60,
   used: 0, passes: [], emergency: false, visits: {}, reasons: [], day: 0, opened: false, closed: false,
 }
 
@@ -39,22 +39,13 @@ const CHALLENGES = {
 }
 const usedToday = () => Object.values(state.visits).reduce((sum, v) => sum + v.minutes, 0)
 const isGood = ({ is, goal }) => !state.emergency && { lighter: () => usedToday() <= goal.minutes + 1, fewer: () => state.passes.length <= goal.passes, evenings: () => state.late >= goal.evening }[is]()
-/// Half the screen time earns double. Every 100 are a level, and a level is 5 keys.
+/// Half the screen time earns double. Every 100 are a level.
 const worth = (is, goal) => Math.min(40, Math.max(5, Math.floor(2400 / (is === 'lighter' ? Math.min(goal.minutes, mostToday()) : mostToday()))))
 const level = () => 1 + Math.floor(state.xp / 100)
-function earn(xp) { const before = level(); state.xp += xp; state.keys += (level() - before) * 5 }
 function startWeek(is) {
   state.week = { is, goal: nextGoal(), days: [], xp: 0 }
   state.week.waits = !isGood(state.week)
 }
-/// Places and colors are paid for once. False if there are not enough keys.
-function choose(kind, name, price) {
-  const mine = state[kind + 's']
-  if (!mine.includes(name)) { if (state.keys < price) return false; state.keys -= price; mine.push(name) }
-  state[kind] = name
-  return true
-}
-
 /// Starts a new day when it is time. The one before counts for the challenge.
 function advance() {
   const s = state
@@ -66,7 +57,7 @@ function advance() {
       w.days.push(good)
       w.isOver = w.days.length === 7
       const isPerfect = w.isOver && w.days.every(Boolean), xp = good ? worth(w.is, w.goal) * (isPerfect ? 4 : 1) : 0
-      earn(xp); w.xp += xp
+      s.xp += xp; w.xp += xp
       if (isPerfect) s.perfect++
     }
     w.waits = false
@@ -137,4 +128,4 @@ const PURPOSE = 'reply|answer|message|text|tell|write|call|ask|send|post|upload|
 const plural = (n, word, more) => `${n} ${n === 1 ? word : more || word + 's'}`
 const hours = m => [m >= 60 && `${Math.floor(m / 60)} h`, (m % 60 || m < 60) && `${m % 60} min`].filter(Boolean).join(' ')
 const clock = t => { const m = Math.floor(clockOf(t) + 1e-6); return `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, '0')} ${m < 720 ? 'AM' : 'PM'}` }
-if (typeof module !== 'undefined') module.exports = { startWeek, choose, state, gate, advance, judge, setFree, mostFree, hours, clock, isNight, until }
+if (typeof module !== 'undefined') module.exports = { startWeek, state, gate, advance, judge, setFree, mostFree, hours, clock, isNight, until }

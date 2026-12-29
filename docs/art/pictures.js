@@ -1,6 +1,6 @@
 // Writes App/Screens/Pictures.swift from the drawings of the demo, so both look the same.
 const fs = require('fs'), path = require('path'), root = path.join(__dirname, '../..')
-const { PLACES, VISITORS, COATS } = new Function(fs.readFileSync(path.join(root, 'site/demo/drawings.js'), 'utf8') + ';return { PLACES, VISITORS, COATS }')()
+const { PLACES, VISITORS, COSTUMES } = new Function(fs.readFileSync(path.join(root, 'site/demo/drawings.js'), 'utf8') + ';return { PLACES, VISITORS, COSTUMES }')()
 const hex = color => '0x' + color.slice(1)
 const list = (art, tab) => art.length ? `[\n${art.map(([color, ...n]) => `${tab}    Piece(${hex(color)}, [${n.join(', ')}]),`).join('\n')}\n${tab}]` : '[]'
 const cases = (all, value) => Object.keys(all).map(key => `        case .${key}: ${value(all[key])}`).join('\n')
@@ -9,7 +9,8 @@ import SwiftUI
 
 // Made by docs/art/pictures.js. Change the pictures in site/demo/drawings.js.
 
-/// One area or disc of a picture, in a box of 100 by 100.
+/// One area or disc of a picture. Places and visitors have a box of 100 by 100. The one of
+/// a costume is 240 by 360 and starts 80 above the gatekeeper.
 struct Piece {
     let color: UInt32
     /// Three numbers are the middle and the radius of a disc, more are the corners of an area.
@@ -72,14 +73,27 @@ ${Visitors((v) => list(v.art, '        '))}
     }
 }
 
-extension Coat {
-    var name: String { rawValue.capitalized }
-
-    var color: Color {
+extension Costume {
+    var name: String {
         switch self {
-${cases(COATS, c => `Color(hex: ${hex(c)})`)}
+${cases(COSTUMES, c => `"${c.name}"`)}
         }
     }
-}
+
+    /// The color around the eyes, if it is not the one of the body.
+    var mask: Color? {
+        switch self {
+${Object.entries(COSTUMES).filter(([, c]) => c.mask).map(([key, c]) => `        case .${key}: Color(hex: ${hex(c.mask)})`).join('\n')}
+        default: nil
+        }
+    }
+${[['back', 'Behind the body.'], ['suit', 'On the body and under the face, cut to the shape of the body.'], ['front', 'Over everything.']].map(([part, note]) => `
+    /// ${note}
+    var ${part}: [Piece] {
+        switch self {
+${cases(COSTUMES, c => list(c[part], '        '))}
+        }
+    }
+`).join('')}}
 `)
 function Visitors(value) { return cases({ balloon: VISITORS[0], birds: VISITORS[1], kite: VISITORS[2] }, value) }

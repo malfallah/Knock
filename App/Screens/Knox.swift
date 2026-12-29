@@ -50,8 +50,10 @@ struct Knox: View {
     var mood = Mood.listening
     var badge: Badge?
     var showsLock = false
-    /// Nil for the color that was chosen.
-    var tint: Color?
+    enum Outfit: Equatable { case chosen, none, only(Costume) }
+
+    var tint = Color.forest
+    var outfit = Outfit.chosen
     var eyes = Color.field
     var pupils = Color.ink
     var isStill = false
@@ -61,7 +63,13 @@ struct Knox: View {
     @State private var isBlinking = false
     @State private var look = 0.0
 
-    private var color: Color { tint ?? CoachStore.shared.state.coat.color }
+    private var costume: Costume? {
+        switch outfit {
+        case .chosen: CoachStore.shared.state.costume
+        case .none: nil
+        case .only(let costume): costume
+        }
+    }
     private var shake: Double { mood == .no || mood == .doubt ? 1 : 0 }
     private var moves: Bool { !reduceMotion && !isStill }
 
@@ -71,7 +79,9 @@ struct Knox: View {
                 .frame(width: isUp ? 84 : 108, height: 13)
                 .position(x: 120, y: 268)
             ZStack(alignment: .topLeading) {
-                Keyhole().fill(color)
+                if let costume { layer(costume.back) }
+                Keyhole().fill(tint)
+                if let costume { layer(costume.suit).mask { Keyhole() } }
                 Path { path in
                     path.addArc(center: Keyhole.center, radius: 64, startAngle: .degrees(-88), endAngle: .degrees(56), clockwise: false)
                 }
@@ -80,6 +90,7 @@ struct Knox: View {
                 eye(1)
                 mouth
                     .stroke(eyes, style: StrokeStyle(lineWidth: 5.5, lineCap: .round))
+                if let costume { layer(costume.front) }
                 if showsLock { lock.transition(.opacity) }
                 if let badge { mark(badge).transition(.scale(scale: 0.2, anchor: .init(x: 0.77, y: 0.16)).combined(with: .opacity)) }
             }
@@ -126,6 +137,14 @@ struct Knox: View {
         }
     }
 
+    /// One part of the costume. Hats reach out of the frame.
+    private func layer(_ pieces: [Piece]) -> some View {
+        Picture(pieces: pieces, box: CGSize(width: 240, height: 360))
+            .frame(width: 240, height: 360)
+            .offset(y: -80)
+            .frame(width: Keyhole.size.width, height: Keyhole.size.height, alignment: .top)
+    }
+
     // MARK: Face
 
     @ViewBuilder
@@ -156,7 +175,7 @@ struct Knox: View {
                     path.addLine(to: point(x - 23, side < 0 ? 86 : 94))
                     path.closeSubpath()
                 }
-                .fill(color)
+                .fill(costume?.mask ?? tint)
             } else if mood == .doubt {
                 Path { path in
                     path.move(to: point(130, 66))

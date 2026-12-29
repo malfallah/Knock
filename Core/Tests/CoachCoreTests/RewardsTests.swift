@@ -17,11 +17,9 @@ import Testing
             state.advance(to: at(day, 12))
             #expect(state.experience == (day - 10) * 20)
             #expect(state.level == (day < 15 ? 1 : 2))
-            #expect(state.keys == (day < 15 ? 0 : 5))
         }
         #expect(state.finishedWeek == nil)
         state.advance(to: at(17, 12))
-        #expect(state.keys == 10)
         #expect(state.level == 3)
         #expect(state.levelProgress == 0)
         #expect(state.finishedWeek?.isPerfect == true)
@@ -38,7 +36,6 @@ import Testing
         #expect(!state.isTodayGood(at: at(10, 23).date))
         state.advance(to: at(11, 12))
         #expect(state.week?.days == [false])
-        #expect(state.keys == 0)
         state.advance(to: at(17, 12))
         #expect(state.finishedWeek?.goodDays == 6)
         #expect(state.experience == 6 * 13)
@@ -190,7 +187,6 @@ import Testing
             state.startWeek(.fewer, now: at(10, 12))
             state.advance(to: at(17, 12))
             #expect(state.experience == earned)
-            #expect(state.keys == earned / 100 * 5)
         }
     }
 
@@ -210,40 +206,42 @@ import Testing
         state.advance(to: at(12, 12))
         #expect(state.experience == 50, "from the next day it counts")
     }
-
-    @Test func aBigStepCanBeSeveralLevels() {
-        var mine = Rewards()
-        mine.earn(99)
-        #expect(mine.keys == 0)
-        mine.earn(1)
-        #expect(mine.keys == 5)
-        mine.earn(250)
-        #expect(mine.keys == 15)
-    }
 }
 
 @Suite struct RewardsTests {
-    @Test func keysOpenPlacesAndColorsOnce() {
+    @Test func levelsBringGiftsAndGates() {
         var state = freshState()
-        let answer2 = state.choose(Place.seaside, now: at(10, 12).date)
-        #expect(!answer2)
-        #expect(state.place == .hills)
-        state.rewards = Rewards(keys: 9)
-        let answer3 = state.choose(Place.seaside, now: at(10, 12).date)
-        #expect(answer3)
-        #expect(state.keys == 4)
-        #expect(state.place == .seaside)
-        let answer4 = state.choose(Place.hills, now: at(10, 12).date)
-        #expect(answer4)
-        let answer5 = state.choose(Place.seaside, now: at(10, 12).date)
-        #expect(answer5)
-        #expect(state.keys == 4)
-        let answer6 = state.choose(Coat.clay, now: at(10, 12).date)
-        #expect(answer6)
-        let answer7 = state.choose(Coat.plum, now: at(10, 12).date)
-        #expect(!answer7)
-        #expect(state.coat == .clay)
-        #expect(state.keys == 1)
+        state.choose(Place.seaside)
+        state.choose(Costume.explorer)
+        #expect(state.place == .hills && state.costume == nil)
+        state.rewards = Rewards(experience: 399)
+        #expect(state.level == 4 && state.levelProgress == 99)
+        #expect(!state.has(Place.seaside))
+        state.rewards?.experience += 1
+        state.choose(Place.seaside)
+        state.choose(Costume.chef)
+        #expect(state.place == .seaside && state.costume == .chef)
+        state.choose(Costume.king)
+        #expect(state.costume == .chef)
+        #expect(state.title.name == "Door Opener")
+        state.rewards?.experience = 99_999
+        #expect(state.title.name == "Master of Time")
+        state.choose(nil)
+        #expect(state.costume == nil)
+    }
+
+    @Test func everyLevelOfThePathBringsSomething() {
+        #expect(Place.allCases.map(\.level) == [1, 5, 10, 15, 20, 25])
+        let gifts = Place.allCases.map(\.level) + Costume.allCases.map(\.level) + Honor.all.map(\.level)
+        #expect(Set(gifts) == Set(1...Rules.pathEnd))
+    }
+
+    @Test func thePathWaitsUntilItIsSeen() {
+        var state = freshState()
+        state.rewards = Rewards(experience: 250)
+        #expect(state.level == 3 && state.seenLevel == 1)
+        state.seePath()
+        #expect(state.seenLevel == 3)
     }
 
     /// Data as the version before saved it, with a tree and a grove.
@@ -255,9 +253,7 @@ import Testing
         var state = try JSONDecoder().decode(CoachState.self, from: JSONSerialization.data(withJSONObject: json))
         state.advance(to: at(10, 13))
         #expect(state.experience == 200)
-        #expect(state.keys == 10)
         state.advance(to: at(10, 14))
-        #expect(state.keys == 10)
         #expect(state.tree == nil && state.grove == nil)
     }
 }

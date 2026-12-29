@@ -47,47 +47,65 @@ public struct Week: Codable, Equatable, Sendable {
     public var isPerfect: Bool { goodDays >= Rules.challengeDays }
 }
 
-/// What can be seen through the keyhole. The first one is there from the start.
-public enum Place: String, Codable, CaseIterable, Sendable {
-    case hills, seaside, snow, desert, city, moon
+/// Something that a level brings. Levels are never lost, so gifts are not either.
+public protocol Gift: Sendable {
+    var level: Int { get }
+}
 
-    public var price: Int {
+/// What can be seen through the keyhole, in the order of the path.
+public enum Place: String, Codable, CaseIterable, Gift {
+    case hills, seaside, desert, snow, city, moon
+
+    public var level: Int {
+        max(1, (Self.allCases.firstIndex(of: self) ?? 0) * Rules.gateLevels)
+    }
+}
+
+/// What the gatekeeper can wear.
+public enum Costume: String, Codable, CaseIterable, Gift {
+    case explorer, chef, ninja, pirate, hero, knight, wizard, sorcerer, racer, king, astronaut
+
+    public var level: Int {
         switch self {
-        case .hills: 0
-        case .seaside: 5
-        case .snow, .desert: 8
-        case .city: 12
-        case .moon: 15
+        case .explorer: 2
+        case .chef: 4
+        case .ninja: 7
+        case .pirate: 9
+        case .hero: 12
+        case .knight: 14
+        case .wizard: 17
+        case .sorcerer: 19
+        case .racer: 22
+        case .king: 24
+        case .astronaut: Rules.pathEnd
         }
     }
 }
 
-/// The colors of the gatekeeper.
-public enum Coat: String, Codable, CaseIterable, Sendable {
-    case forest, clay, ocean, plum
+/// A name of honor. The last one that was reached counts.
+public struct Honor: Gift, Equatable {
+    public let level: Int
+    public let name: String
 
-    public var price: Int { self == .forest ? 0 : 3 }
+    public static let all = [
+        (1, "Newcomer"), (3, "Door Opener"), (6, "Calm Mind"), (8, "Habit Breaker"), (11, "Wave Rider"),
+        (13, "Time Saver"), (16, "Trail Finder"), (18, "Peak Climber"), (21, "City Light"), (23, "Focus Hero"),
+        (26, "Moonwalker"), (27, "Star Gazer"), (28, "Keeper of Time"), (29, "Legend"), (30, "Master of Time"),
+    ].map { Honor(level: $0.0, name: $0.1) }
 }
 
 /// Comes with a perfect week, and stays. In this order.
 public enum Visitor: String, CaseIterable, Sendable { case balloon, birds, kite }
 
-/// Everything that was earned. Keys never buy time.
+/// What was earned, and what was chosen of it. Everything else follows from the
+/// experience. Nothing here ever gives more time.
 struct Rewards: Codable, Equatable, Sendable {
     var experience = 0
-    var keys = 0
     var perfectWeeks = 0
-    var places: [Place] = [.hills]
-    var coats: [Coat] = [.forest]
     var place = Place.hills
-    var coat = Coat.forest
-
-    /// Every new level comes with keys.
-    mutating func earn(_ amount: Int) {
-        let before = experience / Rules.levelSize
-        experience += amount
-        keys += (experience / Rules.levelSize - before) * Rules.levelKeys
-    }
+    var costume: Costume?
+    /// The level up to which the path was walked on the screen.
+    var seenLevel = 1
 }
 
 /// The trees of earlier versions. Every day they grew becomes experience.
@@ -106,45 +124,31 @@ extension CoachState {
     public var level: Int { 1 + experience / Rules.levelSize }
     /// The part of the next level that is done.
     public var levelProgress: Int { experience % Rules.levelSize }
-    public var keys: Int { rewards?.keys ?? 0 }
-    public var place: Place { rewards?.place ?? .hills }
-    public var coat: Coat { rewards?.coat ?? .forest }
-    public var visitors: [Visitor] { Array(Visitor.allCases.prefix(rewards?.perfectWeeks ?? 0)) }
+    /// Lower than the level until the path was looked at.
+    public var seenLevel: Int { min(rewards?.seenLevel ?? 1, level) }
 
+    public var place: Place { rewards?.place ?? .hills }
+    public var costume: Costume? { rewards?.costume }
+    public var title: Honor { Honor.all.last(where: has) ?? Honor.all[0] }
+    public var visitors: [Visitor] { Array(Visitor.allCases.prefix(rewards?.perfectWeeks ?? 0)) }
     /// Whether the last perfect week brought someone. After the third nobody is left.
     public var visitorIsNew: Bool { (1...Visitor.allCases.count).contains(rewards?.perfectWeeks ?? 0) }
 
-    public func has(_ place: Place) -> Bool { place == .hills || rewards?.places.contains(place) == true }
-    public func has(_ coat: Coat) -> Bool { coat == .forest || rewards?.coats.contains(coat) == true }
+    public func has(_ gift: some Gift) -> Bool { gift.level <= level }
 
-    /// Goes to a place, and pays for it the first time. False if there are not enough keys.
-    @discardableResult
-    public mutating func choose(_ place: Place, now: Date) -> Bool {
-        var mine = rewards ?? Rewards()
-        if !has(place) {
-            guard mine.keys >= place.price else { return false }
-            mine.keys -= place.price
-            mine.places.append(place)
-            note("Opened a new place: \(place.rawValue)", now: now)
-        }
-        mine.place = place
-        rewards = mine
-        return true
+    public mutating func choose(_ place: Place) { if has(place) { changeRewards { $0.place = place } } }
+
+    /// Nil takes it off.
+    public mutating func choose(_ costume: Costume?) {
+        if costume.map({ has($0) }) ?? true { changeRewards { $0.costume = costume } }
     }
 
-    /// Puts a color on, and pays for it the first time. False if there are not enough keys.
-    @discardableResult
-    public mutating func choose(_ coat: Coat, now: Date) -> Bool {
+    public mutating func seePath() { if seenLevel < level { changeRewards { [level] in $0.seenLevel = level } } }
+
+    private mutating func changeRewards(_ change: (inout Rewards) -> Void) {
         var mine = rewards ?? Rewards()
-        if !has(coat) {
-            guard mine.keys >= coat.price else { return false }
-            mine.keys -= coat.price
-            mine.coats.append(coat)
-            note("Got a new color: \(coat.rawValue)", now: now)
-        }
-        mine.coat = coat
+        change(&mine)
         rewards = mine
-        return true
     }
 
     /// Turns the trees of earlier versions into experience, once.
@@ -153,9 +157,7 @@ extension CoachState {
         tree = nil
         grove = nil
         guard days > 0 else { return }
-        var mine = rewards ?? Rewards()
-        mine.earn(days * Rules.experience(minutes: Rules.standardFreeMinutes))
-        rewards = mine
+        changeRewards { $0.experience += days * Rules.experience(minutes: Rules.standardFreeMinutes) }
         note("\(days) days of trees became experience", now: now)
     }
 
@@ -214,14 +216,14 @@ extension CoachState {
         let good = isToday ? isGood(week, at: now) : true
         week.lastDay = day
         week.days.append(good)
-        var mine = rewards ?? Rewards()
         // All seven days are worth ten.
         let earned = !good ? 0 : experience(for: week.challenge, goal: week.goal) * (week.isPerfect ? 4 : 1)
-        mine.earn(earned)
         week.experience += earned
-        if week.isPerfect { mine.perfectWeeks += 1 }
         self.week = week
-        rewards = mine
+        changeRewards {
+            $0.experience += earned
+            if week.isPerfect { $0.perfectWeeks += 1 }
+        }
         note(good ? "A good day, \(earned) XP" : "Not a good day, the challenge goes on", now: now)
         if week.isOver { note("Challenge over, \(week.goodDays) good days", now: now) }
     }

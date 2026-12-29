@@ -28,9 +28,12 @@ public enum Rules {
     // MARK: Other
 
     public static let challengeDays = 7
-    /// Experience for a level, and the keys that come with it.
+    /// Experience for a level.
     public static let levelSize = 100
-    public static let levelKeys = 5
+    /// Every so many levels, a key opens the gate to the next place.
+    public static let gateLevels = 5
+    /// The path ends here. Levels go on.
+    public static let pathEnd = 30
     /// Whoever has more free time than this gets harder challenges.
     static let muchFreeTime = 240
     static let littleFreeTime = 60

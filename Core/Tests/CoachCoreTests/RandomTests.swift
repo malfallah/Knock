@@ -71,13 +71,11 @@ private struct Dice: RandomNumberGenerator {
             case 12: state.startWeek(Challenge.allCases.randomElement(using: &dice)!, now: now())
             case 13:
                 state.seeResult()
-                let before = state.keys
-                let place = Place.allCases.randomElement(using: &dice)!, coat = Coat.allCases.randomElement(using: &dice)!
-                let hadPlace = state.has(place)
-                let isPlace = state.choose(place, now: time)
-                #expect(isPlace == (hadPlace || before >= place.price))
-                #expect(state.keys == before - (isPlace && !hadPlace ? place.price : 0))
-                state.choose(coat, now: time)
+                if Bool.random(using: &dice) { state.seePath() }
+                let place = Place.allCases.randomElement(using: &dice)!, before = state.place
+                state.choose(place)
+                #expect(state.place == (state.has(place) ? place : before))
+                state.choose(Costume.allCases.randomElement(using: &dice))
             default:
                 let start = Int.random(in: 0..<1440, using: &dice)
                 state.setNight(Night(start: start, end: (start + .random(in: 60...960, using: &dice)) % 1440))
@@ -91,8 +89,8 @@ private struct Dice: RandomNumberGenerator {
             if inside == nil, state.pass?.isRunning(at: time) != true, let signal = state.signalTime(now: time) {
                 #expect(signal <= time, "an alarm for an app that was left")
             }
-            #expect(state.keys >= 0)
-            #expect(state.has(state.place) && state.has(state.coat))
+            #expect(state.has(state.place) && state.costume.map { state.has($0) } ?? true)
+            #expect((1...state.level).contains(state.seenLevel))
             #expect((state.week?.days.count ?? 0) <= Rules.challengeDays)
             let copy = try JSONDecoder().decode(CoachState.self, from: JSONEncoder().encode(state))
             #expect(copy == state)
