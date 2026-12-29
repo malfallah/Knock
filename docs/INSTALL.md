@@ -69,13 +69,16 @@ Tap where you see a golden ring.
 <tr>
 <td width="33%" valign="top"><img src="../App/Assets.xcassets/setup-plus.imageset/setup-plus.png" width="100%" alt=""><br><b>1.</b> A third shortcut. Tap Search and choose Automation.</td>
 <td width="33%" valign="top"><img src="../App/Assets.xcassets/setup-notice.imageset/setup-notice.png" width="100%" alt=""><br><b>2.</b> Choose Notification.</td>
-<td width="33%" valign="top"><img src="../App/Assets.xcassets/setup-when-notice.imageset/setup-when-notice.png" width="100%" alt=""><br><b>3.</b> Tap App and choose Knock. Turn Automation on, and Notify off.</td>
+<td width="33%" valign="top"><img src="../App/Assets.xcassets/setup-when-notice.imageset/setup-when-notice.png" width="100%" alt=""><br><b>3.</b> Tap App and choose Knock. Turn Automation on, and Notify off. It needs no filter.</td>
 </tr>
 <tr>
 <td width="33%" valign="top"><img src="../App/Assets.xcassets/setup-find-notice.imageset/setup-find-notice.png" width="100%" alt=""><br><b>4.</b> Tap Search again and type Knock. Add Check the Time.</td>
 <td width="33%" valign="top"><img src="../App/Assets.xcassets/setup-done-notice.imageset/setup-done-notice.png" width="100%" alt=""><br><b>5.</b> It should look like this. Leave Open When Run on.</td>
 </tr>
 </table>
+
+**A dashed line around the first block?** Then the automation is off, and Shortcuts
+says above it what is missing.
 
 **Leave Open When Run on.** Knock still opens only when it has to. With it off,
 iPhone may not let Knock come to the front.

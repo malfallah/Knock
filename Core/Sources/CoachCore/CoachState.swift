@@ -51,6 +51,8 @@ public struct CoachState: Codable, Equatable, Sendable {
     static let shortestDay: TimeInterval = 8 * 3600
     /// How soon to look again after the time ended on a locked phone. Doubles every time.
     static let firstCheck: TimeInterval = 5 * 60
+    /// An alarm this long after the automation ran does not mean that it is off.
+    static let noticeMemory: TimeInterval = 10 * 60
     static let longestCheck: TimeInterval = 2 * 3600
     static let logLimit = 300
     /// Less free time than this is not worth opening an app for.
@@ -81,6 +83,7 @@ public struct CoachState: Codable, Equatable, Sendable {
     public private(set) var hasSeenOpening = false
     public private(set) var hasSeenClosing = false
     public private(set) var hasSeenNotice: Bool?
+    private var lastNotice: Date?
     /// How often the time was up with a gated app still open.
     public private(set) var timeUpCount: Int?
 
@@ -462,11 +465,21 @@ public struct CoachState: Codable, Equatable, Sendable {
         }
     }
 
+    /// The alarm had to do the work. If no notification had started the automation,
+    /// it is off or gone, and the door is not ready any more.
+    public mutating func alarmAnswered(now: Date) {
+        if let lastNotice, now.timeIntervalSince(lastNotice) < Self.noticeMemory { return }
+        guard hasSeenNotice == true else { return }
+        hasSeenNotice = false
+        note("The automation for the end of the time did not run", now: now)
+    }
+
     /// Runs with every notification of our app. Returns true if the time is up with
     /// a gated app still on screen, so our app must come to the front.
     public mutating func timeChecked(isPhoneLocked: Bool, now: Moment) -> Bool {
         advance(to: now)
         hasSeenNotice = true
+        lastNotice = now.date
         let late = visits.filter { $0.value.isOut != true && $0.value.end <= now.date }.keys
         guard !late.isEmpty else { return false }
         for key in late {

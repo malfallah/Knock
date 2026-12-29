@@ -567,7 +567,7 @@ private struct DoorStep: View {
             part(3, "When your time is up", isDone: state.hasSeenNotice == true, link: nil, steps: [
                 Step("setup-plus", "A third shortcut. Tap Search and choose Automation."),
                 Step("setup-notice", "Choose Notification."),
-                Step("setup-when-notice", "Tap App and choose Knock. Turn Automation on, and Notify off."),
+                Step("setup-when-notice", "Tap App and choose Knock. Turn Automation on, and Notify off. It needs no filter."),
                 Step("setup-find-notice", "Tap Search again and type Knock. Add Check the Time."),
                 Step("setup-done-notice", "It should look like this. Leave Open When Run on."),
             ])

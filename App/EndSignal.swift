@@ -180,6 +180,7 @@ struct LeaveFromAlarmIntent: LiveActivityIntent {
     func perform() async throws -> some IntentResult {
         let wasShown = await EndSignal.wasShown()
         CoachStore.shared.note("The alarm was answered. The notification before it was \(wasShown ? "shown" : "not found")")
+        CoachStore.shared.change { $0.alarmAnswered(now: Clock.now.date) }
         return .result()
     }
 }

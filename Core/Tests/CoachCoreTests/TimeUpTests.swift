@@ -11,6 +11,18 @@ import Testing
         return state
     }
 
+    @Test func anAutomationThatStoppedIsNoticed() {
+        var state = freshState()
+        let first = state.timeChecked(isPhoneLocked: false, now: at(10, 12))
+        #expect(!first && state.hasSeenNotice == true)
+        state.alarmAnswered(now: at(10, 12, 1).date)
+        #expect(state.hasSeenNotice == true, "it did run, only our app did not come")
+        state.alarmAnswered(now: at(10, 14).date)
+        #expect(state.hasSeenNotice == false)
+        _ = state.timeChecked(isPhoneLocked: false, now: at(10, 15))
+        #expect(state.hasSeenNotice == true)
+    }
+
     @Test func freeTimeWarnsFiveMinutesBefore() {
         let signal = inside().signal(now: at(10, 12, 1).date)
         #expect(signal?.end == at(10, 15).date)
