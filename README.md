@@ -62,7 +62,9 @@ Knox speaks up only when the numbers clearly differ. If the records have a gap, 
 
 <br>
 
-<img src="docs/art/tree.webp" width="100%" alt="Keep your limits and grow a tree. A tree with 4 of 7 days kept, and a grove with 3 grown trees.">
+<img src="docs/art/week.webp" width="100%" alt="Good weeks take you places. A challenge on day 5 of 7, and places to open with keys: a seaside, snowy peaks, a desert, a city at night and the Moon.">
+
+Less screen time earns more: half the time brings double the experience. Every level is 5 keys, and a perfect week brings a visitor to your sky. Keys never buy more time.
 
 <br><br>
 

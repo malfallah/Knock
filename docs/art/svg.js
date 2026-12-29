@@ -3,7 +3,7 @@
 // Run: node docs/art/svg.js (needs fonttools for the small copy of the font)
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process')
 const root = path.join(__dirname, '../..')
-const { knox, scenery, tree, KEYHOLE, KEY } = new Function(fs.readFileSync(path.join(root, 'site/demo/drawings.js'), 'utf8') + ';return { knox, scenery, tree, KEYHOLE, KEY }')()
+const { knox, scenery, picture, VISITORS, KEYHOLE, KEY } = new Function(fs.readFileSync(path.join(root, 'site/demo/drawings.js'), 'utf8') + ';return { knox, scenery, picture, VISITORS, KEYHOLE, KEY }')()
 
 function font(name, text) {
   const out = path.join(require('os').tmpdir(), name + '.woff2')
@@ -35,7 +35,7 @@ save('hero.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}
   </style><defs><clipPath id="r"><rect width="${W}" height="${H}" rx="36"/></clipPath></defs><g clip-path="url(#r)">
   <rect width="${W}" height="${H}" fill="#FBE9C6"/><circle class="sunup" cx="690" cy="170" r="74" fill="#F2C879"/>
   <g class="cloud" fill="#FFFDF8" opacity=".75"><rect y="96" width="150" height="34" rx="17"/><rect x="38" y="74" width="78" height="40" rx="20"/></g>
-  <g class="far"><path d="M-60 440Q260 330 620 410T1360 350V600H-60z" fill="#9DB98E"/><g transform="translate(716 286) scale(.4)">${tree(1)}</g></g>
+  <g class="far"><path d="M-60 440Q260 330 620 410T1360 350V600H-60z" fill="#9DB98E"/><g transform="translate(560 70) scale(.9)">${picture(VISITORS[0].art)}</g></g>
   <path d="M0 520Q380 420 760 500T1280 480V600H0z" fill="#5F8A63"/>
   <text x="84" y="236" font-size="138" font-weight="600" letter-spacing="-3">${words[0]}</text>
   <text x="90" y="306" font-size="42" font-weight="600">${words[1]}</text><text x="90" y="354" font-size="26" fill="#46513F">${words[2]}</text>

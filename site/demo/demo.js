@@ -126,7 +126,7 @@ const screens = {
     const w = state.week, good = w.days.filter(Boolean).length, isPerfect = good === 7
     const visitor = isPerfect && VISITORS[state.perfect - 1]
     return page({
-      center: 1, body: `<div class="grow"></div><div style="height:min(290px,30vh)">${isPerfect ? view(1) : me(good ? 'yes' : 'listening')}</div><div class="grow"></div>${week(w.days)}<h1>${isPerfect ? safe(you('What a week', '!')) : good ? 'Week over' : 'A new week, a new try'}</h1><p style="margin-bottom:10px">${plural(good, 'good day')}, ${w.xp} XP.${visitor ? ` And look, ${visitor.name} moved in.` : ''}</p>${bar()}`,
+      center: 1, body: `<div class="grow"></div><div style="height:min(290px,25vh)">${isPerfect ? view(1) : me(good ? 'yes' : 'listening')}</div><div class="grow"></div>${week(w.days)}<h1>${isPerfect ? safe(you('What a week', '!')) : good ? 'Week over' : 'A new week, a new try'}</h1><p style="margin-bottom:10px">${plural(good, 'good day')}, ${w.xp} XP.${visitor ? ` And look, ${visitor.name} moved in.` : ''}</p>${bar()}`,
       feet: button('Use your keys', 'seen:places') + button('Next challenge', 'seen:challenge', 'soft'),
     })
   },

@@ -29,8 +29,8 @@ const panels = {
     ${put('home-free', 54, 136, 250)}${put('knock', 361, 136, 250)}${put('pass', 668, 136, 250)}${put('bedtime', 975, 136, 250)}`,
   truth: `<svg viewBox="0 0 1280 740"><rect width="1280" height="740" fill="#2F5D46"/><circle cx="1010" cy="360" r="400" fill="#386B52"/></svg>
     <div class="words light" style="top:210px"><h2>Knox knows what it saw.</h2><p>What you say is compared with what really happened. If something only sounds off, Knox says why, and you can answer.</p></div>${put('doubt', 632, 78, 276, -4)}${put('untrue', 926, 62, 290, 3)}`,
-  tree: `${hills('#FBE9C6', '<circle cx="560" cy="120" r="62" fill="#F2C879"/>', '#9DB98E', '#5F8A63')}
-    <div class="words" style="top:150px"><h2>Keep your limits. Grow a tree.</h2><p>One branch for every good day. Miss one and it waits. It never dies.</p></div>${put('tree', 632, 62, 290, -3)}${put('grove', 934, 78, 276, 4)}`,
+  week: `${hills('#FBE9C6', '<circle cx="560" cy="120" r="62" fill="#F2C879"/>', '#9DB98E', '#5F8A63')}
+    <div class="words" style="top:150px"><h2>Good weeks take you places.</h2><p>Pick a challenge. Good days bring levels and keys, and keys open what is behind the door.</p></div>${put('challenge', 632, 62, 290, -3)}${put('places', 934, 78, 276, 4)}`,
   yours: `<svg viewBox="0 0 1280 740"><rect width="1280" height="740" fill="#CBD8C0"/><circle cx="640" cy="900" r="560" fill="#BCCDB0"/></svg>
     ${caption(47, 'Names', 'Yours, and the keeper’s')}${caption(354, 'Free time', '15 minutes to 8 hours')}${caption(661, 'Bedtime', 'Any night you like')}${caption(968, 'Everything', 'On one screen')}
     ${put('names', 54, 136, 250)}${put('time', 361, 136, 250)}${put('night', 668, 136, 250)}${put('settings', 975, 136, 250)}`,
