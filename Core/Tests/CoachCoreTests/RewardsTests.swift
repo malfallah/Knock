@@ -129,7 +129,7 @@ import Testing
         #expect(state.nextGoal(isHard: false).minutes == 80)
         for day in 14...40 { state.advance(to: at(day, 12)) }
         #expect(state.recentMinutes?.count == 7)
-        #expect(state.nextGoal(isHard: false).minutes == 10, "never less than that")
+        #expect(state.nextGoal(isHard: false).minutes == 30, "never less than that")
     }
 
     @Test func calmEveningsHoldTheDoorAnHourBeforeBedtime() {

@@ -76,6 +76,8 @@ struct PathScreen: View {
     /// Where the gatekeeper stands. Goes on to the level of now when the screen opens.
     @State private var walked = Double(min(CoachStore.shared.state.seenLevel, Rules.pathEnd))
 
+    @State private var scroll = ScrollPosition()
+
     private var end: Int { min(store.state.level, Rules.pathEnd) }
 
     var body: some View {
@@ -87,21 +89,13 @@ struct PathScreen: View {
             }
             .frame(minHeight: 44)
             .padding(.horizontal, 18)
-            ScrollViewReader { reader in
+            GeometryReader { space in
+                let scale = space.size.width / Trail.size.width
                 ScrollView {
-                    map.overlay {
-                        // Something to scroll to for each level.
-                        VStack(spacing: 0) {
-                            Color.clear.frame(height: 1)
-                            ForEach((1...Rules.pathEnd).reversed(), id: \.self) { level in
-                                Color.clear.frame(maxHeight: .infinity).id(level)
-                            }
-                        }
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                    }
+                    map.frame(width: space.size.width, height: Trail.size.height * scale)
                 }
-                .task { await walk(reader) }
+                .scrollPosition($scroll)
+                .task { await walk { max(0, Trail.spot($0).y * scale - space.size.height / 2) } }
             }
             VStack(spacing: 8) {
                 LevelBar()
@@ -135,9 +129,10 @@ struct PathScreen: View {
             .first
     }
 
-    private func walk(_ reader: ScrollViewProxy) async {
+    /// `middle` says how far to scroll to have a level in the middle.
+    private func walk(_ middle: (Double) -> Double) async {
         let from = Int(walked)
-        reader.scrollTo(from, anchor: .center)
+        scroll.scrollTo(y: middle(walked))
         guard from < end else { return await arrive() }
         try? await Task.sleep(for: .seconds(0.6))
         // Leaving in the middle is fine: the rest of the way is walked next time.
@@ -145,7 +140,7 @@ struct PathScreen: View {
         let seconds = min(4, Double(end - from) * 0.9)
         withAnimation(reduceMotion ? nil : .easeInOut(duration: seconds)) {
             walked = Double(end)
-            reader.scrollTo(end, anchor: .center)
+            scroll.scrollTo(y: middle(Double(end)))
         }
         try? await Task.sleep(for: .seconds(reduceMotion ? 0 : seconds))
         guard !Task.isCancelled else { return }
@@ -168,22 +163,26 @@ struct PathScreen: View {
     private var map: some View {
         Drawing(size: Trail.size) {
             ZStack(alignment: .topLeading) {
-                ForEach(Array(Place.allCases.enumerated().reversed()), id: \.offset) { i, place in land(i, place) }
-                TrailLine(level: Double(Rules.pathEnd))
-                    .stroke(Color.field.opacity(0.5), style: StrokeStyle(lineWidth: 15, lineCap: .round, dash: [1, 24]))
-                TrailLine(level: walked)
-                    .stroke(Color.field, style: StrokeStyle(lineWidth: 9, lineCap: .round, lineJoin: .round))
-                ForEach((1...Rules.pathEnd).reversed(), id: \.self) { level in stop(Stop(level: level)) }
+                Group {
+                    ForEach(Array(Place.allCases.enumerated().reversed()), id: \.offset) { i, place in land(i, place) }
+                    TrailLine(level: Double(Rules.pathEnd))
+                        .stroke(Color.field.opacity(0.5), style: StrokeStyle(lineWidth: 15, lineCap: .round, dash: [1, 24]))
+                    TrailLine(level: walked)
+                        .stroke(Color.field, style: StrokeStyle(lineWidth: 9, lineCap: .round, lineJoin: .round))
+                    ForEach((1...Rules.pathEnd).reversed(), id: \.self) { level in stop(Stop(level: level)) }
+                }
+                .accessibilityHidden(true)
                 Knox(mood: .yes)
                     .frame(width: 66, height: 77)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("You are on level \(store.state.level)")
+                    .accessibilityIdentifier("walker")
                     .offset(y: -32)
                     .modifier(OnTrail(level: walked))
             }
             .frame(width: Trail.size.width, height: Trail.size.height)
         }
         .clipped()
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("The path. You are on level \(store.state.level)")
     }
 
     @ViewBuilder

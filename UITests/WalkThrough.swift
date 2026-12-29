@@ -256,6 +256,7 @@ final class WalkThrough: XCTestCase {
         expect("level", "Level 7")
         sleep(2)
         snap("35 path")
+        expectWalker()
         app.buttons["Wardrobe"].tap()
         expect("title", "Wardrobe")
         expect("detail", "0 of 20 costumes")
@@ -328,12 +329,23 @@ final class WalkThrough: XCTestCase {
         snap("39b title")
         app.buttons["Keep going"].tap()
         app.buttons["Yes, 1 h 45 min a day"].tap()
+        sleep(2)
+        snap("39bb path higher")
+        expectWalker()
         XCTAssertTrue(app.buttons["Wardrobe"].waitForExistence(timeout: 5))
         app.buttons["Back"].tap()
         expect("title", "1 h 45 min left")
         XCTAssertTrue(app.staticTexts["Time Tamer"].exists)
         sleep(1)
         snap("39c home with title")
+    }
+
+    /// The gatekeeper on the path is in view.
+    private func expectWalker() {
+        let walker = app.descendants(matching: .any)["walker"].firstMatch
+        XCTAssertTrue(walker.waitForExistence(timeout: 5))
+        let y = walker.frame.midY
+        XCTAssertTrue((app.frame.height * 0.2...app.frame.height * 0.7).contains(y), "it stands at \(y)")
     }
 
     private func giveUp(_ name: String) {

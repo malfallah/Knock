@@ -37,7 +37,9 @@ public struct Goal: Codable, Equatable, Sendable {
     init(freeMinutes: Int, usual: Int?, isHard: Bool) {
         let isMuch = freeMinutes > Rules.muchFreeTime
         let share = (isMuch ? 70 : freeMinutes > Rules.littleFreeTime ? 80 : 90) - (isHard ? 20 : 0)
-        minutes = max(10, min(usual ?? freeMinutes, freeMinutes) * share / 100 / 5 * 5)
+        // Half an hour is little enough, also for those who used less than that.
+        let least = min(Rules.leastAsked, freeMinutes * share / 100 / 5 * 5)
+        minutes = max(10, least, min(usual ?? freeMinutes, freeMinutes) * share / 100 / 5 * 5)
         passes = isHard ? 0 : 1
         evening = (isMuch ? 120 : 60) + (isHard ? 60 : 0)
     }
