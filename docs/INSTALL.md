@@ -110,8 +110,9 @@ These things can only be seen on a real iPhone.
 - [ ] **Locked phone:** lock the phone inside an app and look into the log of the
       check-up later. It should say that the app was closed.
 - [ ] **Your knock:** in **Settings > Knock**, knock 3 times with your knuckle. Then
-      try it on the first screen when your free time is used up. A knock must
-      be almost as strong as the ones you taught it. If touches count too, or knocks
+      try it on the first screen when your free time is used up. The first
+      knock must be nearly as strong as the ones you taught it, the next two may be
+      softer. If touches count too, or knocks
       do not, teach it again. Thick cases make knocks weaker.
 - [ ] **The gatekeeper:** turn on airplane mode, then **Settings > Check-up >
       Test the gatekeeper**. It tries 40 reasons and shows its score, and how many

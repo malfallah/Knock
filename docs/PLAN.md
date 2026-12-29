@@ -36,8 +36,8 @@ at once, and can be taken back on the same day.
 A knock touches the screen and jolts the phone at the same moment. `KnockDetector`
 in `Core` counts only what does both: a touch, and within a tenth of a second a sudden
 change in the motion sensor. Three knocks, with no pause longer than 1.2 seconds, open
-the talk. The setup learns from three knocks: a knock must have 80% of the
-weakest later, so firm touches do not count.
+the talk. The setup learns from three knocks: the first knock must have 65% of the
+weakest later, and the next two a little less, so firm touches do not start it.
 
 The sensor runs only while the gate is open and the first screen is shown. It needs no
 permission. A button does the same, also for VoiceOver.

@@ -10,9 +10,12 @@ public struct KnockDetector: Sendable {
     /// Before the app has learned how strong the person knocks.
     public static let standardLimit = 0.25
     /// Weaker than this is not a knock for anyone. Stronger is never asked for.
-    static let limits = 0.2...1.0
+    static let limits = 0.2...0.8
     /// How much of the weakest knock is enough later. A firm touch must stay below it.
-    static let share = 0.8
+    static let share = 0.65
+    /// Nobody knocks three times with the same strength. After the first knock was
+    /// felt, this much of the limit is enough for the next ones.
+    static let easing = 0.7
     /// The sensor may feel a knock a little before or after the screen does.
     static let before = 0.06
     static let after = 0.12
@@ -40,7 +43,7 @@ public struct KnockDetector: Sendable {
         self.pause = pause
     }
 
-    /// Almost as strong as the weakest knock that was learned.
+    /// A little below the weakest knock that was learned.
     static func limit(forWeakest strength: Double) -> Double {
         min(max(strength * share, limits.lowerBound), limits.upperBound)
     }
@@ -74,9 +77,11 @@ public struct KnockDetector: Sendable {
         // Touches and motion can arrive late, so the clock of the motion decides.
         let isOver = feltUntil >= touch + Self.after
         let strongest = jolts.filter { $0.time >= touch - Self.before && $0.time <= touch + Self.after }.map(\.strength).max() ?? 0
-        if strongest >= limit, isOver || !learns {
+        let goesOn = lastKnock.map { touch - $0 <= pause } == true
+        let enough = goesOn ? max(limit * Self.easing, Self.limits.lowerBound) : limit
+        if strongest >= enough, isOver || !learns {
             waiting.removeFirst()
-            count = lastKnock.map { touch - $0 <= pause } == true ? count + 1 : 1
+            count = goesOn ? count + 1 : 1
             lastKnock = touch
             return strongest
         }

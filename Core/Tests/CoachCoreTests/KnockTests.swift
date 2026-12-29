@@ -96,24 +96,38 @@ private struct Phone {
         state.learnKnock([1])
         #expect(state.settings.neededKnock == limit, "one knock is not enough to learn from")
         state.learnKnock([9, 9, 9])
-        #expect(state.settings.neededKnock == 1, "nobody has to hit the phone")
+        #expect(state.settings.neededKnock == 0.8, "nobody has to hit the phone")
     }
 
-    /// A touch of medium strength is no knock for someone who knocks harder.
+    /// Half as strong as the weakest learned knock is only a touch.
     @Test func firmTouchesAreNotKnocks() throws {
         var state = freshState()
         state.learnKnock([0.6, 0.7, 0.65])
         var detector = KnockDetector(limit: try #require(state.settings.neededKnock))
-        #expect(Phone(jolts: times.map { ($0, 0.27) }, touches: times).play(&detector).isEmpty)
+        #expect(Phone(jolts: times.map { ($0, 0.2) }, touches: times).play(&detector).isEmpty)
         #expect(Phone(jolts: times.map { ($0 + 5, 0.4) }, touches: times.map { $0 + 5 }).play(&detector, for: 9).count == 3)
     }
 
     @Test func aKnockLearnedByAnEarlierVersionBecomesStricter() {
         var state = freshState()
         state.settings.knockLimit = 0.3
-        #expect(abs(state.settings.neededKnock! - 0.48) < 0.001)
+        #expect(abs(state.settings.neededKnock! - 0.39) < 0.001)
         state.learnKnock([0.5, 0.5, 0.5])
-        #expect(abs(state.settings.neededKnock! - 0.4) < 0.001)
+        #expect(abs(state.settings.neededKnock! - 0.325) < 0.001)
+    }
+
+    /// Real knocks are never equally strong.
+    @Test func softerKnocksAfterTheFirstCount() throws {
+        var state = freshState()
+        state.learnKnock([0.6, 0.7, 0.65])
+        let limit = try #require(state.settings.neededKnock)
+        var detector = KnockDetector(limit: limit)
+        #expect(Phone(jolts: [(1, 0.32), (1.4, 0.22), (1.8, 0.2)], touches: times).play(&detector).count == 3)
+        // The softer ones alone do nothing, and a pause makes it strict again.
+        detector = KnockDetector(limit: limit)
+        #expect(Phone(jolts: times.map { ($0, 0.22) }, touches: times).play(&detector).isEmpty)
+        detector = KnockDetector(limit: limit)
+        #expect(Phone(jolts: [(1, 0.32), (2.5, 0.22)], touches: [1, 2.5]).play(&detector).count == 1)
     }
 
     @Test func everyKnockIsCountedOnlyOnce() {
