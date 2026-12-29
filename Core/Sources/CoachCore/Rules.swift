@@ -40,6 +40,10 @@ public enum Rules {
 
     /// Experience for a good day. Half the screen time earns double.
     public static func experience(minutes: Int) -> Int { min(40, max(5, 2400 / max(1, minutes))) }
+    /// Coins for a level that was reached. Some have a chest.
+    public static func coins(level: Int) -> Int { level < 2 ? 0 : level % 5 == 3 ? 50 : 10 }
+    /// Coins of a good day for its experience. The hard way brings double.
+    static func coins(experience: Int, isHard: Bool) -> Int { max(1, experience / 5) * (isHard ? 2 : 1) }
     public static let nameLimit = 15
     public static let keeperNames = ["Knox", "Future Self", "Porter", "Coach", "Olive"]
 }

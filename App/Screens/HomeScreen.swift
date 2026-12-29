@@ -43,12 +43,13 @@ struct HomeScreen: View {
             Button("Settings") { go(.settings) }
         } content: {
             VStack(spacing: 0) {
+                if let title = store.state.title { TitleBadge(title: title).padding(.top, 6) }
                 Spacer(minLength: 8)
                 picture.frame(maxHeight: 330)
                 if isOpen { KnockDots(count: sensor.count).padding(.top, 14) }
                 Spacer(minLength: 20)
                 if !store.state.settings.userName.isEmpty {
-                    Text("Hi \(store.state.settings.userName)" + (store.state.level > 2 ? " · \(store.state.title.name)" : "")).foregroundStyle(isNight ? .soft : Color.muted).padding(.bottom, 2)
+                    Text("Hi \(store.state.settings.userName)").foregroundStyle(isNight ? .soft : Color.muted).padding(.bottom, 2)
                 }
                 headline(title, detail, color: isNight ? .soft : .muted)
                 if let problem { warning(problem) }

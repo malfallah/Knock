@@ -4,7 +4,7 @@ const DAY = 1440
 const APPS = ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'Snapchat', 'X', 'Reddit', 'WhatsApp', 'Netflix']
 const state = {
   isSetUp: false, user: '', keeper: 'Knox', apps: ['Instagram', 'TikTok', 'YouTube'], free: 120, nextFree: null, raisedOn: null,
-  night: [1350, 390], nextNight: null, sounds: true, week: null, xp: 0, seen: 1, late: Infinity, place: 'hills', costume: '', perfect: 0, now: 12 * 60,
+  night: [1350, 390], nextNight: null, sounds: true, week: null, xp: 0, seen: 1, late: Infinity, place: 'hills', costume: '', costumes: [], coins: 0, spent: 0, perfect: 0, now: 12 * 60,
   used: 0, passes: [], emergency: false, visits: {}, reasons: [], day: 0, opened: false, closed: false,
 }
 
@@ -28,9 +28,9 @@ function gate() {
 }
 
 /// What the challenges ask for. With much free time there is more to give up.
-function nextGoal() {
+function nextGoal(isHard) {
   const free = state.free, isMuch = free > 240
-  return { minutes: Math.max(10, Math.floor(free * (isMuch ? 70 : free > 60 ? 80 : 90) / 100 / 5) * 5), passes: isMuch ? 0 : 1, evening: isMuch ? 120 : 60 }
+  return { minutes: Math.max(10, Math.floor(free * ((isMuch ? 70 : free > 60 ? 80 : 90) - (isHard ? 20 : 0)) / 100 / 5) * 5), passes: isHard ? 0 : 1, evening: (isMuch ? 120 : 60) + (isHard ? 60 : 0) }
 }
 const CHALLENGES = {
   lighter: { name: 'Lighter week', rule: g => `At most ${hours(g.minutes)} a day in your apps` },
@@ -42,8 +42,14 @@ const isGood = ({ is, goal }) => !state.emergency && { lighter: () => usedToday(
 /// Half the screen time earns double. Every 100 are a level.
 const worth = (is, goal) => Math.min(40, Math.max(5, Math.floor(2400 / (is === 'lighter' ? Math.min(goal.minutes, mostToday()) : mostToday()))))
 const level = () => 1 + Math.floor(state.xp / 100)
-function startWeek(is) {
-  state.week = { is, goal: nextGoal(), days: [], xp: 0 }
+/// Coins of a good day. The hard way brings double.
+const pay = (is, goal, isHard) => Math.max(1, Math.floor(worth(is, goal) / 5)) * (isHard ? 2 : 1)
+/// Every level that was reached brings coins too.
+const coins = () => { let sum = state.coins - state.spent; for (let n = 2; n <= level(); n++) sum += levelCoins(n); return sum }
+const canBuy = id => { const rank = RANKS[COSTUMES[id].rank]; return !state.costumes.includes(id) && rank.level <= level() && rank.price <= coins() }
+function buy(id) { if (canBuy(id)) { state.spent += RANKS[COSTUMES[id].rank].price; state.costumes.push(id); state.costume = id } }
+function startWeek(is, isHard = false) {
+  state.week = { is, isHard, goal: nextGoal(isHard), days: [], xp: 0, coins: 0 }
   state.week.waits = !isGood(state.week)
 }
 /// Starts a new day when it is time. The one before counts for the challenge.
@@ -56,8 +62,8 @@ function advance() {
       const good = isGood(w)
       w.days.push(good)
       w.isOver = w.days.length === 7
-      const isPerfect = w.isOver && w.days.every(Boolean), xp = good ? worth(w.is, w.goal) * (isPerfect ? 4 : 1) : 0
-      s.xp += xp; w.xp += xp
+      const isPerfect = w.isOver && w.days.every(Boolean), times = !good ? 0 : isPerfect ? 4 : 1, xp = worth(w.is, w.goal) * times, paid = pay(w.is, w.goal, w.isHard) * times
+      s.xp += xp; w.xp += xp; s.coins += paid; w.coins += paid
       if (isPerfect) s.perfect++
     }
     w.waits = false

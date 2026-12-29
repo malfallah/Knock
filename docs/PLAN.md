@@ -81,9 +81,16 @@ What it asks for depends on the free time. With more than 4 hours there is more 
 - **Experience** for a good day is 2400 divided by the minutes that are allowed, from 5 to 40.
   Half the screen time earns double. The last day of a perfect week counts four times.
 - Every 100 are a **level**. Levels are stops on a path that leads from the hills to the Moon.
-- Every fifth level is a **key** to the gate of the next place. On the others Knox gets a
-  **costume** or you get a **title**, up to level 30. Nothing on the path ever gives more time.
-- Costumes and places are chosen in the wardrobe. What is there follows from the level alone.
+- Every fifth level is a **key** to the gate of the next place.
+- **Coins** come from levels (10, and 50 from the chest on every level that ends in 3 or 8) and
+  from good days: a fifth of their experience. A **hard** week asks for more and pays double coins.
+- Coins buy **costumes** for Knox, and nothing else. There are 20 in five ranks: common (80 coins),
+  rare (200, from level 10), epic (400, level 20), legendary (800, level 30) and mythic (1,500,
+  level 40). Nothing here ever gives more time.
+- Every tenth level is a **title** with a badge on the first screen and a celebration: bronze
+  (Time Tamer), silver (Guardian of Time), gold (Master of Time) and diamond (Legend of Time).
+- Costumes and places are chosen in the wardrobe. A card with the costume, the title and the
+  level can be sent to a friend as a picture.
 - Each of the first three perfect weeks brings a visitor that stays in the sky.
 
 There is no server, so levels are compared by sending them to a friend.

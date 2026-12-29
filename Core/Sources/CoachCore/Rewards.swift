@@ -15,18 +15,18 @@ public enum Challenge: String, Codable, CaseIterable, Sendable {
 public struct Goal: Codable, Equatable, Sendable {
     /// The most minutes a day, for the lighter week.
     public let minutes: Int
-    /// The most passes a day.
+    /// The most passes a day. None if it is hard.
     public let passes: Int
     /// Minutes before bedtime without the apps.
     public let evening: Int
 
     /// `usual` is the use of the last days, if enough of them are known.
-    init(freeMinutes: Int, usual: Int?) {
+    init(freeMinutes: Int, usual: Int?, isHard: Bool) {
         let isMuch = freeMinutes > Rules.muchFreeTime
-        let share = isMuch ? 70 : freeMinutes > Rules.littleFreeTime ? 80 : 90
+        let share = (isMuch ? 70 : freeMinutes > Rules.littleFreeTime ? 80 : 90) - (isHard ? 20 : 0)
         minutes = max(10, min(usual ?? freeMinutes, freeMinutes) * share / 100 / 5 * 5)
-        passes = isMuch ? 0 : 1
-        evening = isMuch ? 120 : 60
+        passes = isHard ? 0 : 1
+        evening = (isMuch ? 120 : 60) + (isHard ? 60 : 0)
     }
 }
 
@@ -34,8 +34,11 @@ public struct Goal: Codable, Equatable, Sendable {
 public struct Week: Codable, Equatable, Sendable {
     public let challenge: Challenge
     public let goal: Goal
+    /// Asks for more and pays double.
+    public let isHard: Bool
     /// What it earned so far.
     public internal(set) var experience = 0
+    public internal(set) var coins = 0
     /// One for each day so far: whether it was good.
     public internal(set) var days: [Bool] = []
     /// The last day that was judged. A day never counts twice, whatever the clock does.
@@ -61,37 +64,64 @@ public enum Place: String, Codable, CaseIterable, Gift {
     }
 }
 
-/// What the gatekeeper can wear.
-public enum Costume: String, Codable, CaseIterable, Gift {
-    case explorer, chef, ninja, pirate, hero, knight, wizard, sorcerer, racer, king, astronaut
+/// How rare a costume is. The finer ones need a high level and many coins.
+public enum Rank: String, CaseIterable, Gift {
+    case common, rare, epic, legendary, mythic
 
     public var level: Int {
         switch self {
-        case .explorer: 2
-        case .chef: 4
-        case .ninja: 7
-        case .pirate: 9
-        case .hero: 12
-        case .knight: 14
-        case .wizard: 17
-        case .sorcerer: 19
-        case .racer: 22
-        case .king: 24
-        case .astronaut: Rules.pathEnd
+        case .common: 1
+        case .rare: 10
+        case .epic: 20
+        case .legendary: 30
+        case .mythic: 40
+        }
+    }
+
+    public var price: Int {
+        switch self {
+        case .common: 80
+        case .rare: 200
+        case .epic: 400
+        case .legendary: 800
+        case .mythic: 1_500
+        }
+    }
+
+    public var costumes: [Costume] { Costume.allCases.filter { $0.rank == self } }
+}
+
+/// What the gatekeeper can wear.
+public enum Costume: String, Codable, CaseIterable, Sendable {
+    case explorer, chef, pirate, detective, diver
+    case ninja, viking, knight, racer, robot
+    case hero, wizard, samurai, vampire, pharaoh
+    case sorcerer, astronaut, king, dragon
+    case timekeeper
+
+    public var rank: Rank {
+        switch self {
+        case .explorer, .chef, .pirate, .detective, .diver: .common
+        case .ninja, .viking, .knight, .racer, .robot: .rare
+        case .hero, .wizard, .samurai, .vampire, .pharaoh: .epic
+        case .sorcerer, .astronaut, .king, .dragon: .legendary
+        case .timekeeper: .mythic
         }
     }
 }
 
-/// A name of honor. The last one that was reached counts.
-public struct Honor: Gift, Equatable {
-    public let level: Int
-    public let name: String
+/// A title for every ten levels, each in a finer metal. They go on after the end of the path.
+public enum Honor: String, Codable, CaseIterable, Gift {
+    case bronze, silver, gold, diamond
 
-    public static let all = [
-        (1, "Newcomer"), (3, "Door Opener"), (6, "Calm Mind"), (8, "Habit Breaker"), (11, "Wave Rider"),
-        (13, "Time Saver"), (16, "Trail Finder"), (18, "Peak Climber"), (21, "City Light"), (23, "Focus Hero"),
-        (26, "Moonwalker"), (27, "Star Gazer"), (28, "Keeper of Time"), (29, "Legend"), (30, "Master of Time"),
-    ].map { Honor(level: $0.0, name: $0.1) }
+    public var level: Int {
+        switch self {
+        case .bronze: 10
+        case .silver: 20
+        case .gold: 30
+        case .diamond: 40
+        }
+    }
 }
 
 /// Comes with a perfect week, and stays. In this order.
@@ -104,6 +134,11 @@ struct Rewards: Codable, Equatable, Sendable {
     var perfectWeeks = 0
     var place = Place.hills
     var costume: Costume?
+    /// The ones that were bought.
+    var costumes: [Costume] = []
+    /// Coins from challenges. The ones from levels follow from the experience.
+    var coins = 0
+    var spent = 0
     /// The level up to which the path was walked on the screen.
     var seenLevel = 1
 }
@@ -129,12 +164,34 @@ extension CoachState {
 
     public var place: Place { rewards?.place ?? .hills }
     public var costume: Costume? { rewards?.costume }
-    public var title: Honor { Honor.all.last(where: has) ?? Honor.all[0] }
+    public var costumes: [Costume] { rewards?.costumes ?? [] }
+    /// What is left to spend.
+    public var coins: Int {
+        (rewards?.coins ?? 0) - (rewards?.spent ?? 0) + (0...level).reduce(0) { $0 + Rules.coins(level: $1) }
+    }
+    public var title: Honor? { Honor.allCases.last(where: has) }
+    /// The title that was earned since the path was seen last.
+    public var newTitle: Honor? { title.flatMap { $0.level > seenLevel ? $0 : nil } }
     public var visitors: [Visitor] { Array(Visitor.allCases.prefix(rewards?.perfectWeeks ?? 0)) }
     /// Whether the last perfect week brought someone. After the third nobody is left.
     public var visitorIsNew: Bool { (1...Visitor.allCases.count).contains(rewards?.perfectWeeks ?? 0) }
 
     public func has(_ gift: some Gift) -> Bool { gift.level <= level }
+    public func has(_ costume: Costume) -> Bool { costumes.contains(costume) }
+    public func canBuy(_ costume: Costume) -> Bool {
+        !has(costume) && has(costume.rank) && coins >= costume.rank.price
+    }
+
+    /// Buys it and puts it on.
+    public mutating func buy(_ costume: Costume, now: Date) {
+        guard canBuy(costume) else { return }
+        changeRewards {
+            $0.spent += costume.rank.price
+            $0.costumes.append(costume)
+            $0.costume = costume
+        }
+        note("Bought \(costume.rawValue) for \(costume.rank.price) coins", now: now)
+    }
 
     public mutating func choose(_ place: Place) { if has(place) { changeRewards { $0.place = place } } }
 
@@ -170,10 +227,11 @@ extension CoachState {
     public mutating func seeResult() { if week?.isOver == true { week?.isSeen = true } }
 
     /// What the next challenge would ask for.
-    public var nextGoal: Goal {
+    public func nextGoal(isHard: Bool) -> Goal {
         let known = recentMinutes ?? []
         return Goal(
-            freeMinutes: settings.freeMinutes, usual: known.count >= 3 ? known.reduce(0, +) / known.count : nil
+            freeMinutes: settings.freeMinutes, usual: known.count >= 3 ? known.reduce(0, +) / known.count : nil,
+            isHard: isHard
         )
     }
 
@@ -183,16 +241,21 @@ extension CoachState {
         Rules.experience(minutes: challenge == .lighter ? min(goal.minutes, settings.mostToday) : settings.mostToday)
     }
 
-    public mutating func startWeek(_ challenge: Challenge, now: Moment) {
+    /// Coins for a good day of it.
+    public func coins(for challenge: Challenge, goal: Goal, isHard: Bool) -> Int {
+        Rules.coins(experience: experience(for: challenge, goal: goal), isHard: isHard)
+    }
+
+    public mutating func startWeek(_ challenge: Challenge, isHard: Bool = false, now: Moment) {
         advance(to: now)
         guard isSetUp, runningWeek == nil else { return }
         let day = today.number
-        var new = Week(challenge: challenge, goal: nextGoal, lastDay: day)
+        var new = Week(challenge: challenge, goal: nextGoal(isHard: isHard), isHard: isHard, lastDay: day)
         // A day that is lost already is not a fair start, so tomorrow is the first one.
         // The day the last week ended with was counted by it.
         if isGood(new, at: now.date), day > (week?.lastDay ?? .min) { new.lastDay = day - 1 }
         week = new
-        note("Challenge started: \(challenge.rawValue)", now: now.date)
+        note("Challenge started: \(challenge.rawValue)\(isHard ? ", hard" : "")", now: now.date)
     }
 
     /// Whether the challenge counts today, or starts tomorrow.
@@ -217,14 +280,18 @@ extension CoachState {
         week.lastDay = day
         week.days.append(good)
         // All seven days are worth ten.
-        let earned = !good ? 0 : experience(for: week.challenge, goal: week.goal) * (week.isPerfect ? 4 : 1)
+        let times = !good ? 0 : week.isPerfect ? 4 : 1
+        let earned = experience(for: week.challenge, goal: week.goal) * times
+        let coins = coins(for: week.challenge, goal: week.goal, isHard: week.isHard) * times
         week.experience += earned
+        week.coins += coins
         self.week = week
         changeRewards {
             $0.experience += earned
+            $0.coins += coins
             if week.isPerfect { $0.perfectWeeks += 1 }
         }
-        note(good ? "A good day, \(earned) XP" : "Not a good day, the challenge goes on", now: now)
+        note(good ? "A good day, \(earned) XP, \(coins) coins" : "Not a good day, the challenge goes on", now: now)
         if week.isOver { note("Challenge over, \(week.goodDays) good days", now: now) }
     }
 }

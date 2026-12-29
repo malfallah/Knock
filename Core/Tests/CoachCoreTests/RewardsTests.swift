@@ -122,13 +122,13 @@ import Testing
             _ = state.appOpened("Instagram", via: "test", now: at(day, 13))
             state.appClosed("Instagram", now: at(day, 14, 40))
         }
-        #expect(state.nextGoal.minutes == 140, "two days are too few")
+        #expect(state.nextGoal(isHard: false).minutes == 140, "two days are too few")
         state.advance(to: at(13, 12))
         #expect(state.recentMinutes == [100, 100, 100])
-        #expect(state.nextGoal.minutes == 80)
+        #expect(state.nextGoal(isHard: false).minutes == 80)
         for day in 14...40 { state.advance(to: at(day, 12)) }
         #expect(state.recentMinutes?.count == 7)
-        #expect(state.nextGoal.minutes == 10, "never less than that")
+        #expect(state.nextGoal(isHard: false).minutes == 10, "never less than that")
     }
 
     @Test func calmEveningsEndAnHourBeforeBedtime() {
@@ -191,9 +191,9 @@ import Testing
     }
 
     @Test func muchFreeTimeMakesTheGoalsHarder() {
-        let much = state(free: 420).nextGoal, some = state(free: 120).nextGoal, little = state(free: 60).nextGoal
+        let much = state(free: 420).nextGoal(isHard: false), some = state(free: 120).nextGoal(isHard: false), little = state(free: 60).nextGoal(isHard: false)
         #expect(much.minutes == 290 && some.minutes == 95 && little.minutes == 50)
-        #expect(much.passes == 0 && some.passes == 1 && little.passes == 1)
+        #expect(much.passes == 1 && some.passes == 1 && little.passes == 1)
         #expect(much.evening == 120 && some.evening == 60 && little.evening == 60)
     }
 
@@ -212,28 +212,84 @@ import Testing
     @Test func levelsBringGiftsAndGates() {
         var state = freshState()
         state.choose(Place.seaside)
-        state.choose(Costume.explorer)
-        #expect(state.place == .hills && state.costume == nil)
+        #expect(state.place == .hills)
         state.rewards = Rewards(experience: 399)
         #expect(state.level == 4 && state.levelProgress == 99)
         #expect(!state.has(Place.seaside))
         state.rewards?.experience += 1
         state.choose(Place.seaside)
-        state.choose(Costume.chef)
-        #expect(state.place == .seaside && state.costume == .chef)
-        state.choose(Costume.king)
-        #expect(state.costume == .chef)
-        #expect(state.title.name == "Door Opener")
+        #expect(state.place == .seaside)
+        #expect(state.title == nil)
         state.rewards?.experience = 99_999
-        #expect(state.title.name == "Master of Time")
-        state.choose(nil)
-        #expect(state.costume == nil)
+        #expect(state.title == .diamond)
     }
 
-    @Test func everyLevelOfThePathBringsSomething() {
-        #expect(Place.allCases.map(\.level) == [1, 5, 10, 15, 20, 25])
-        let gifts = Place.allCases.map(\.level) + Costume.allCases.map(\.level) + Honor.all.map(\.level)
-        #expect(Set(gifts) == Set(1...Rules.pathEnd))
+    @Test func costumesAreBoughtWithCoinsAndTheFinerOnesNeedALevel() {
+        var state = freshState()
+        let now = at(10, 12).date
+        #expect(state.coins == 0 && Rules.coins(level: 1) == 0)
+        state.buy(.explorer, now: now)
+        state.choose(.explorer)
+        #expect(state.costume == nil && state.costumes.isEmpty)
+        // Levels 2, 3 with its chest, and 4 to 6.
+        state.rewards = Rewards(experience: 500)
+        #expect(state.coins == 10 + 50 + 10 + 10 + 10)
+        state.buy(.explorer, now: now)
+        #expect(state.costume == .explorer && state.coins == 10)
+        state.buy(.explorer, now: now)
+        #expect(state.coins == 10 && state.costumes == [.explorer])
+        state.choose(nil)
+        #expect(state.costume == nil)
+        state.choose(.explorer)
+        #expect(state.costume == .explorer)
+        // Coins alone are not enough.
+        state.rewards?.coins = 5_000
+        #expect(!state.canBuy(.ninja))
+        state.rewards?.experience = 900
+        #expect(state.canBuy(.ninja) && !state.canBuy(.hero))
+        state.rewards?.experience = 3_900
+        #expect(state.canBuy(.timekeeper))
+    }
+
+    @Test func ranksGetFinerAndEveryCostumeHasOne() {
+        #expect(Rank.allCases.map(\.level) == [1, 10, 20, 30, 40])
+        let prices = Rank.allCases.map(\.price)
+        #expect(prices == prices.sorted())
+        let sorted = Rank.allCases.flatMap(\.costumes)
+        #expect(sorted == Costume.allCases)
+    }
+
+    @Test func aHardWeekAsksForMoreAndPaysDouble() {
+        for free in [60, 120, 420] {
+            var easy = freshState()
+            easy.settings.freeMinutes = free
+            var hard = easy
+            let some = easy.nextGoal(isHard: false), more = easy.nextGoal(isHard: true)
+            #expect(more.minutes < some.minutes && more.passes < some.passes && more.evening > some.evening)
+            easy.startWeek(.fewer, now: at(10, 12))
+            hard.startWeek(.fewer, isHard: true, now: at(10, 12))
+            easy.advance(to: at(17, 12))
+            hard.advance(to: at(17, 12))
+            #expect(easy.experience == hard.experience)
+            #expect(easy.finishedWeek?.coins == easy.experience / 50 * 10)
+            #expect(hard.finishedWeek?.coins == 2 * (easy.finishedWeek?.coins ?? 0))
+            #expect(hard.coins == easy.coins + (easy.finishedWeek?.coins ?? 0))
+        }
+    }
+
+    @Test func aTitleComesEveryTenLevels() {
+        var state = freshState()
+        #expect(Honor.allCases.map(\.level) == [10, 20, 30, 40])
+        state.rewards = Rewards(experience: 899)
+        #expect(state.title == nil && state.newTitle == nil)
+        state.rewards?.experience = 900
+        #expect(state.title == .bronze && state.newTitle == .bronze)
+        state.seePath()
+        #expect(state.title == .bronze && state.newTitle == nil)
+        state.rewards?.experience = 1_899
+        #expect(state.newTitle == nil)
+        state.rewards?.experience = 3_900
+        #expect(state.title == .diamond && state.newTitle == .diamond)
     }
 
     @Test func thePathWaitsUntilItIsSeen() {

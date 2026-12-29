@@ -68,7 +68,7 @@ private struct Dice: RandomNumberGenerator {
                 if let visit, visit.end <= time, visit.isOut != true { #expect(comes != isLocked) }
                 if isLocked, let signal = state.signal(now: time) { #expect(signal.isQuiet ? signal.end > time : signal.end >= time) }
             case 11: state.setFreeMinutes(.random(in: 1...33, using: &dice) * 15, now: time)
-            case 12: state.startWeek(Challenge.allCases.randomElement(using: &dice)!, now: now())
+            case 12: state.startWeek(Challenge.allCases.randomElement(using: &dice)!, isHard: Bool.random(using: &dice), now: now())
             case 13:
                 state.seeResult()
                 if Bool.random(using: &dice) { state.seePath() }
@@ -76,6 +76,7 @@ private struct Dice: RandomNumberGenerator {
                 state.choose(place)
                 #expect(state.place == (state.has(place) ? place : before))
                 state.choose(Costume.allCases.randomElement(using: &dice))
+                state.buy(Costume.allCases.randomElement(using: &dice)!, now: now().date)
             default:
                 let start = Int.random(in: 0..<1440, using: &dice)
                 state.setNight(Night(start: start, end: (start + .random(in: 60...960, using: &dice)) % 1440))
@@ -89,6 +90,7 @@ private struct Dice: RandomNumberGenerator {
             if inside == nil, state.pass?.isRunning(at: time) != true, let signal = state.signalTime(now: time) {
                 #expect(signal <= time, "an alarm for an app that was left")
             }
+            #expect(state.coins >= 0 && Set(state.costumes).count == state.costumes.count)
             #expect(state.has(state.place) && state.costume.map { state.has($0) } ?? true)
             #expect((1...state.level).contains(state.seenLevel))
             #expect((state.week?.days.count ?? 0) <= Rules.challengeDays)

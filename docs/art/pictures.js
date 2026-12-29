@@ -1,6 +1,6 @@
 // Writes App/Screens/Pictures.swift from the drawings of the demo, so both look the same.
 const fs = require('fs'), path = require('path'), root = path.join(__dirname, '../..')
-const { PLACES, VISITORS, COSTUMES } = new Function(fs.readFileSync(path.join(root, 'site/demo/drawings.js'), 'utf8') + ';return { PLACES, VISITORS, COSTUMES }')()
+const { PLACES, VISITORS, COSTUMES, TITLES, RANKS, COIN, CHEST } = new Function(fs.readFileSync(path.join(root, 'site/demo/drawings.js'), 'utf8') + ';return { PLACES, VISITORS, COSTUMES, TITLES, RANKS, COIN, CHEST }')()
 const hex = color => '0x' + color.slice(1)
 const list = (art, tab) => art.length ? `[\n${art.map(([color, ...n]) => `${tab}    Piece(${hex(color)}, [${n.join(', ')}]),`).join('\n')}\n${tab}]` : '[]'
 const cases = (all, value) => Object.keys(all).map(key => `        case .${key}: ${value(all[key])}`).join('\n')
@@ -69,6 +69,40 @@ ${Visitors((v) => `CGPoint(x: ${v.x}, y: ${v.y})`)}
     var pieces: [Piece] {
         switch self {
 ${Visitors((v) => list(v.art, '        '))}
+        }
+    }
+}
+
+extension Rank {
+    var name: String {
+        switch self {
+${Object.entries(RANKS).map(([key, k]) => `        case .${key}: "${k.name}"`).join('\n')}
+        }
+    }
+
+    var color: Color {
+        switch self {
+${Object.entries(RANKS).map(([key, k]) => `        case .${key}: Color(hex: ${hex(k.color)})`).join('\n')}
+        }
+    }
+}
+
+enum Treasure {
+    static let coin: [Piece] = ${list(COIN, '    ').trim()}
+    static let chest: [Piece] = ${list(CHEST, '    ').trim()}
+}
+
+extension Honor {
+    var name: String {
+        switch self {
+${TITLES.map(t => `        case .${t.metal}: "${t.name}"`).join('\n')}
+        }
+    }
+
+    /// What the gatekeeper says to it.
+    var praise: String {
+        switch self {
+${TITLES.map(t => `        case .${t.metal}: "${t.praise}"`).join('\n')}
         }
     }
 }

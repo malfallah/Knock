@@ -83,7 +83,7 @@ struct PathScreen: View {
             HStack {
                 Button("Back") { go(.home) }.buttonStyle(LinkButton(color: .ink))
                 Spacer()
-                ShareLink(item: message) { Text("Compare") }.buttonStyle(LinkButton())
+                Button("Compare") { go(.card) }.buttonStyle(LinkButton())
             }
             .frame(minHeight: 44)
             .padding(.horizontal, 18)
@@ -105,10 +105,17 @@ struct PathScreen: View {
             }
             VStack(spacing: 8) {
                 LevelBar()
-                Text(next.map { "Next: \($0)" } ?? "You walked the whole path.")
+                Text(next.map { "Next: \($0)" } ?? "Levels go on, and so do the coins.")
                     .foregroundStyle(Color.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Button("Wardrobe") { go(.wardrobe) }.buttonStyle(BigButton(kind: .soft))
+                Button { go(.wardrobe) } label: {
+                    HStack(spacing: 10) {
+                        Text("Wardrobe")
+                        Coins(amount: store.state.coins)
+                    }
+                }
+                .buttonStyle(BigButton(kind: .soft))
+                .accessibilityLabel("Wardrobe")
             }
             .padding(.horizontal, 28)
             .padding(.top, 14)
@@ -120,18 +127,18 @@ struct PathScreen: View {
         .preferredColorScheme(.light)
     }
 
-    private var message: String {
-        "\(store.state.title.name), level \(store.state.level), \(store.state.experience) XP in Knock. Which level are you?"
-    }
-
     private var next: String? {
-        (store.state.level + 1..<max(store.state.level + 1, Rules.pathEnd + 1)).lazy.compactMap { Stop(level: $0).names.first }.first
+        let last = Honor.allCases.map(\.level).max() ?? Rules.pathEnd
+        guard store.state.level < last else { return nil }
+        return (store.state.level + 1...last).lazy
+            .compactMap { level in Stop(level: level).names.first.map { "\($0), level \(level)" } }
+            .first
     }
 
     private func walk(_ reader: ScrollViewProxy) async {
         let from = Int(walked)
         reader.scrollTo(from, anchor: .center)
-        guard from < end else { return }
+        guard from < end else { return await arrive() }
         try? await Task.sleep(for: .seconds(0.6))
         // Leaving in the middle is fine: the rest of the way is walked next time.
         guard !Task.isCancelled else { return }
@@ -142,8 +149,18 @@ struct PathScreen: View {
         }
         try? await Task.sleep(for: .seconds(reduceMotion ? 0 : seconds))
         guard !Task.isCancelled else { return }
-        store.change { $0.seePath() }
         Sounds.play(.yes)
+        await arrive()
+    }
+
+    /// A new title gets a moment of its own.
+    private func arrive() async {
+        guard store.state.seenLevel < store.state.level else { return }
+        try? await Task.sleep(for: .seconds(0.7))
+        guard !Task.isCancelled else { return }
+        let title = store.state.newTitle
+        store.change { $0.seePath() }
+        if title != nil { go(.honor) }
     }
 
     // MARK: Map
@@ -183,10 +200,13 @@ struct PathScreen: View {
         return ZStack(alignment: .topLeading) {
             Ellipse().fill(Color.ink.opacity(0.16)).frame(width: 50, height: 40).position(x: spot.x, y: spot.y + 5)
             Ellipse().fill(isIn ? Color.sun : .field).frame(width: 50, height: 40).position(spot)
+            if let title = stop.title {
+                Ellipse().stroke(title.rim, lineWidth: 5).frame(width: 58, height: 48).position(spot)
+            }
             Group {
-                if let costume = stop.costume {
+                if stop.hasChest {
                     if Double(stop.level) != walked {
-                        Knox(outfit: .only(costume), isStill: true).frame(width: 54, height: 63).position(x: spot.x, y: spot.y - 26)
+                        Picture(pieces: Treasure.chest).frame(width: 50, height: 50).position(x: spot.x, y: spot.y - 15)
                     }
                 } else if stop.place != nil {
                     Key().scaleEffect(0.36).position(spot)
@@ -197,7 +217,13 @@ struct PathScreen: View {
             .opacity(isIn ? 1 : 0.6)
             VStack(alignment: isLeft ? .trailing : .leading, spacing: 0) {
                 ForEach(stop.names, id: \.self) { name in
-                    Text(name).font(.custom(name == stop.title ? "Outfit-Regular" : "Outfit-SemiBold", fixedSize: 16))
+                    Text(name).font(.custom("Outfit-SemiBold", fixedSize: 16))
+                }
+                if stop.names.isEmpty, stop.level > 1 {
+                    HStack(spacing: 4) {
+                        Picture(pieces: Treasure.coin).frame(width: 18, height: 18)
+                        Text("\(Rules.coins(level: stop.level))").font(.custom("Outfit-Regular", fixedSize: 15))
+                    }
                 }
             }
             .foregroundStyle(stop.level >= 20 ? Color.field : .ink)
@@ -211,106 +237,127 @@ struct PathScreen: View {
     private struct Stop {
         let level: Int
 
-        var costume: Costume? { Costume.allCases.first { $0.level == level } }
+        var hasChest: Bool { coins > Rules.coins(level: 2) }
+        private var coins: Int { Rules.coins(level: level) }
+        private var rank: Rank? { level > 1 ? Rank.allCases.first { $0.level == level } : nil }
         var place: Place? { level > 1 ? Place.allCases.first { $0.level == level } : nil }
-        var title: String? { Honor.all.first { $0.level == level }.map { "“\($0.name)”" } }
-        var names: [String] { [costume?.name, place?.name, title].compactMap(\.self) }
+        var title: Honor? { Honor.allCases.first { $0.level == level } }
+        var names: [String] { [place?.name, title?.name, rank.map { "\($0.name) costumes" }, hasChest ? "\(coins) coins" : nil].compactMap(\.self) }
     }
 }
 
-/// Everything that can be worn, and the places behind the door.
-struct WardrobeScreen: View {
+/// A title on a piece of metal. The finest two shine.
+struct TitleBadge: View {
+    let title: Honor
+    var isBig = false
+    var isStill = false
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: isBig ? 10 : 7) {
+            Image(systemName: "star.fill").font(.system(size: isBig ? 20 : 13)).accessibilityHidden(true)
+            Text(title.name).font(isBig ? .custom("Outfit-SemiBold", size: 25, relativeTo: .title) : .label)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .foregroundStyle(title.ink)
+        .padding(.horizontal, isBig ? 24 : 14)
+        .padding(.vertical, isBig ? 11 : 6)
+        .background { LinearGradient(colors: title.metal, startPoint: .topLeading, endPoint: .bottomTrailing) }
+        .overlay { if title.shines, !isStill, !reduceMotion { shine } }
+        .clipShape(.capsule)
+        .overlay { Capsule().strokeBorder(.white.opacity(0.55), lineWidth: 1.5) }
+        .shadow(color: .ink.opacity(0.2), radius: 3, y: 2)
+    }
+
+    /// Light that runs over the metal and then rests a while.
+    private var shine: some View {
+        TimelineView(.animation) { context in
+            GeometryReader { space in
+                let every = title == .diamond ? 2.0 : 3.2
+                let time = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: every) / every
+                LinearGradient(colors: [.clear, .white.opacity(0.85), .clear], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 50)
+                    .rotationEffect(.degrees(15))
+                    .scaleEffect(y: 2)
+                    .offset(x: -60 + (space.size.width + 70) * min(1, time * 1.8))
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+private extension Honor {
+    var shines: Bool { self == .gold || self == .diamond }
+
+    var metal: [Color] {
+        switch self {
+        case .bronze: [Color(hex: 0xEDBE95), Color(hex: 0xC68650)]
+        case .silver: [Color(hex: 0xF6F7FA), Color(hex: 0xAEB6C5)]
+        case .gold: [Color(hex: 0xFDEBB0), Color(hex: 0xDDA83E)]
+        case .diamond: [Color(hex: 0xD9F6FF), Color(hex: 0x9BD0F2), Color(hex: 0xD3C2F8), Color(hex: 0xFBD9EE)]
+        }
+    }
+
+    var ink: Color {
+        switch self {
+        case .bronze: Color(hex: 0x3F2310)
+        case .silver: Color(hex: 0x2A303C)
+        case .gold: Color(hex: 0x4A3208)
+        case .diamond: Color(hex: 0x22304E)
+        }
+    }
+
+    /// Around its stop on the path.
+    var rim: Color {
+        switch self {
+        case .bronze: Color(hex: 0xA9652F)
+        case .silver: Color(hex: 0x8D95AB)
+        case .gold, .diamond: Color(hex: 0xC98F22)
+        }
+    }
+}
+
+/// Every tenth level is celebrated.
+struct HonorScreen: View {
+    let title: Honor
     let go: (RootScreen.Place) -> Void
 
     private let store = CoachStore.shared
-    @State private var note: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hasLanded = false
 
     var body: some View {
-        Page {
-            Button("Back") { go(.path) }.buttonStyle(LinkButton(color: .ink))
-            Spacer()
-        } content: {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Wardrobe").font(.heading).accessibilityAddTraits(.isHeader).accessibilityIdentifier("title")
-                Text("\(store.state.title.name), level \(store.state.level)")
-                    .font(.lead)
-                    .foregroundStyle(Color.muted)
-                    .accessibilityIdentifier("detail")
-                grid {
-                    item("Just \(store.state.settings.keeperName)", level: 1, isOn: store.state.costume == nil) {
-                        $0.choose(nil)
-                    } picture: {
-                        Knox(outfit: .none, isStill: true)
-                    }
-                    ForEach(Costume.allCases, id: \.self) { costume in
-                        item(costume.name, level: costume.level, isOn: store.state.costume == costume) {
-                            $0.choose(costume)
-                        } picture: {
-                            Knox(outfit: .only(costume), isStill: true)
-                        }
-                    }
+        Page {} content: {
+            VStack(spacing: 8) {
+                Spacer(minLength: 0)
+                ZStack {
+                    Knox(mood: .yes)
+                    if !reduceMotion { Burst() }
                 }
-                Text("Behind the door").font(.label).padding(.top, 18)
-                grid {
-                    ForEach(Place.allCases, id: \.self) { place in
-                        item(place.name, level: place.level, isOn: store.state.place == place) {
-                            $0.choose(place)
-                        } picture: {
-                            Window(sunHeight: 1, place: place)
-                        }
-                    }
-                }
-                Text(visitors).foregroundStyle(Color.muted).padding(.top, 14)
+                .frame(maxHeight: 260)
+                .accessibilityHidden(true)
+                Spacer(minLength: 0)
+                TitleBadge(title: title, isBig: true)
+                    .scaleEffect(hasLanded ? 1 : 0.2)
+                    .opacity(hasLanded ? 1 : 0)
+                    .padding(.bottom, 14)
+                Text(store.state.settings.userName.isEmpty ? "You earned it!" : "You earned it, \(store.state.settings.userName)!")
+                    .font(.heading)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("title")
+                Text(title.praise).font(.lead).foregroundStyle(Color.muted).accessibilityIdentifier("detail")
             }
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
             .padding(.horizontal, 28)
-            .padding(.bottom, 16)
+            .padding(.bottom, 12)
         } bottom: {
-            if let note {
-                Text(note).foregroundStyle(Color.alert).frame(maxWidth: .infinity).accessibilityIdentifier("note")
-            }
+            Button("Keep going") { go(.path) }.buttonStyle(BigButton())
         }
-        .sensoryFeedback(.selection, trigger: store.state.costume)
-        .sensoryFeedback(.selection, trigger: store.state.place)
-    }
-
-    private func grid(@ViewBuilder _ items: () -> some View) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 3), spacing: 22, content: items)
-            .padding(.top, 20)
-    }
-
-    private func item(
-        _ name: String, level: Int, isOn: Bool, choose: @escaping (inout CoachState) -> Void,
-        @ViewBuilder picture: () -> some View
-    ) -> some View {
-        let has = level <= store.state.level
-        return Button {
-            note = has ? nil : "\(name) comes with level \(level)."
-            if has { store.change(choose) }
-        } label: {
-            VStack(spacing: 3) {
-                picture().opacity(has ? 1 : 0.5)
-                Text(name).font(.small).lineLimit(1).minimumScaleFactor(0.7)
-                Group {
-                    if isOn {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.forest)
-                    } else {
-                        Text(has ? " " : "Level \(level)").foregroundStyle(Color.muted)
-                    }
-                }
-                .font(.small)
-                .frame(minHeight: 20)
-            }
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(has ? name : "\(name), level \(level)")
-        .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
-    }
-
-    private var visitors: String {
-        let here = store.state.visitors.map(\.name)
-        let next = here.count < Visitor.allCases.count ? "A perfect week brings \(here.isEmpty ? "a" : "another") visitor." : ""
-        return here.isEmpty ? next : "In your sky: \(here.formatted()). \(next)"
+        .onAppear { withAnimation(reduceMotion ? nil : .spring(duration: 0.8, bounce: 0.5).delay(0.3)) { hasLanded = true } }
+        .sensoryFeedback(.success, trigger: hasLanded)
     }
 }

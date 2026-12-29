@@ -139,6 +139,54 @@ p { margin: 8px 0 0; color: var(--muted); text-wrap: pretty }
 .trail .knox { overflow: visible }
 .trail .knox * { animation: none }
 .new::after { content: ""; display: inline-block; width: 9px; height: 9px; margin-left: 6px; border-radius: 5px; background: var(--alert); vertical-align: 2px }
+.badge { position: relative; display: inline-flex; align-items: center; gap: 7px; padding: 6px 16px 6px 12px; border-radius: 99px; overflow: hidden; font-weight: 600; font-size: 16px; line-height: 1.25; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .55), 0 2px 5px rgb(31 42 34 / .2) }
+.badge::before { content: "★"; font-size: 15px }
+.badge.bronze { color: #3F2310; background: linear-gradient(135deg, #EDBE95, #C68650) }
+.badge.silver { color: #2A303C; background: linear-gradient(135deg, #F6F7FA, #AEB6C5) }
+.badge.gold { color: #4A3208; background: linear-gradient(135deg, #FDEBB0, #DDA83E) }
+.badge.diamond { color: #22304E; background: linear-gradient(120deg, #D9F6FF, #9BD0F2 45%, #D3C2F8 75%, #FBD9EE) }
+.badge.gold::after, .badge.diamond::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / .85) 50%, transparent 62%); transform: translateX(-100%); animation: shine 3.2s ease-in-out infinite }
+.badge.diamond::after { animation-duration: 2s }
+@keyframes shine { 55%, 100% { transform: translateX(100%) } }
+.grand { margin: 0 0 14px } .grand .badge { font-size: 24px; padding: 10px 26px 10px 20px; gap: 10px; animation: pop .7s cubic-bezier(.3, 1.6, .5, 1) backwards .2s } .grand .badge::before { font-size: 22px }
+.cheer { position: relative } .cheer i { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; border-radius: 5px; background: var(--alert); opacity: 0; animation: cheer 2s ease-out .4s }
+.cheer i:nth-child(3n) { background: #EDB84C } .cheer i:nth-child(3n+1) { background: #4C7F58 }
+.cheer i:nth-child(1) { --x: 100px; --y: 0px }
+.cheer i:nth-child(2) { --x: -101px; --y: 93px }
+.cheer i:nth-child(3) { --x: 15px; --y: -173px }
+.cheer i:nth-child(4) { --x: 80px; --y: 104px }
+.cheer i:nth-child(5) { --x: -166px; --y: -29px }
+.cheer i:nth-child(6) { --x: 105px; --y: -68px }
+.cheer i:nth-child(7) { --x: -41px; --y: 157px }
+.cheer i:nth-child(8) { --x: -56px; --y: -105px }
+.cheer i:nth-child(9) { --x: 147px; --y: 52px }
+.cheer i:nth-child(10) { --x: -104px; --y: 44px }
+.cheer i:nth-child(11) { --x: 62px; --y: -136px }
+.cheer i:nth-child(12) { --x: 33px; --y: 102px }
+.cheer i:nth-child(13) { --x: -125px; --y: -71px }
+.cheer i:nth-child(14) { --x: 98px; --y: -23px }
+.cheer i:nth-child(15) { --x: -78px; --y: 114px }
+.cheer i:nth-child(16) { --x: -25px; --y: -173px }
+.cheer i:nth-child(17) { --x: 102px; --y: 84px }
+.cheer i:nth-child(18) { --x: -169px; --y: 10px }
+.cheer i:nth-child(19) { --x: 88px; --y: -90px }
+.cheer i:nth-child(20) { --x: -5px; --y: 163px }
+.cheer i:nth-child(21) { --x: -79px; --y: -91px }
+.cheer i:nth-child(22) { --x: 156px; --y: 18px }
+.cheer i:nth-child(23) { --x: -92px; --y: 67px }
+.cheer i:nth-child(24) { --x: 30px; --y: -148px }
+@keyframes cheer { from { opacity: 1; transform: none } to { opacity: 0; transform: translate(var(--x), var(--y)) } }
+.coin { display: inline-block; width: 1.1em; height: 1.1em; vertical-align: -.17em; margin-right: .28em }
+.purse { font-weight: 600; white-space: nowrap } .nav .purse { padding: 0 10px } .big .purse { margin-left: 6px }
+.rank { margin: 4px 0 0 }
+.kind { display: inline-block; padding: 3px 13px; border-radius: 99px; color: #fff; font-size: 15px; font-weight: 600 }
+h2 .kind + small { margin-left: 10px; font-size: 14px; font-weight: 400; color: var(--muted) }
+.mode { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 10px; border-radius: 99px; background: var(--field) }
+.mode button { min-height: 44px; border-radius: 99px; font-weight: 600 } .mode .on { background: var(--soft) } .mode .coin { margin-right: 2px }
+.card { align-self: center; width: min(320px, 100%); padding: 24px 20px 18px; border-radius: 32px; display: flex; flex-direction: column; align-items: center; gap: 8px; color: #fff; text-align: center; background: linear-gradient(160deg, var(--rank), #16291F 125%) }
+.card > b { font-size: 24px } .card > div:not(:last-child) { width: 100%; height: min(240px, 28vh); margin: 58px 0 10px; } .card .knox { height: 100%; overflow: visible }
+.card dl { width: 100%; margin: 12px 0 0; padding-top: 14px; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid rgb(255 255 255 / .3) } .card dt { font-size: 20px; font-weight: 600 } .card dd { margin: 0; font-size: 14px; opacity: .9 }
+.titles { display: grid; gap: 12px; padding-top: 10px } .titles div { display: flex; justify-content: space-between; align-items: center } .titles .shut .badge { opacity: .45 } .titles .shut .badge::after { animation: none }
 .things { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 12px; margin: 16px 0 18px }
 .things button { padding: 0; font-size: 14px }
 .things .knox { display: block; width: 86%; height: auto; margin: 18px auto 2px; overflow: visible }

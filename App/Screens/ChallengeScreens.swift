@@ -87,6 +87,7 @@ struct ChallengeScreen: View {
 
     private let store = CoachStore.shared
     @State private var picked = Challenge.lighter
+    @State private var isHard = false
 
     var body: some View {
         Page {
@@ -101,10 +102,11 @@ struct ChallengeScreen: View {
             .padding(.bottom, 12)
         } bottom: {
             if store.state.runningWeek == nil {
-                Button("Start") { store.change { $0.startWeek(picked, now: Clock.now) } }.buttonStyle(BigButton())
+                Button("Start") { store.change { $0.startWeek(picked, isHard: isHard, now: Clock.now) } }.buttonStyle(BigButton())
             }
         }
         .sensoryFeedback(.selection, trigger: picked)
+        .sensoryFeedback(.selection, trigger: isHard)
     }
 
     // MARK: Running
@@ -130,7 +132,8 @@ struct ChallengeScreen: View {
             return "Today earns nothing." + (week.days.count + 1 < Rules.challengeDays ? " Tomorrow is a new day." : "")
         }
         let used = week.challenge == .lighter ? "\(hours(store.state.usedMinutes(at: now.date))) so far. " : ""
-        return used + "Today is worth \(store.state.experience(for: week.challenge, goal: week.goal)) XP in the morning."
+        let coins = store.state.coins(for: week.challenge, goal: week.goal, isHard: week.isHard)
+        return used + "Today is worth \(store.state.experience(for: week.challenge, goal: week.goal)) XP and \(count(coins, "coin"))."
     }
 
     // MARK: Choice
@@ -138,28 +141,62 @@ struct ChallengeScreen: View {
     @ViewBuilder
     private var choice: some View {
         Spacer(minLength: 0)
-        Knox().frame(maxHeight: 170).frame(maxWidth: .infinity)
+        Knox().frame(maxHeight: 150).frame(maxWidth: .infinity)
         Spacer(minLength: 0)
         title("Pick your week")
-        Text("Good days earn experience, and less screen time earns more. Every level brings something.")
+        Text("Every good day pays experience and coins. Less screen time pays more.")
             .font(.lead)
             .foregroundStyle(Color.muted)
-            .padding(.bottom, 8)
+            .padding(.bottom, 6)
+        HStack(spacing: 4) {
+            mode("Normal", isOn: !isHard) { isHard = false }
+            mode("Hard", isOn: isHard) { isHard = true }
+        }
+        .padding(4)
+        .background(Color.field, in: .capsule)
         ForEach(Challenge.allCases, id: \.self) { challenge in option(challenge) }
     }
 
+    private func mode(_ name: String, isOn: Bool, choose: @escaping () -> Void) -> some View {
+        Button(action: choose) {
+            HStack(spacing: 6) {
+                Text(name).font(.label)
+                if name == "Hard" {
+                    Picture(pieces: Treasure.coin).frame(width: 19, height: 19)
+                    Text("×2").font(.small)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(isOn ? Color.soft : .clear, in: .capsule)
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name)
+        .accessibilityHint(name == "Hard" ? "Asks for more and pays double" : "")
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
     private func option(_ challenge: Challenge) -> some View {
-        let isOn = picked == challenge
+        let isOn = picked == challenge, goal = store.state.nextGoal(isHard: isHard)
+        let experience = store.state.experience(for: challenge, goal: goal)
+        let coins = store.state.coins(for: challenge, goal: goal, isHard: isHard)
         return Button { picked = challenge } label: {
             HStack(spacing: 14) {
                 Image(systemName: challenge.symbol).imageScale(.large).frame(width: 30)
                     .foregroundStyle(isOn ? Color.sun : .forest)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(challenge.name).font(.label)
-                    Text(challenge.rule(store.state.nextGoal)).font(.small).opacity(0.85)
+                    Text(challenge.rule(goal)).font(.small).opacity(0.85)
                 }
                 Spacer(minLength: 0)
-                Text("+\(store.state.experience(for: challenge, goal: store.state.nextGoal)) XP").font(.small)
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text("\(experience) XP")
+                    HStack(spacing: 4) {
+                        Picture(pieces: Treasure.coin).frame(width: 16, height: 16)
+                        Text("\(coins)")
+                    }
+                }
+                .font(.small)
             }
             .foregroundStyle(isOn ? .white : Color.ink)
             .padding(.horizontal, 18)
@@ -169,7 +206,7 @@ struct ChallengeScreen: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(challenge.name)
-        .accessibilityValue("\(challenge.rule(store.state.nextGoal)), \(store.state.experience(for: challenge, goal: store.state.nextGoal)) experience a day")
+        .accessibilityValue("\(challenge.rule(goal)), \(experience) experience and \(count(coins, "coin")) a day")
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
@@ -227,7 +264,7 @@ struct ResultScreen: View {
     }
 
     private var detail: String {
-        let earned = "\(count(week.goodDays, "good day")), \(week.experience) XP."
+        let earned = "\(count(week.goodDays, "good day")), \(week.experience) XP, \(count(week.coins, "coin"))."
         // Only the first weeks bring someone new.
         guard week.isPerfect, store.state.visitorIsNew, let visitor = store.state.visitors.last else { return earned }
         return earned + " And look, \(visitor.name) moved in."
@@ -240,7 +277,7 @@ struct ResultScreen: View {
 }
 
 /// Dots of color that fly out once.
-private struct Burst: View {
+struct Burst: View {
     @State private var isOut = false
     private static let colors = [0xC96A45, 0xEDB84C, 0xE684AC, 0x4C7F58, 0xF2C879].map { Color(hex: $0) }
 

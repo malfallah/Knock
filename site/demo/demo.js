@@ -4,7 +4,7 @@ const app = $('#app'), overlay = $('#overlay'), sheet = $('#sheet')
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 const wait = seconds => new Promise(done => setTimeout(done, seconds * 1000))
 const safe = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
-let place = 'welcome', talk = null, draft = {}, changing = false, inside = null, picked = 'lighter', note = ''
+let place = 'welcome', talk = null, draft = {}, changing = false, inside = null, picked = 'lighter', isHard = false, shown = '', scrolled = 0, note = ''
 
 if (window.parent !== window) {
   document.body.classList.add('framed')
@@ -39,7 +39,7 @@ const link = (text, act) => `<button type="button" data-act="${act}">${text}</bu
 const row = (title, value, act, note = '') => `<button type="button" class="row" data-act="${act}"><span>${title}${note ? `<small>${note}</small>` : ''}</span><span>${safe(value)}<i aria-hidden="true">›</i></span></button>`
 const you = (words, end) => state.user ? `${words}, ${state.user}${end}` : words + end
 const levels = () => link(state.seen < level() ? `<span class="new">Level ${level()}</span>` : 'Level ' + level(), 'go:path')
-const honor = () => TITLES.filter(([l]) => l <= level()).at(-1)[1]
+const honor = () => TITLES.findLast(t => t.level <= level())
 const bar = () => `<div class="level"><b>Level ${level()}</b><span>${state.xp % 100} of 100 XP</span><i><i style="width:max(12px,${state.xp % 100}%)"></i></i></div>`
 const me = (mood, more) => knox(mood, { costume: state.costume, ...more })
 const mine = () => ({ place: state.place, visitors: state.perfect })
@@ -73,7 +73,7 @@ const screens = {
     const next = button(state.week && !state.week.isOver ? `${CHALLENGES[state.week.is].name}, ${state.week.days.filter(Boolean).length} of 7` : 'Start a challenge', 'go:challenge', 'soft')
     return page({
       dark, center: 1, top: levels() + link('Settings', 'go:settings'),
-      body: `<div class="grow"></div><div style="height:min(300px,38vh)">${picture()}</div>${g.is === 'open' ? '<div class="raps" aria-hidden="true"><i></i><i></i><i></i></div>' : ''}<div class="grow"></div>${state.user ? `<p>Hi ${safe(state.user)}${level() > 2 ? ` · ${honor()}` : ''}</p>` : ''}<h1>${title}</h1><p style="margin-bottom:10px">${detail}</p>`,
+      body: `${honor() ? `<p class="rank">${badge(honor())}</p>` : ''}<div class="grow"></div><div style="height:min(300px,38vh)">${picture()}</div>${g.is === 'open' ? '<div class="raps" aria-hidden="true"><i></i><i></i><i></i></div>' : ''}<div class="grow"></div>${state.user ? `<p>Hi ${safe(state.user)}</p>` : ''}<h1>${title}</h1><p style="margin-bottom:10px">${detail}</p>`,
       feet: g.is === 'open' ? button('Or tap here', 'knock', 'soft').replace('<button', '<button aria-label="Knock"') : g.is === 'free' ? next : dark ? emergency('line') : emergency() + next,
     })
   },
@@ -114,40 +114,61 @@ const screens = {
   challenge() {
     const w = state.week && !state.week.isOver && state.week, top = link('Back', 'go:home') + levels()
     if (!w) return page({
-      top, body: `<div class="grow"></div><div style="height:min(150px,20vh)">${me()}</div><div class="grow"></div><h1>Pick your week</h1><p style="margin-bottom:12px">Good days earn experience, and less screen time earns more. Every level brings something.</p>
-        <div class="picks">${Object.entries(CHALLENGES).map(([id, c]) => `<button type="button" class="${picked === id ? 'on' : ''}" aria-pressed="${picked === id}" data-act="pick:${id}"><b>${c.name}<small>+${worth(id, nextGoal())} XP</small></b>${c.rule(nextGoal())}</button>`).join('')}</div>`,
+      top, body: `<div class="grow"></div><div style="height:min(130px,16vh)">${me()}</div><div class="grow"></div><h1>Pick your week</h1><p style="margin-bottom:12px">Every good day pays experience and coins. Less screen time pays more.</p>
+        <div class="mode">${[['Normal', false], ['Hard', true]].map(([name, is]) => `<button type="button" aria-label="${name}" aria-pressed="${isHard === is}" class="${isHard === is ? 'on' : ''}" data-act="mode:${is}">${name}${is ? ` <span>${coin}×2</span>` : ''}</button>`).join('')}</div>
+        <div class="picks">${Object.entries(CHALLENGES).map(([id, c]) => { const goal = nextGoal(isHard); return `<button type="button" class="${picked === id ? 'on' : ''}" aria-pressed="${picked === id}" data-act="pick:${id}"><b>${c.name}<small>${worth(id, goal)} XP · ${coin}${pay(id, goal, isHard)}</small></b>${c.rule(goal)}</button>` }).join('')}</div>`,
       feet: button('Start', 'begin'),
     })
     const good = isGood(w), last = w.days.length === 6
-    const status = w.waits ? 'Today was used up already, so all seven days are still ahead.' : !good ? 'Today earns nothing.' + (last ? '' : ' Tomorrow is a new day.') : `${w.is === 'lighter' ? hours(Math.floor(usedToday())) + ' so far. ' : ''}Today is worth ${worth(w.is, w.goal)} XP in the morning.`
+    const status = w.waits ? 'Today was used up already, so all seven days are still ahead.' : !good ? 'Today earns nothing.' + (last ? '' : ' Tomorrow is a new day.') : `${w.is === 'lighter' ? hours(Math.floor(usedToday())) + ' so far. ' : ''}Today is worth ${worth(w.is, w.goal)} XP and ${plural(pay(w.is, w.goal, w.isHard), 'coin')}.`
     return page({ top, body: `<div class="grow"></div><div style="height:min(230px,30vh)">${me(w.waits || good ? 'yes' : 'listening')}</div><div class="grow"></div>${week(w.days, w.waits ? -1 : w.days.length)}<h1>${w.waits ? 'It starts tomorrow' : `Day ${w.days.length + 1} of 7`}</h1><p style="color:var(--ink)">${CHALLENGES[w.is].rule(w.goal)}.</p><p>${status}</p>` })
   },
   result() {
     const w = state.week, good = w.days.filter(Boolean).length, isPerfect = good === 7
     const visitor = isPerfect && VISITORS[state.perfect - 1]
     return page({
-      center: 1, body: `<div class="grow"></div><div style="height:min(290px,25vh)">${isPerfect ? view(1) : me(good ? 'yes' : 'listening')}</div><div class="grow"></div>${week(w.days)}<h1>${isPerfect ? safe(you('What a week', '!')) : good ? 'Week over' : 'A new week, a new try'}</h1><p style="margin-bottom:10px">${plural(good, 'good day')}, ${w.xp} XP.${visitor ? ` And look, ${visitor.name} moved in.` : ''}</p>${bar()}`,
+      center: 1, body: `<div class="grow"></div><div style="height:min(290px,25vh)">${isPerfect ? view(1) : me(good ? 'yes' : 'listening')}</div><div class="grow"></div>${week(w.days)}<h1>${isPerfect ? safe(you('What a week', '!')) : good ? 'Week over' : 'A new week, a new try'}</h1><p style="margin-bottom:10px">${plural(good, 'good day')}, ${w.xp} XP, ${plural(w.coins, 'coin')}.${visitor ? ` And look, ${visitor.name} moved in.` : ''}</p>${bar()}`,
       feet: button('Walk the path', 'seen:path') + button('Next challenge', 'seen:challenge', 'soft'),
     })
   },
   path() {
-    const n = level(), next = [...Object.values(COSTUMES), ...Object.values(PLACES), ...TITLES.map(([l, name]) => ({ level: l, name: `“${name}”` }))].filter(g => g.level > n).sort((a, b) => a.level - b.level)[0]
+    const n = level(), next = [...TITLES, ...Object.values(PLACES), ...[3, 8, 13, 18, 23, 28, 33, 38].map(l => ({ level: l, name: '50 coins' }))].filter(g => g.level > n).sort((a, b) => a.level - b.level)[0]
     return page({
-      top: link('Back', 'go:home') + link('Compare', 'share'), body: `<div class="map">${trail(n, state.costume)}</div>`,
-      feet: `${note ? `<p class="note" role="status">${note}</p>` : ''}${bar()}<p style="margin-bottom:6px">${next ? `Next: ${next.name}` : 'You walked the whole path.'}</p>${button('Wardrobe', 'go:wardrobe', 'soft')}`,
+      top: link('Back', 'go:home') + link('Compare', 'go:card'), body: `<div class="map">${trail(n, state.costume)}</div>`,
+      feet: `${note ? `<p class="note" role="status">${note}</p>` : ''}${bar()}<p style="margin-bottom:6px">${next ? `Next: ${next.name}, level ${next.level}` : 'Levels go on, and so do the coins.'}</p>${button(`Wardrobe <span class="purse">${coin}${coins()}</span>`, 'go:wardrobe', 'soft').replace('<button', '<button aria-label="Wardrobe"')}`,
     })
   },
+  honor: () => page({
+    center: 1, body: `<div class="grow"></div><div class="cheer" style="height:min(250px,32vh)">${'<i></i>'.repeat(24)}${me('yes')}</div><div class="grow"></div><p class="grand">${badge(honor())}</p><h1>${safe(you('You earned it', '!'))}</h1><p style="margin-bottom:10px">${honor().praise}</p>`,
+    feet: button('Keep going', 'go:path'),
+  }),
   wardrobe() {
-    const item = (kind, id, thing, drawing) => {
-      const has = thing.level <= level(), on = state[kind] === id
-      return `<button type="button" class="${has ? '' : 'shut'}" aria-pressed="${on}" aria-label="${thing.name}${has ? '' : ', level ' + thing.level}" data-act="wear:${kind}:${id}">${drawing}<b>${thing.name}</b><small>${on ? '✓' : has ? '' : 'Level ' + thing.level}</small></button>`
-    }
+    const mine = (on, name, more, drawing, act, label = name) => `<button type="button" class="${more ? 'shut' : ''}" aria-pressed="${on}" aria-label="${label}" data-act="${act}">${drawing}<b>${name}</b><small>${on ? '✓' : more}</small></button>`
+    const suit = id => { const c = COSTUMES[id], has = state.costumes.includes(id); return mine(state.costume === id, c.name, has ? '' : level() < RANKS[c.rank].level ? `Level ${RANKS[c.rank].level}` : coin + RANKS[c.rank].price, knox('listening', { costume: id }), 'try:' + id) }
     const here = VISITORS.slice(0, state.perfect).map(v => v.name)
     return page({
-      top: link('Back', 'go:path'), body: `<h1>Wardrobe</h1><p>${honor()}, level ${level()}</p>${note ? `<p class="note" role="status">${note}</p>` : ''}
-        <div class="things">${item('costume', '', { name: 'Just ' + safe(state.keeper), level: 1 }, knox())}${Object.entries(COSTUMES).map(([id, c]) => item('costume', id, c, knox('listening', { costume: id }))).join('')}</div>
-        <h2>Behind the door</h2><div class="things">${Object.entries(PLACES).map(([id, p]) => item('place', id, p, openKeyhole(1, { place: id }))).join('')}</div>
+      top: link('Back', 'go:path') + `<span class="purse" aria-label="${plural(coins(), 'coin')}">${coin}${coins()}</span>`, body: `<h1>Wardrobe</h1><p>${state.costumes.length} of ${Object.keys(COSTUMES).length} costumes</p>${note ? `<p class="note" role="status">${note}</p>` : ''}
+        ${Object.entries(RANKS).map(([rank, k]) => `<h2><span class="kind" style="background:${k.color}">${k.name}</span>${k.level > level() ? `<small>From level ${k.level}</small>` : ''}</h2><div class="things">${rank === 'common' ? mine(!state.costume, 'Just ' + safe(state.keeper), '', knox(), 'wear:costume:') : ''}${Object.keys(COSTUMES).filter(id => COSTUMES[id].rank === rank).map(suit).join('')}</div>`).join('')}
+        <h2>Behind the door</h2><div class="things">${Object.entries(PLACES).map(([id, p]) => mine(state.place === id, p.name, p.level <= level() ? '' : 'Level ' + p.level, openKeyhole(1, { place: id }), 'wear:place:' + id)).join('')}</div>
+        <h2>Titles</h2><div class="titles">${TITLES.map(t => `<div class="${t.level <= level() ? '' : 'shut'}">${badge(t)}<small>Level ${t.level}</small></div>`).join('')}</div>
         <p style="padding:14px 0">${here.length ? `In your sky: ${here.join(', ')}. ` : ''}${here.length < 3 ? `A perfect week brings ${here.length ? 'another' : 'a'} visitor.` : ''}</p>`,
+    })
+  },
+  /// One costume, large.
+  costume() {
+    const c = COSTUMES[shown], k = RANKS[c.rank], has = state.costumes.includes(shown), short = k.price - coins(), isLow = level() < k.level
+    return page({
+      top: link('Back', 'go:wardrobe') + `<span class="purse" aria-label="${plural(coins(), 'coin')}">${coin}${coins()}</span>`, center: 1,
+      body: `<div class="grow"></div><div class="cheer" style="height:min(300px,40vh)">${note === 'new' ? '<i></i>'.repeat(24) : ''}${knox(note === 'new' ? 'yes' : 'listening', { costume: shown })}</div><div class="grow"></div><p><span class="kind" style="background:${k.color}">${k.name}</span></p><h1>${c.name}</h1><p style="margin-bottom:10px">${has ? 'It is yours.' : isLow ? `${k.name} costumes open at level ${k.level}.` : short > 0 ? `${plural(short, 'coin')} to go. Hard weeks pay double.` : 'You have enough for it.'}</p>`,
+      feet: has ? button('Show it to a friend', 'go:card') + (state.costume === shown ? '' : button('Wear it', 'wear:costume:' + shown, 'soft')) : button(`Buy for <span class="purse">${coin}${k.price}</span>`, 'buy:' + shown, '', !canBuy(shown)).replace('<button', `<button aria-label="Buy for ${k.price} coins"`),
+    })
+  },
+  card() {
+    const c = COSTUMES[state.costume], k = c && RANKS[c.rank]
+    return page({
+      top: link('Back', 'go:path'),
+      body: `<div class="grow"></div><div class="card" style="--rank:${k ? k.color : FOREST}"><b>${safe(state.user || state.keeper)}</b>${honor() ? badge(honor()) : ''}<div>${knox('yes', { costume: state.costume })}</div>${c ? `<b>${c.name}</b><span>${k.name} costume</span>` : ''}<dl><div><dt>${level()}</dt><dd>Level</dd></div><div><dt>${state.xp}</dt><dd>XP</dd></div><div><dt>${state.costumes.length} of ${Object.keys(COSTUMES).length}</dt><dd>Costumes</dd></div></dl></div><div class="grow"></div>${note ? `<p class="note" role="status">${note}</p>` : ''}`,
+      feet: button('Send to a friend', 'share'),
     })
   },
   talk: talkScreen,
@@ -207,6 +228,8 @@ function draw(isSame = false) {
   $('.body').scrollTop = at
   if (place === 'talk') $('#lines').scrollTop = 1e6
   if (place === 'path') walk(isSame)
+  if (place === 'path') scrolled = 0
+  if (place === 'wardrobe' && !isSame) $('.body').scrollTop = scrolled
   const dark = place === 'night' || (place === 'home' && gate().is === 'bedtime')
   document.body.classList.toggle('on-dark', dark || (place === 'home' && gate().is === 'running'))
   $('meta[name=theme-color]').content = dark ? '#1F3F30' : place === 'home' && gate().is === 'running' ? PLACES[state.place].sky : '#F2ECDF'
@@ -214,16 +237,16 @@ function draw(isSame = false) {
 /// Knox walks from the level that was seen last to the one of now, and the map follows.
 function walk(isStill) {
   const to = Math.min(TRAIL.end, level()), from = isStill || calm ? to : Math.min(to, state.seen), body = $('.body'), map = $('.trail'), start = performance.now()
-  state.seen = level()
+  const arrive = () => { const isNew = honor()?.level > state.seen; state.seen = level(); if (isNew) go('honor') }
   const put = t => {
     $('#walker').setAttribute('transform', `translate(${TRAIL.x(t)} ${TRAIL.y(t) - Math.abs(Math.sin(t * Math.PI * 3)) * (t === to ? 0 : 9)})`)
     $('#walked').setAttribute('d', 'M' + Array.from({ length: Math.ceil((t - .4) * 12) + 1 }, (_, i) => { const u = Math.min(t, .4 + i / 12); return `${TRAIL.x(u)} ${TRAIL.y(u)}` }).join('L'))
     if (!isStill) body.scrollTop = TRAIL.y(t) * map.clientWidth / 360 - body.clientHeight / 2
   }
   put(from)
-  if (from === to) return
+  if (from === to) return setTimeout(() => { if (place === 'path') arrive() }, 300)
   const long = Math.min(4, .9 * (to - from)) * 1000
-  const frame = now => { if ($('.trail') !== map) return; const k = Math.min(1, Math.max(0, (now - start - 500) / long)); put(k < 1 ? from + (to - from) * (k * k * (3 - 2 * k)) : to); if (k < 1) requestAnimationFrame(frame); else play('yes') }
+  const frame = now => { if ($('.trail') !== map) return; const k = Math.min(1, Math.max(0, (now - start - 500) / long)); put(k < 1 ? from + (to - from) * (k * k * (3 - 2 * k)) : to); if (k < 1) requestAnimationFrame(frame); else { play('yes'); setTimeout(() => { if ($('.trail') === map) arrive() }, 700) } }
   requestAnimationFrame(frame)
 }
 function go(next) {
@@ -340,7 +363,7 @@ function controls() {
   const say = place === 'talk' && talk && !talk.pending && talk.turns.at(-1)?.is !== 'allow'
   const lines = ['Just bored', 'Reply to my sister about dinner', 'Check something quick', "It's my first time today", 'I only used it for 5 minutes today']
   sheet.innerHTML = `<h2>Demo controls</h2>${say ? `<div class="label">Say this</div><div class="chips">${lines.map(l => chip(l, 'say:' + l)).join('')}</div>` : ''}
-    <div class="label">Jump to</div><div class="chips">${chip('Free time', 'jump:free')}${chip('Free time used up', 'jump:used')}${chip('Bedtime', 'jump:night')}${chip('Tomorrow', 'jump:next')}${chip('A perfect week', 'jump:week')}${chip('Level 30', 'jump:top')}${chip('Setup', 'jump:setup')}</div>
+    <div class="label">Jump to</div><div class="chips">${chip('Free time', 'jump:free')}${chip('Free time used up', 'jump:used')}${chip('Bedtime', 'jump:night')}${chip('Tomorrow', 'jump:next')}${chip('A perfect week', 'jump:week')}${TITLES.map(t => chip('Level ' + t.level, 'jump:' + t.level)).join('')}${chip('Setup', 'jump:setup')}</div>
     <div class="label">Outside of Knock</div><div class="chips">${chip('Home Screen', 'phone')}</div>
     <p style="font-size:15px;margin:16px 0">The answers here follow simple rules in this page. In the app, the model on your iPhone reads what you write.</p>${button('Close', 'hide', 'soft')}`
   sheet.hidden = false
@@ -359,8 +382,8 @@ function jump(to) {
   if (to === 'free' || to === 'used') move(noon)
   if (to === 'used') { s.used = s.free; s.visits = { [s.apps[0] || 'Instagram']: { count: 4, minutes: 52 } } }
   if (to === 'night') s.now = isNight() ? s.now : until(s.night[0])
-  if (to === 'top') { s.xp = Math.max(s.xp, 2900); return go('path') }
-  if (to === 'week') { s.week = null; Object.assign(s, { emergency: false, passes: [], visits: {}, late: Infinity }); startWeek(picked); while (!s.week.isOver) { s.now = until(s.night[1]); advance() } }
+  if (+to) { s.xp = (to - 1) * 100; s.seen = to - 1; Object.assign(s, { coins: (to - 1) * 25, spent: 0, costumes: [], costume: '' }); if (PLACES[s.place].level > to) s.place = 'hills'; return go('path') }
+  if (to === 'week') { s.week = null; Object.assign(s, { emergency: false, passes: [], visits: {}, late: Infinity }); startWeek(picked, isHard); while (!s.week.isOver) { s.now = until(s.night[1]); advance() } }
   go('home')
 }
 
@@ -381,17 +404,20 @@ const acts = {
   turn(step) { draft.free += Number(step); draw(true) },
   sounds() { state.sounds = !state.sounds; draw(true); play('knock') },
   async share() {
-    const text = `${honor()}, level ${level()}, ${state.xp} XP in Knock. Which level are you?`
+    const text = `${honor() ? honor().name + ', level' : 'Level'} ${level()}, ${state.xp} XP in Knock. ${state.costume ? `${safe(state.keeper)} wears the ${RANKS[COSTUMES[state.costume].rank].name.toLowerCase()} ${COSTUMES[state.costume].name}. ` : ''}Which level are you?`
     try { navigator.share ? await navigator.share({ text }) : await navigator.clipboard.writeText(text); note = navigator.share ? '' : 'Copied. Send it to a friend.' } catch { note = '' }
-    if (place === 'path') draw(true)
+    if (place === 'card') draw(true)
   },
+  mode(is) { isHard = is === 'true'; draw(true) },
+  try(id) { shown = id; scrolled = $('.body').scrollTop; go('costume') },
+  buy(id) { buy(id); play('key'); note = 'new'; draw(true); note = '' },
   pick(id) { picked = id; draw(true) },
-  begin() { startWeek(picked); play('yes'); go('challenge') },
+  begin() { startWeek(picked, isHard); play('yes'); go('challenge') },
   seen(to) { state.week.isSeen = true; go(to) },
   wear(what) {
-    const [kind, id] = what.split(':'), thing = (kind === 'place' ? PLACES : COSTUMES)[id]
-    note = thing && thing.level > level() ? `${thing.name} comes with level ${thing.level}.` : ''
-    if (!note) { state[kind] = id; play('rap') }
+    const [kind, id] = what.split(':'), far = kind === 'place' && PLACES[id].level > level()
+    note = far ? `${PLACES[id].name} comes with level ${PLACES[id].level}.` : ''
+    if (!far) { state[kind] = id; play('rap') }
     draw(true)
   },
   // In the app, the iPhone feels real knocks. A page is not told about them.
