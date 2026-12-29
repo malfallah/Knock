@@ -29,7 +29,7 @@ private struct Dice: RandomNumberGenerator {
             state.advance(to: now())
             let gate = state.gate(at: now())
             let lastPass = state.today.normalPasses.last
-            switch Int.random(in: 0..<13, using: &dice) {
+            switch Int.random(in: 0..<16, using: &dice) {
             case 0...3:
                 let app = ["Instagram", "Reddit", "TikTok", nil].randomElement(using: &dice)!
                 let isStopped = state.appOpened(app, via: "test", now: now())
@@ -68,6 +68,16 @@ private struct Dice: RandomNumberGenerator {
                 if let visit, visit.end <= time, visit.isOut != true { #expect(comes != isLocked) }
                 if isLocked, let signal = state.signal(now: time) { #expect(signal.isQuiet ? signal.end > time : signal.end >= time) }
             case 11: state.setFreeMinutes(.random(in: 1...33, using: &dice) * 15, now: time)
+            case 12: state.startWeek(Challenge.allCases.randomElement(using: &dice)!, now: now())
+            case 13:
+                state.seeResult()
+                let before = state.keys
+                let place = Place.allCases.randomElement(using: &dice)!, coat = Coat.allCases.randomElement(using: &dice)!
+                let hadPlace = state.has(place)
+                let isPlace = state.choose(place, now: time)
+                #expect(isPlace == (hadPlace || before >= place.price))
+                #expect(state.keys == before - (isPlace && !hadPlace ? place.price : 0))
+                state.choose(coat, now: time)
             default:
                 let start = Int.random(in: 0..<1440, using: &dice)
                 state.setNight(Night(start: start, end: (start + .random(in: 60...960, using: &dice)) % 1440))
@@ -81,6 +91,9 @@ private struct Dice: RandomNumberGenerator {
             if inside == nil, state.pass?.isRunning(at: time) != true, let signal = state.signalTime(now: time) {
                 #expect(signal <= time, "an alarm for an app that was left")
             }
+            #expect(state.keys >= 0)
+            #expect(state.has(state.place) && state.has(state.coat))
+            #expect((state.week?.days.count ?? 0) <= Rules.challengeDays)
             let copy = try JSONDecoder().decode(CoachState.self, from: JSONEncoder().encode(state))
             #expect(copy == state)
         }

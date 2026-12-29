@@ -216,7 +216,6 @@ private func s(_ seconds: Double) -> Moment { at(10, 12, 0, seconds) }
 @Suite struct SavingTests {
     @Test func survivesSaving() throws {
         var state = newState()
-        state.plant(goal: 7, now: s(0))
         state.remember(CheckInRecord(date: s(0).date, app: "Reddit", reasons: ["a"], decision: .allowed, minutes: 1), now: s(0))
         state.startPass(for: reddit, minutes: 1, now: s(0))
         _ = state.appOpened("Reddit", via: "test", now: s(1))

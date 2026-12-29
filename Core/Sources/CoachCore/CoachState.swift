@@ -66,10 +66,13 @@ public struct CoachState: Codable, Equatable, Sendable {
     public private(set) var apps: [GatedApp] = Array(GatedApp.popular.prefix(3))
     /// The last pass. It may be over.
     public private(set) var pass: Pass?
-    public private(set) var tree: Tree?
-    public private(set) var grove: [GrownTree] = []
-    /// How many trees of the grove were celebrated already.
-    public private(set) var celebrated = 0
+    var week: Week?
+    var rewards: Rewards?
+    /// Minutes in the apps on the last days, for the challenge.
+    var recentMinutes: [Int]?
+    /// Only in data of earlier versions.
+    var tree: OldTree?
+    var grove: [OldTree]?
     /// Newest first.
     public private(set) var log: [LogEntry] = []
 
@@ -113,8 +116,8 @@ public struct CoachState: Codable, Equatable, Sendable {
     public init?(firstVersion data: Data, now: Moment) {
         struct Old: Decodable {
             let apps: [GatedApp]
-            let tree: Tree?
-            let grove: [GrownTree]
+            let tree: OldTree?
+            let grove: [OldTree]
             let celebrated: Int
             /// Only newer versions have it, and those must not lose it.
             let settings: Choices?
@@ -124,7 +127,7 @@ public struct CoachState: Codable, Equatable, Sendable {
         apps = old.apps
         tree = old.tree
         grove = old.grove
-        celebrated = old.celebrated
+        tradeTrees(now: now.date)
     }
 
     /// A day on which the free time is already used up. For tests and the walkthrough.
@@ -139,8 +142,9 @@ public struct CoachState: Codable, Equatable, Sendable {
 
     // MARK: Day
 
-    /// Starts a new day when it is time, and lets the tree grow for the days before.
+    /// Starts a new day when it is time, and counts the days before for the challenge.
     public mutating func advance(to now: Moment) {
+        if tree != nil || grove != nil { tradeTrees(now: now.date) }
         let day = now.day(settings.night)
         guard startsNewDay(now) else {
             // The clock or the bedtime moved a little: this day was started already,
@@ -154,10 +158,10 @@ public struct CoachState: Codable, Equatable, Sendable {
             }
             return
         }
-        // Days without our app have no broken pass, so they count as kept.
         for past in today.number..<max(day, today.number + 1) {
-            judge(past, kept: past > today.number || today.wasKept, now: now.date)
+            judge(past, isToday: past == today.number, now: now.date)
         }
+        if isSetUp { recentMinutes = Array(((recentMinutes ?? []) + [usedMinutes(at: now.date)]).suffix(7)) }
         today = DayRecord(number: day, startedAt: now.date, hasNewNight: settings.nextNight == nil ? nil : true)
         // Someone may still be inside since yesterday. Only the lateness counts today.
         visits = visits.filter { $0.value.isOut != true }
@@ -196,18 +200,13 @@ public struct CoachState: Codable, Equatable, Sendable {
         return then.next(minuteOfDay: night.end)
     }
 
-    private mutating func judge(_ day: Int, kept: Bool, now: Date) {
-        guard var tree, day > tree.lastDay else { return }
-        tree.lastDay = day
-        if kept { tree.kept += 1 }
-        note(kept ? "Day kept, the tree grew" : "Day missed, the tree waits", now: now)
-        if tree.kept >= tree.goal {
-            grove.append(GrownTree(id: UUID(), goal: tree.goal, date: now))
-            self.tree = nil
-        } else {
-            self.tree = tree
-        }
+    /// Seconds in the apps today, also in the one that is open now.
+    func usedSeconds(at now: Date) -> TimeInterval {
+        today.uses.values.map(\.seconds).reduce(0, +)
+            + visits.values.map { $0.used(until: $0.lockedAt ?? now) }.reduce(0, +)
     }
+
+    public func usedMinutes(at now: Date) -> Int { Int(usedSeconds(at: now) / 60) }
 
     // MARK: Rules
 
@@ -335,17 +334,6 @@ public struct CoachState: Codable, Equatable, Sendable {
         note("Check in for \(checkIn.app): \(checkIn.decision.rawValue)", now: now.date)
     }
 
-    // MARK: Tree
-
-    public mutating func plant(goal: Int, now: Moment) {
-        advance(to: now)
-        guard tree == nil, Rules.challenges.contains(goal) else { return }
-        tree = Tree(goal: goal, lastDay: now.day(settings.night) - 1)
-        note("Planted a tree for \(goal) days", now: now.date)
-    }
-
-    public mutating func celebrate() { celebrated = grove.count }
-
     // MARK: Apps
 
     /// The list is for asking and opening. The gate itself does not depend on
@@ -415,13 +403,13 @@ public struct CoachState: Codable, Equatable, Sendable {
         switch gate(at: now) {
         case .running(let pass):
             usedPassID = pass.id
-            start(key, passID: pass.id, end: pass.end, isDouble: isDouble, now: now.date)
+            start(key, passID: pass.id, end: pass.end, isDouble: isDouble, now: now)
             if !isDouble { note("\(key) opened, pass running, stayed out of the way (\(route))", now: now.date) }
             return false
         case .free(let left):
             let bedtime = now.next(minuteOfDay: settings.night.start)
             let end = min(now.date.addingTimeInterval(left), bedtime)
-            start(key, passID: nil, end: end, isDouble: isDouble, now: now.date)
+            start(key, passID: nil, end: end, isDouble: isDouble, now: now)
             if !isDouble { note("\(key) opened, \(Int(left / 60)) min of free time left (\(route))", now: now.date) }
             return false
         default:
@@ -435,8 +423,10 @@ public struct CoachState: Codable, Equatable, Sendable {
         return true
     }
 
-    private mutating func start(_ key: String, passID: UUID?, end: Date, isDouble: Bool, now: Date) {
-        visits[key] = Visit(passID: passID, end: end, openedAt: now)
+    private mutating func start(_ key: String, passID: UUID?, end: Date, isDouble: Bool, now: Moment) {
+        visits[key] = Visit(passID: passID, end: end, openedAt: now.date)
+        let left = Int(now.next(minuteOfDay: settings.night.start).timeIntervalSince(now.date) / 60)
+        today.lastOpening = min(left, today.lastOpening ?? left)
         if !isDouble { today.uses[key, default: .init()].visits += 1 }
     }
 

@@ -59,7 +59,8 @@ enum Switches {
         for day in 0...days {
             let then = Moment(start.addingTimeInterval(TimeInterval(day * 86_400)))
             state.advance(to: then)
-            if state.tree == nil { state.plant(goal: 7, now: then) }
+            // A week that ends on the last day waits to be seen.
+            if day < days, state.runningWeek == nil { state.startWeek(.fewer, now: then) }
         }
         return state
     }

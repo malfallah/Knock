@@ -28,7 +28,7 @@ struct CheckInScreen: View {
 
     var body: some View {
         if let opening {
-            Opening(growth: store.state.tree?.growth ?? 0) {
+            Opening {
                 door.open(app, minutes: opening)
                 go(.home)
             }

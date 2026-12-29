@@ -13,9 +13,9 @@ what they mean, so it is easier to fool.
    AltStore and Sideloadly work too.
 3. **Do not put it inside LiveContainer.** Shortcuts would not see its actions.
 4. A free Apple ID signs apps for 7 days. Knock reminds you a day before. Your
-   tree and your settings stay.
+   level and your settings stay.
 
-**Coming from Time Coach?** Knock replaces it. Your apps, trees and automations
+**Coming from Time Coach?** Knock replaces it. Your apps and automations
 stay. If you used the version with Foqos, stop its profile in Foqos, then delete
 that app, its two shortcuts and its automations.
 

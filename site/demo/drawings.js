@@ -37,50 +37,55 @@ function knox(mood = 'listening', { badge, lock, tint = FOREST, eye = FIELD, pup
     ${lock ? '<circle cx="120" cy="192" r="9" fill="#16291F"/><path d="M116 194h8l4 24h-16z" fill="#16291F"/>' : ''}${mark}${sleep}</g></g></svg>`
 }
 
-const BRANCHES = [
-  ['M173 300Q150 262 116 240', 112, 236, 36], ['M175 290Q205 258 234 234', 236, 230, 36], ['M171 268Q130 222 96 188', 92, 184, 34],
-  ['M176 262Q222 214 250 180', 254, 176, 34], ['M172 250Q160 210 144 176', 142, 172, 42], ['M175 240Q192 196 204 166', 205, 160, 42],
-  ['M173 240Q176 170 172 118', 172, 112, 46],
-]
-const LEAVES = { 0: ['#2F5D46', '#4C7F58', '#7FA870'], 7: ['#C96A45', '#E08C5F', '#F4B78C'], 14: ['#D99A2B', '#EDB84C', '#F8D98A'], 30: ['#C9548A', '#E684AC', '#F7BCD0'] }
-
-function tree(growth, { goal = 0, ghosts = false } = {}) {
-  const [dark, middle, light] = LEAVES[goal]
-  let wood = '', green = ''
-  BRANCHES.forEach(([path, x, y, r], i) => {
-    const part = Math.min(1, Math.max(0, growth * 7 - i + 1e-4))
-    if (part > .01) {
-      const s = .35 + .65 * part
-      wood += `<path d="${path}" pathLength="1" stroke-dasharray="${part} 2" fill="none" stroke="#6B4A35" stroke-width="6" stroke-linecap="round"/>`
-      green += `<circle cx="${x}" cy="${y}" r="${r * s}" fill="${dark}"/><circle cx="${x - r * .12 * s}" cy="${y - r * .16 * s}" r="${r * .76 * s}" fill="${middle}"/><circle cx="${x - r * .26 * s}" cy="${y - r * .34 * s}" r="${r * .4 * s}" fill="${light}"/>`
-    } else if (ghosts) {
-      green += `<circle cx="${x}" cy="${y}" r="${r - 3}" fill="none" stroke="${INK}" stroke-opacity=".45" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 7"/>`
-    }
-  })
-  return `<path d="M158 378Q168 328 167 288Q168 254 173 236Q178 254 179 288Q178 328 190 378z" fill="#6B4A35"/>${wood}${green}`
+// Pictures are lists of shapes in a box of 100 by 100: [color, x, y, x, y, …] is an area, [color, x, y, radius] a disc.
+// App/Screens/Pictures.swift is made from them by docs/art/pictures.js.
+const windows = (x, y, columns, rows, dark = []) => Array.from({ length: columns * rows }, (_, i) => i).filter(i => !dark.includes(i))
+  .map(i => { const a = x + i % columns * 7, b = y + Math.floor(i / columns) * 10; return ['#FBD98A', a, b, a + 4, b, a + 4, b + 5, a, b + 5] })
+const PLACES = {
+  hills: { name: 'Sunny hills', price: 0, sky: '#FBE9C6', sun: '#F2C879', far: '#9DB98E', near: '#5F8A63', deep: '#2F5D46', art: [] },
+  seaside: { name: 'Seaside', price: 5, sky: '#FCE6CF', sun: '#F4A973', far: '#86C1C0', near: '#3F8F99', deep: '#23565F', art: [
+    ['#6B4A35', 49, 12, 52, 12, 52, 80, 49, 80], ['#FFFDF8', 55, 16, 88, 70, 55, 70], ['#F3D9BC', 46, 26, 46, 70, 20, 70], ['#C2603A', 52, 12, 66, 7, 52, 3],
+    ['#C2603A', 12, 76, 92, 76, 80, 96, 24, 96], ['#9C4629', 16, 83, 88, 83, 80, 96, 24, 96]] },
+  snow: { name: 'Snowy peaks', price: 8, sky: '#DCE8F1', sun: '#F8E2B0', far: '#B7CBDC', near: '#86A6C0', deep: '#38566F', art: [
+    ['#7C93AB', 62, 34, 112, 104, 16, 104], ['#FFFDF8', 62, 34, 78, 56, 69, 53, 62, 62, 55, 53, 47, 57], ['#5F7890', 26, 8, 78, 104, -26, 104], ['#6E88A1', 26, 8, 30, 104, -26, 104],
+    ['#FFFDF8', 26, 8, 43, 39, 34, 35, 27, 46, 18, 35, 9, 39]] },
+  desert: { name: 'Desert', price: 8, sky: '#FBDDB0', sun: '#E98F55', far: '#E3AC72', near: '#C47E4C', deep: '#74402A', art: [
+    ['#3F7356', 44, 22, 58, 22, 58, 100, 44, 100], ['#3F7356', 51, 22, 7], ['#3F7356', 26, 58, 48, 58, 48, 68, 26, 68], ['#3F7356', 21, 42, 31, 42, 31, 63, 21, 63], ['#3F7356', 26, 42, 5], ['#3F7356', 26, 63, 5],
+    ['#3F7356', 54, 46, 75, 46, 75, 56, 54, 56], ['#3F7356', 70, 28, 80, 28, 80, 51, 70, 51], ['#3F7356', 75, 28, 5], ['#3F7356', 75, 51, 5], ['#5C9272', 47, 24, 50, 24, 50, 96, 47, 96], ['#E0718C', 51, 14, 5]] },
+  city: { name: 'City at night', price: 12, sky: '#2A3564', sun: '#FBE7AE', far: '#46548F', near: '#2F3B70', deep: '#1B2349', isNight: true, art: [
+    ['#1B2349', -8, 52, 20, 52, 20, 104, -8, 104], ['#222C59', 22, 14, 50, 14, 50, 104, 22, 104], ['#222C59', 35, 0, 37, 0, 37, 14, 35, 14], ['#1B2349', 52, 38, 80, 38, 80, 104, 52, 104], ['#222C59', 82, 60, 106, 60, 106, 104, 82, 104],
+    ...windows(-3, 59, 3, 3, [1, 5]), ...windows(27, 21, 3, 6, [0, 4, 8, 9, 14]), ...windows(57, 45, 3, 4, [2, 3, 7]), ...windows(87, 67, 2, 2, [1])] },
+  moon: { name: 'The Moon', price: 15, sky: '#171B30', sun: '#6DAFD4', land: '#8CC29A', far: '#B1B3C0', near: '#838698', deep: '#3D4053', isNight: true, art: [
+    ['#C2603A', 34, 62, 18, 88, 34, 84], ['#C2603A', 62, 62, 78, 88, 62, 84], ['#F2C879', 40, 88, 56, 88, 48, 104], ['#FFFDF8', 48, 8, 58, 26, 63, 48, 62, 88, 34, 88, 33, 48, 38, 26], ['#C2603A', 48, 8, 58, 26, 38, 26], ['#2A3564', 48, 48, 9], ['#86C1C0', 48, 48, 6]] },
 }
+const VISITORS = [
+  { name: 'a hot air balloon', x: .3, y: .3, art: [['#C2603A', 50, 36, 34], ['#C2603A', 20, 52, 80, 52, 60, 76, 40, 76], ['#F2C879', 50, 36, 17], ['#F2C879', 34, 36, 66, 36, 56, 76, 44, 76], ['#F2C879', 40, 10, 60, 10, 66, 36, 34, 36], ['#6B4A35', 41, 76, 43, 76, 45, 86, 43, 86], ['#6B4A35', 57, 76, 59, 76, 57, 86, 55, 86], ['#6B4A35', 41, 85, 59, 85, 56, 99, 44, 99]] },
+  { name: 'three birds', x: .47, y: .2, art: [[0, 30, .5], [50, 8, .42], [58, 52, .34]].flatMap(([x, y, s]) => [[0, 20, 22, 4, 50, 26, 50, 34, 22, 14], [100, 20, 78, 4, 50, 26, 50, 34, 78, 14]].map(p => ['#8C8474', ...p.map((v, i) => +((i % 2 ? y : x) + v * s).toFixed(1))])) },
+  { name: 'a kite', x: .73, y: .43, art: [['#E0718C', 56, 2, 84, 30, 56, 62, 28, 30], ['#F2C879', 56, 2, 84, 30, 56, 30], ['#F2C879', 28, 30, 56, 30, 56, 62], ['#FFFDF8', 55, 62, 57, 62, 44, 98, 42, 97], ['#E0718C', 44, 74, 58, 80, 58, 72, 44, 82]] },
+]
+const picture = pieces => pieces.map(([color, ...n]) => n.length === 3 ? `<circle cx="${n[0]}" cy="${n[1]}" r="${n[2]}" fill="${color}"/>` : `<path d="M${n.join(' ')}z" fill="${color}"/>`).join('')
+const STARS = [[.12, .2], [.3, .1], [.44, .25], [.55, .06], [.72, .1], [.85, .24], [.2, .38], [.8, .4], [.92, .12]]
 
 /// Hills with a sun that goes down. Drawn in a box of w by h. `lift` makes room for text below.
-function scenery(w, h, sun, growth = 0, treeX = .08, lift = 0) {
-  const y = part => (part - lift) * h
+function scenery(w, h, sun, { place = 'hills', visitors = 0, x = .08, lift = 0 } = {}) {
+  const p = PLACES[place], y = part => (part - lift) * h, cx = w * .63, cy = y(.56) - h * (.32 - lift * .6) * sun
   const wave = (a, b, c, d, e, color) => `<path d="M0 ${y(a)}Q${w / 4} ${y(b)} ${w / 2} ${y(c)}Q${w * .75} ${y(d)} ${w} ${y(e)}V${h}H0z" fill="${color}"/>`
-  const s = w * .42 / 346
-  return `<rect width="${w}" height="${h}" fill="#FBE9C6"/><circle class="sun" cx="${w * .63}" cy="${y(.56) - h * (.32 - lift * .6) * sun}" r="${w * .14}" fill="#F2C879"/>
-    ${wave(.55, .48, .53, .58, .49, '#9DB98E')}${wave(.66, .6, .65, .7, .63, '#5F8A63')}
-    ${growth > 0 ? `<g transform="translate(${w * treeX} ${y(.655) - 378 * s}) scale(${s})">${tree(growth)}</g>` : ''}
-    <rect y="${y(.66)}" width="${w}" height="${h * (.34 - lift)}" fill="url(#ground)"/><rect y="${h * (1 - lift * 2) - 1}" width="${w}" height="${h * lift * 2 + 1}" fill="${lift ? FOREST : 'none'}"/>`
-}
-const GROUND = '<linearGradient id="ground" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#2F5D46" stop-opacity="0"/><stop offset="1" stop-color="#2F5D46"/></linearGradient>'
-
-function openKeyhole(sun, growth) {
-  return `<svg class="knox" viewBox="0 0 240 280" role="img" aria-label="An open keyhole with sunny hills behind it"><defs>${GROUND}<clipPath id="hole"><path d="${KEYHOLE}"/></clipPath></defs>
-    <g clip-path="url(#hole)">${scenery(240, 280, sun, growth, .27)}</g><path d="${KEYHOLE}" fill="none" stroke="${FOREST}" stroke-width="11" stroke-linejoin="round"/></svg>`
+  const s = w * .42 / 100, v = w * .15 / 100, id = `${place}-${Math.round(w)}`
+  return `<linearGradient id="${id}" x2="0" y2="1"><stop stop-color="${p.deep}" stop-opacity="0"/><stop offset="1" stop-color="${p.deep}"/></linearGradient>
+    <rect width="${w}" height="${h}" fill="${p.sky}"/>${p.isNight ? STARS.map(([a, b], i) => `<circle cx="${a * w}" cy="${b * h * (1 - lift * 1.6)}" r="${w * (i % 2 ? .005 : .008)}" fill="#FBE7AE"/>`).join('') : ''}
+    <g class="sun"><circle cx="${cx}" cy="${cy}" r="${w * .14}" fill="${p.sun}"/>${p.land ? `<circle cx="${cx - w * .04}" cy="${cy - w * .04}" r="${w * .06}" fill="${p.land}"/><circle cx="${cx + w * .06}" cy="${cy + w * .05}" r="${w * .035}" fill="${p.land}"/>` : ''}</g>
+    ${wave(.55, .48, .53, .58, .49, p.far)}<g transform="translate(${w * x} ${y(.665) - 100 * s}) scale(${s})">${picture(p.art)}</g>${wave(.66, .6, .65, .7, .63, p.near)}
+    ${VISITORS.slice(0, visitors).map(o => `<g transform="translate(${w * o.x - 50 * v} ${h * (o.y - lift * .75) - 50 * v}) scale(${v})"><g class="floats">${picture(o.art)}</g></g>`).join('')}
+    <rect y="${y(.66)}" width="${w}" height="${h * (.34 - lift)}" fill="url(#${id})"/><rect y="${h * (1 - lift * 2) - 1}" width="${w}" height="${h * lift * 2 + 1}" fill="${lift ? p.deep : 'none'}"/>`
 }
 
-function landscape(content) {
-  return `<svg viewBox="0 0 346 399" role="img" aria-label="Hills with your trees"><rect width="346" height="399" fill="#FBE9C6"/><circle cx="286" cy="66" r="30" fill="#F2C879"/>
-    <path d="M0 306Q90 260 190 292Q290 324 350 270V399H0z" fill="#9DB98E"/><path d="M0 358Q110 332 200 354Q290 376 350 346V399H0z" fill="#5F8A63"/>${content}</svg>`
+let holes = 0
+function openKeyhole(sun, { tint = FOREST, ...view } = {}) {
+  const id = 'hole' + ++holes
+  return `<svg class="knox" viewBox="0 0 240 280" role="img" aria-label="An open keyhole with ${PLACES[view.place || 'hills'].name} behind it"><defs><clipPath id="${id}"><path d="${KEYHOLE}"/></clipPath></defs>
+    <g clip-path="url(#${id})">${scenery(240, 280, sun, { x: .27, ...view })}</g><path d="${KEYHOLE}" fill="none" stroke="${tint}" stroke-width="11" stroke-linejoin="round"/></svg>`
 }
+const COATS = { forest: FOREST, clay: '#8F4630', ocean: '#285C78', plum: '#6A3F62' }
 
 const KEY = '<rect x="-4" y="-6" width="64" height="12" rx="5" fill="#E0AE55"/><path d="M36 4h9v15h-9zM50 4h9v11h-9z" fill="#E0AE55"/><circle cx="-22" cy="0" r="18.5" fill="none" stroke="#F2C879" stroke-width="13"/>'
 const MOON = '<svg viewBox="0 0 250 160" height="140" style="margin:16px auto" aria-hidden="true"><path d="M15 140A110 110 0 0 1 235 140" stroke="#4A7A5F" stroke-width="10" fill="none" stroke-linecap="round"/><circle cx="15" cy="140" r="13" fill="#F2C879"/><circle cx="235" cy="140" r="13" fill="#F2C879"/><path d="M118 66a34 34 0 1 0 38 46a30 30 0 0 1-38-46z" fill="#F2C879"/><g fill="#F2ECDF"><circle cx="74" cy="84" r="2.5"/><circle cx="182" cy="76" r="2.5"/><circle cx="168" cy="124" r="2.5"/></g></svg>'

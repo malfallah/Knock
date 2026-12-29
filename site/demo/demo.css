@@ -122,12 +122,31 @@ p { margin: 8px 0 0; color: var(--muted); text-wrap: pretty }
 .switch[aria-checked=true] { background: var(--forest) } .switch[aria-checked=true]::after { transform: translateX(22px) }
 .fixed { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; padding: 10px 0 2px; font-size: 13px; line-height: 1.25; color: var(--muted) }
 .fixed b { display: block; font-size: 25px; font-weight: 600; color: var(--forest) }
-.pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 18px }
-.pick button { min-height: 84px; border-radius: 24px; background: var(--field); font-size: 14px }
-.pick b { display: block; font-size: 26px; font-weight: 600 }
-.pick .on { background: var(--forest); color: #fff }
-.view { margin: 6px -28px 18px; overflow: hidden }
-.view svg { width: 100%; overflow: hidden }
+.picks { display: grid; gap: 8px }
+.picks button { min-height: 66px; padding: 9px 20px; border-radius: 24px; background: var(--field); font-size: 14px; text-align: left }
+.picks b { display: block; font-size: 17px; font-weight: 600 }
+.picks .on { background: var(--forest); color: #fff }
+.picks small { float: right; font-size: 14px; font-weight: 400 }
+.level { display: grid; width: 100%; grid-template-columns: 1fr auto; gap: 6px; margin: 6px 0 12px; text-align: left }
+.level b { font-weight: 600 }
+.level span { color: var(--muted, #5A6353) }
+.level > i { grid-column: 1 / 3; height: 12px; border-radius: 6px; background: var(--field); overflow: hidden }
+.level i i { display: block; height: 100%; border-radius: 6px; background: var(--sun) }
+.week { display: grid; width: 100%; grid-template-columns: repeat(7, minmax(0, 34px)); justify-content: space-between; margin-bottom: 14px }
+.week svg { width: 100%; overflow: visible }
+.gold { display: inline-block; width: 30px; height: 14px; margin-right: 6px; vertical-align: -1px }
+.things { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 12px; margin: 16px 0 18px }
+.things.four { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 8px }
+.things button { padding: 0; font-size: 14px }
+.things .knox { display: block; width: 100%; height: auto }
+.things .knox * { animation: none }
+.things b { display: block; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.things small { display: block; min-height: 20px; font-size: 14px }
+.shut .knox { opacity: .5 }
+.note { color: var(--alert, #A84A26) }
+.floats { animation: floats 5.2s ease-in-out infinite; transform-box: fill-box }
+@keyframes floats { 50% { transform: translateY(-10%) } }
+@media (prefers-reduced-motion: reduce) { .floats { animation: none } }
 
 /* Outside of Knock: the iPhone and a made up app */
 .phone { background: linear-gradient(170deg, #FBE9C6, #9DB98E 60%, #5F8A63) }

@@ -109,14 +109,15 @@ struct Flow: Layout {
 /// The view through the open keyhole while time is free.
 struct Window: View {
     var sunHeight: Double
-    var growth: Double
+    /// Nil for the one that was chosen.
+    var place: Place?
 
     var body: some View {
         Drawing(size: Keyhole.size) {
-            Scenery(sunHeight: sunHeight, growth: growth, treeX: 0.27)
+            Scenery(sunHeight: sunHeight, place: place, standsAt: 0.27)
                 .frame(width: 240, height: 280)
                 .clipShape(Keyhole())
-            Keyhole().stroke(Color.forest, style: StrokeStyle(lineWidth: 11, lineJoin: .round))
+            Keyhole().stroke(CoachStore.shared.state.coat.color, style: StrokeStyle(lineWidth: 11, lineJoin: .round))
         }
     }
 }

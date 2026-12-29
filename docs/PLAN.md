@@ -10,8 +10,8 @@
 2. **Passes.** When it is used up, the gate closes. There are 3 passes of up to 10
    minutes, with 15 minutes between them. Knox picks the length. The notice comes 1 minute
    before the end.
-3. **Emergency.** One pass of 5 minutes a day, without a talk, also at night. The
-   tree does not grow that day.
+3. **Emergency.** One pass of 5 minutes a day, without a talk, also at night. That
+   day earns nothing in a challenge.
 4. **Bedtime.** Everything is closed, with or without free time left. The new day
    starts when it ends.
 
@@ -69,6 +69,24 @@ talk, and a doubt alone never closes the door.
 
 Something untrue never opens the door in the same answer. The person can always try
 again with the real reason.
+
+## Challenges
+
+A challenge lasts seven days: less time than usual, fewer passes, or calm evenings.
+What it asks for depends on the free time. With more than 4 hours there is more to give up:
+30% less instead of 20%, no pass instead of one, 2 quiet hours instead of one.
+
+- A day is good if the goal was met, everything was left on time, and the emergency pass was
+  not used. A lost day earns nothing, and the week goes on.
+- **Experience** for a good day is 2400 divided by the minutes that are allowed, from 5 to 40.
+  Half the screen time earns double. The last day of a perfect week counts four times.
+- Every 100 are a **level**, and every level brings 5 **keys**.
+- Keys open places behind the door and colors for Knox. They never buy time.
+- Each of the first three perfect weeks brings a visitor that stays in the sky.
+
+There is no server, so levels are compared by sending them to a friend.
+The pictures are lists of shapes in `site/demo/drawings.js`. `node docs/art/pictures.js`
+writes them into the app. Trees of earlier versions became experience.
 
 ## Building
 

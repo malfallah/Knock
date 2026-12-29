@@ -97,7 +97,6 @@ import Testing
 
     @Test func aPhoneLockedAllNightStaysQuiet() {
         var state = inside(at(10, 22))
-        state.plant(goal: 7, now: at(10, 22))
         var now = at(10, 22, 30, 1), checks = 0
         while now.date < at(11, 7).date {
             let comes8 = state.timeChecked(isPhoneLocked: true, now: now)

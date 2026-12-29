@@ -403,7 +403,7 @@ private struct TimeStep: View {
         let now = Clock.now.date
         let most = state.isSetUp ? state.settings.mostFreeMinutes(now: now) : Rules.freeMinutes.upperBound
         Title(text: "How much time is free each day?", detail: "For all these apps together. I count, and stay out of your way.")
-        Window(sunHeight: Double(minutes) / Double(Rules.freeMinutes.upperBound), growth: 0)
+        Window(sunHeight: Double(minutes) / Double(Rules.freeMinutes.upperBound))
             .frame(height: 190)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)

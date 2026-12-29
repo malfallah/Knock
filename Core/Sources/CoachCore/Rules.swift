@@ -27,7 +27,16 @@ public enum Rules {
 
     // MARK: Other
 
-    public static let challenges = [7, 14, 30]
+    public static let challengeDays = 7
+    /// Experience for a level, and the keys that come with it.
+    public static let levelSize = 100
+    public static let levelKeys = 5
+    /// Whoever has more free time than this gets harder challenges.
+    static let muchFreeTime = 240
+    static let littleFreeTime = 60
+
+    /// Experience for a good day. Half the screen time earns double.
+    public static func experience(minutes: Int) -> Int { min(40, max(5, 2400 / max(1, minutes))) }
     public static let nameLimit = 15
     public static let keeperNames = ["Knox", "Future Self", "Porter", "Coach", "Olive"]
 }

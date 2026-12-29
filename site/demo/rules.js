@@ -4,7 +4,7 @@ const DAY = 1440
 const APPS = ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'Snapchat', 'X', 'Reddit', 'WhatsApp', 'Netflix']
 const state = {
   isSetUp: false, user: '', keeper: 'Knox', apps: ['Instagram', 'TikTok', 'YouTube'], free: 120, nextFree: null, raisedOn: null,
-  night: [1350, 390], nextNight: null, sounds: true, tree: null, grove: [], now: 12 * 60,
+  night: [1350, 390], nextNight: null, sounds: true, week: null, xp: 0, keys: 0, late: Infinity, places: ['hills'], place: 'hills', coats: ['forest'], coat: 'forest', perfect: 0, now: 12 * 60,
   used: 0, passes: [], emergency: false, visits: {}, reasons: [], day: 0, opened: false, closed: false,
 }
 
@@ -27,17 +27,53 @@ function gate() {
   return most > 0 ? { is: 'open', most } : { is: 'bedtime', until: until(s.night[1]) }
 }
 
-/// Starts a new day when it is time. The tree grows if the last one was kept.
+/// What the challenges ask for. With much free time there is more to give up.
+function nextGoal() {
+  const free = state.free, isMuch = free > 240
+  return { minutes: Math.max(10, Math.floor(free * (isMuch ? 70 : free > 60 ? 80 : 90) / 100 / 5) * 5), passes: isMuch ? 0 : 1, evening: isMuch ? 120 : 60 }
+}
+const CHALLENGES = {
+  lighter: { name: 'Lighter week', rule: g => `At most ${hours(g.minutes)} a day in your apps` },
+  fewer: { name: 'Knock less', rule: g => g.passes ? 'At most 1 pass a day' : 'Only your free time, no passes' },
+  evenings: { name: 'Calm evenings', rule: g => `No app in the last ${g.evening === 60 ? 'hour' : hours(g.evening)} before bedtime` },
+}
+const usedToday = () => Object.values(state.visits).reduce((sum, v) => sum + v.minutes, 0)
+const isGood = ({ is, goal }) => !state.emergency && { lighter: () => usedToday() <= goal.minutes + 1, fewer: () => state.passes.length <= goal.passes, evenings: () => state.late >= goal.evening }[is]()
+/// Half the screen time earns double. Every 100 are a level, and a level is 5 keys.
+const worth = (is, goal) => Math.min(40, Math.max(5, Math.floor(2400 / (is === 'lighter' ? Math.min(goal.minutes, mostToday()) : mostToday()))))
+const level = () => 1 + Math.floor(state.xp / 100)
+function earn(xp) { const before = level(); state.xp += xp; state.keys += (level() - before) * 5 }
+function startWeek(is) {
+  state.week = { is, goal: nextGoal(), days: [], xp: 0 }
+  state.week.waits = !isGood(state.week)
+}
+/// Places and colors are paid for once. False if there are not enough keys.
+function choose(kind, name, price) {
+  const mine = state[kind + 's']
+  if (!mine.includes(name)) { if (state.keys < price) return false; state.keys -= price; mine.push(name) }
+  state[kind] = name
+  return true
+}
+
+/// Starts a new day when it is time. The one before counts for the challenge.
 function advance() {
   const s = state
   if (!s.isSetUp || dayOf(s.now) <= s.day) return
-  if (s.tree) {
-    if (!s.emergency) s.tree.kept++
-    if (s.tree.kept >= s.tree.goal) { s.grove.push(s.tree.goal); s.tree = null; s.isGrown = true }
+  if (s.week && !s.week.isOver) {
+    const w = s.week
+    if (!w.waits) {
+      const good = isGood(w)
+      w.days.push(good)
+      w.isOver = w.days.length === 7
+      const isPerfect = w.isOver && w.days.every(Boolean), xp = good ? worth(w.is, w.goal) * (isPerfect ? 4 : 1) : 0
+      earn(xp); w.xp += xp
+      if (isPerfect) s.perfect++
+    }
+    w.waits = false
   }
   if (s.nextNight) s.night = s.nextNight
   if (s.nextFree) s.free = s.nextFree
-  Object.assign(s, { nextNight: null, nextFree: null, loweredFrom: null, used: 0, passes: [], emergency: false, visits: {}, reasons: [], day: dayOf(s.now) })
+  Object.assign(s, { nextNight: null, nextFree: null, loweredFrom: null, used: 0, passes: [], emergency: false, late: Infinity, visits: {}, reasons: [], day: dayOf(s.now) })
 }
 
 function setFree(minutes) {
@@ -101,4 +137,4 @@ const PURPOSE = 'reply|answer|message|text|tell|write|call|ask|send|post|upload|
 const plural = (n, word, more) => `${n} ${n === 1 ? word : more || word + 's'}`
 const hours = m => [m >= 60 && `${Math.floor(m / 60)} h`, (m % 60 || m < 60) && `${m % 60} min`].filter(Boolean).join(' ')
 const clock = t => { const m = Math.floor(clockOf(t) + 1e-6); return `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, '0')} ${m < 720 ? 'AM' : 'PM'}` }
-if (typeof module !== 'undefined') module.exports = { state, gate, advance, judge, setFree, mostFree, hours, clock, isNight, until }
+if (typeof module !== 'undefined') module.exports = { startWeek, choose, state, gate, advance, judge, setFree, mostFree, hours, clock, isNight, until }

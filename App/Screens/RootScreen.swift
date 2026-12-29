@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Shows one screen at a time.
 struct RootScreen: View {
-    enum Place: Equatable { case home, checkIn(GatedApp), tree, grove, plant, settings, setup, edit(SetupStep), checkUp }
+    enum Place: Equatable { case home, checkIn(GatedApp), challenge, places, settings, setup, edit(SetupStep), checkUp }
 
     private let store = CoachStore.shared
     @Bindable private var door = Door.shared
@@ -45,15 +45,14 @@ struct RootScreen: View {
     private func screen(_ gate: Gate, now: Moment) -> some View {
         switch place {
         case .home:
-            if store.state.celebrated < store.state.grove.count {
-                GroveScreen(go: go).transition(.opacity)
+            if let week = store.state.finishedWeek {
+                ResultScreen(week: week, go: go).transition(.opacity)
             } else {
                 HomeScreen(gate: gate, now: now, go: go).transition(.opacity)
             }
         case .checkIn(let app): CheckInScreen(app: app, go: go).id(talks).transition(.move(edge: .bottom).combined(with: .opacity))
-        case .tree: TreeScreen(go: go).transition(.opacity)
-        case .grove: GroveScreen(go: go).transition(.opacity)
-        case .plant: PlantScreen(go: go).transition(.opacity)
+        case .challenge: ChallengeScreen(now: now, go: go).transition(.opacity)
+        case .places: PlacesScreen(go: go).transition(.opacity)
         case .settings: SettingsScreen(go: go).transition(.opacity)
         case .setup: SetupScreen(go: go).transition(.opacity)
         case .edit(let step): EditScreen(step: step, go: go).transition(.opacity)

@@ -82,6 +82,8 @@ struct LinkButton: ButtonStyle {
 struct Page<Top: View, Content: View, Bottom: View>: View {
     var background = Color.sand
     var ink = Color.ink
+    /// Something dark is behind a clear background.
+    var isDark = false
     @ViewBuilder let top: Top
     @ViewBuilder let content: Content
     @ViewBuilder let bottom: Bottom
@@ -107,6 +109,6 @@ struct Page<Top: View, Content: View, Bottom: View>: View {
         .font(.copy)
         .background(background.ignoresSafeArea())
         // Decides whether the clock at the top is black or white.
-        .preferredColorScheme(background == .night ? .dark : .light)
+        .preferredColorScheme(background == .night || isDark ? .dark : .light)
     }
 }

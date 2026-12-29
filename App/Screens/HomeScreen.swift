@@ -31,7 +31,8 @@ struct HomeScreen: View {
 
     private var outside: some View {
         Page(background: isNight ? .night : .sand, ink: isNight ? .sand : .ink) {
-            Button("Tree") { go(.tree) }
+            Button { go(.places) } label: { Text("Level \(store.state.level)") }
+                .accessibilityHint("Shows your keys and what they open")
             Spacer()
             Button("Settings") { go(.settings) }
         } content: {
@@ -61,12 +62,9 @@ struct HomeScreen: View {
     private var picture: some View {
         switch gate {
         case .free(let left):
-            Window(
-                sunHeight: left / Double(max(1, store.state.settings.freeMinutes * 60)),
-                growth: store.state.tree?.growth ?? 0
-            )
+            Window(sunHeight: left / Double(max(1, store.state.settings.freeMinutes * 60)))
             .accessibilityElement()
-            .accessibilityLabel("An open keyhole with sunny hills behind it")
+            .accessibilityLabel("An open keyhole. Behind it: \(store.state.place.name)")
         case .open: Knox(showsLock: true).modifier(Knocked(count: sensor.count))
         case .bedtime: Knox(mood: .asleep, tint: .nightFrame)
         default: Knox(mood: .asleep)
@@ -99,13 +97,21 @@ struct HomeScreen: View {
             .accessibilityLabel("Knock")
             .accessibilityInputLabels(["Knock", "Or tap here"])
         case .free:
-            Button("See your tree") { go(.tree) }.buttonStyle(BigButton(kind: .soft))
+            challenge
         case .bedtime:
             EmergencyButton().buttonStyle(BigButton(kind: .outline))
         default:
             EmergencyButton()
-            Button("See your tree") { go(.tree) }.buttonStyle(BigButton(kind: .soft))
+            challenge
         }
+    }
+
+    private var challenge: some View {
+        Button(store.state.runningWeek.map { "\($0.challenge.name), \($0.goodDays) of \(Rules.challengeDays)" } ?? "Start a challenge") {
+            go(.challenge)
+        }
+        .buttonStyle(BigButton(kind: .soft))
+        .accessibilityIdentifier("challenge")
     }
 
     private func knock() {
@@ -193,7 +199,7 @@ struct HomeScreen: View {
     private func inside(_ pass: Pass) -> some View {
         let app = store.state.app(of: pass)
         let left = pass.end.timeIntervalSince(now.date)
-        return Page(background: .clear, ink: .white) {} content: {
+        return Page(background: .clear, ink: .white, isDark: store.state.place.look.isNight) {} content: {
             VStack(spacing: 0) {
                 Spacer(minLength: 200)
                 headline(
@@ -213,7 +219,7 @@ struct HomeScreen: View {
                 .buttonStyle(BigButton(kind: .outline))
         }
         .background {
-            Scenery(sunHeight: left / pass.end.timeIntervalSince(pass.start), growth: store.state.tree?.growth ?? 0, lift: 0.15)
+            Scenery(sunHeight: left / pass.end.timeIntervalSince(pass.start), lift: 0.15)
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
         }
@@ -239,7 +245,7 @@ struct EmergencyButton: View {
                         }
                     }
                 } message: {
-                    Text("\(Rules.emergencyMinutes) minutes, once a day. Your tree does not grow today.")
+                    Text("\(Rules.emergencyMinutes) minutes, once a day." + (store.state.runningWeek != nil && store.state.countsToday ? " Today earns nothing then." : ""))
                 }
         }
     }

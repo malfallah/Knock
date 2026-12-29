@@ -25,7 +25,7 @@ enum Refresh {
         guard left > 0 else { return }
         let content = UNMutableNotificationContent()
         content.title = "Refresh Knock"
-        content.body = "It stops opening tomorrow. Refresh it in the app you installed it with. Your tree stays."
+        content.body = "It stops opening tomorrow. Refresh it in the app you installed it with. Your keys stay."
         content.sound = .default
         try? await center.add(UNNotificationRequest(
             identifier: id, content: content,

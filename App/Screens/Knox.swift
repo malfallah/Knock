@@ -50,7 +50,8 @@ struct Knox: View {
     var mood = Mood.listening
     var badge: Badge?
     var showsLock = false
-    var tint = Color.forest
+    /// Nil for the color that was chosen.
+    var tint: Color?
     var eyes = Color.field
     var pupils = Color.ink
     var isStill = false
@@ -60,6 +61,7 @@ struct Knox: View {
     @State private var isBlinking = false
     @State private var look = 0.0
 
+    private var color: Color { tint ?? CoachStore.shared.state.coat.color }
     private var shake: Double { mood == .no || mood == .doubt ? 1 : 0 }
     private var moves: Bool { !reduceMotion && !isStill }
 
@@ -69,7 +71,7 @@ struct Knox: View {
                 .frame(width: isUp ? 84 : 108, height: 13)
                 .position(x: 120, y: 268)
             ZStack(alignment: .topLeading) {
-                Keyhole().fill(tint)
+                Keyhole().fill(color)
                 Path { path in
                     path.addArc(center: Keyhole.center, radius: 64, startAngle: .degrees(-88), endAngle: .degrees(56), clockwise: false)
                 }
@@ -154,7 +156,7 @@ struct Knox: View {
                     path.addLine(to: point(x - 23, side < 0 ? 86 : 94))
                     path.closeSubpath()
                 }
-                .fill(tint)
+                .fill(color)
             } else if mood == .doubt {
                 Path { path in
                     path.move(to: point(130, 66))
@@ -250,7 +252,6 @@ struct Key: View {
 
 /// The key turns, and the keyhole grows until the way is open.
 struct Opening: View {
-    let growth: Double
     let whenDone: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -279,7 +280,7 @@ struct Opening: View {
                         y: center.y + (isIn ? 60 : 190) * scale
                     )
                     .opacity(isLit ? 0 : 1)
-                Scenery(sunHeight: 1, growth: growth, lift: 0.15)
+                Scenery(sunHeight: 1, lift: 0.15)
                     .mask { Keyhole(zoom: zoom).frame(width: width, height: height).position(center) }
                     .opacity(isLit ? 1 : 0)
             }

@@ -64,6 +64,8 @@ struct DayRecord: Codable, Equatable, Sendable {
     var hasGaps: Bool?
     /// Apps that were left without a report so far, and when.
     var unreported: [String: Date]?
+    /// How many minutes before bedtime the last app was opened.
+    var lastOpening: Int?
     /// Someone stayed past the end of the free time.
     var stayedPastFree = false
     /// Someone stayed in an app overnight, past a pass of the day before.
@@ -78,24 +80,6 @@ struct DayRecord: Codable, Equatable, Sendable {
     var usedEmergency: Bool { passes.contains(where: \.isEmergency) }
     var overstayed: Bool { stayedPastFree || passes.contains { $0.over > Rules.grace } }
     var wasKept: Bool { !hadLateLeave && !stayedPastFree && passes.allSatisfy(\.wasKept) }
-}
-
-/// A challenge that is still growing.
-public struct Tree: Codable, Equatable, Sendable {
-    public let goal: Int
-    public internal(set) var kept = 0
-    /// The last day that was judged. A day never counts twice, whatever the clock does.
-    var lastDay: Int
-
-    /// The share of the tree that is grown, from 0 to 1.
-    public var growth: Double { Double(kept) / Double(goal) }
-}
-
-/// A finished challenge. It stays in the grove.
-public struct GrownTree: Codable, Equatable, Sendable, Identifiable {
-    public let id: UUID
-    public let goal: Int
-    public let date: Date
 }
 
 public struct LogEntry: Codable, Equatable, Sendable, Identifiable {

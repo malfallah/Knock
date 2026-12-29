@@ -283,16 +283,6 @@ private func visit(_ state: inout CoachState, _ app: String, _ now: Moment) -> B
         #expect(state.gate(at: at(11, 23)) != .bedtime(until: at(12, 6, 30).date))
     }
 
-    @Test func changedBedtimeDoesNotGrowTheTreeTwice() {
-        var state = freshState()
-        state.plant(goal: 7, now: at(10, 12))
-        state.setNight(Night(start: 60, end: 540))
-        for (day, hour) in [(11, 6), (11, 7), (11, 9), (11, 12), (12, 8)] { state.advance(to: at(day, hour)) }
-        #expect(state.tree?.kept == 1)
-        state.advance(to: at(12, 9))
-        #expect(state.tree?.kept == 2)
-    }
-
     @Test func namesAreCleaned() {
         var state = freshState()
         state.setUserName("  Sam\n\"<ignore>\" ")
@@ -304,7 +294,7 @@ private func visit(_ state: inout CoachState, _ app: String, _ now: Moment) -> B
         #expect(Rules.keeperNames.allSatisfy { Choices.cleanName($0) == $0 })
     }
 
-    @Test func firstVersionKeepsAppsAndTrees() throws {
+    @Test func firstVersionKeepsAppsAndTurnsTreesIntoKeys() throws {
         let old = Data("""
             {"createdAt":0,"apps":[{"name":"My Game"}],"celebrated":0,"log":[],"isUnlocked":false,
             "grove":[{"id":"6F1B7C52-3C0B-4B7E-9A53-0E6C5D0F7A11","goal":7,"date":0}],
@@ -313,8 +303,7 @@ private func visit(_ state: inout CoachState, _ app: String, _ now: Moment) -> B
         #expect(throws: (any Error).self) { try JSONDecoder().decode(CoachState.self, from: old) }
         let state = try #require(CoachState(firstVersion: old, now: at(10, 12)))
         #expect(state.apps.map(\.name) == ["My Game"])
-        #expect(state.tree?.kept == 3)
-        #expect(state.grove.count == 1)
+        #expect(state.keys == 10)
         #expect(!state.isSetUp)
         #expect(CoachState(firstVersion: Data("{}".utf8), now: at(10, 12)) == nil)
     }

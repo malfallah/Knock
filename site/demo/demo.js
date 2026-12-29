@@ -4,7 +4,7 @@ const app = $('#app'), overlay = $('#overlay'), sheet = $('#sheet')
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 const wait = seconds => new Promise(done => setTimeout(done, seconds * 1000))
 const safe = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
-let place = 'welcome', talk = null, draft = {}, changing = false, inside = null, goal = 7
+let place = 'welcome', talk = null, draft = {}, changing = false, inside = null, picked = 'lighter', note = ''
 
 if (window.parent !== window) {
   document.body.classList.add('framed')
@@ -38,7 +38,13 @@ const button = (text, act, kind = '', off = false) => `<button type="button" cla
 const link = (text, act) => `<button type="button" data-act="${act}">${text}</button>`
 const row = (title, value, act, note = '') => `<button type="button" class="row" data-act="${act}"><span>${title}${note ? `<small>${note}</small>` : ''}</span><span>${safe(value)}<i aria-hidden="true">›</i></span></button>`
 const you = (words, end) => state.user ? `${words}, ${state.user}${end}` : words + end
-const growth = () => state.tree ? state.tree.kept / state.tree.goal : 0
+const GOLD = '<svg class="gold" viewBox="0 0 30 14" aria-hidden="true"><circle cx="7" cy="7" r="4.700" fill="none" stroke="#F2C879" stroke-width="3.400"/><path d="M12 5.500h17v3h-1.500v3.500h-2V8.500h-2v4.200h-2V8.500H12z" fill="#E0AE55"/></svg>'
+const levels = () => link('Level ' + level(), 'go:places')
+const bar = () => `<div class="level"><b>Level ${level()}</b><span>${state.xp % 100} of 100 XP</span><i><i style="width:max(12px,${state.xp % 100}%)"></i></i></div>`
+const me = (mood, more) => knox(mood, { tint: COATS[state.coat], ...more })
+const mine = () => ({ place: state.place, visitors: state.perfect })
+const view = sun => openKeyhole(sun, { ...mine(), tint: COATS[state.coat] })
+const week = (days, today) => `<div class="week" role="img" aria-label="${plural(days.filter(Boolean).length, 'good day')} of ${days.length} so far">${Array.from({ length: 7 }, (_, i) => `<svg viewBox="40 16 160 236"><path d="${KEYHOLE}" fill="${days[i] ? COATS[state.coat] : i < days.length ? '#D5D2C6' : FIELD}" ${i === today ? `stroke="${COATS[state.coat]}" stroke-width="13"` : ''}/>${days[i] ? '<path d="M92 104l20 20 38-42" fill="none" stroke="#fff" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>' : ''}</svg>`).join('')}</div>`
 const night = pair => `${clock(pair[0])} – ${clock(pair[1])}`
 const NAMES = ['Knox', 'Future Self', 'Porter', 'Coach', 'Olive']
 const STEPS = ['names', 'apps', 'time', 'night', 'alarm', 'door']
@@ -55,7 +61,7 @@ const screens = {
   home() {
     const g = gate(), dark = g.is === 'bedtime'
     if (g.is === 'running') return running(g)
-    const picture = { free: () => openKeyhole(g.left / state.free, growth()), open: () => `<div class="rap" data-act="rap">${knox('listening', { lock: 1 })}</div>`, bedtime: () => knox('asleep', { tint: '#4A7A5F' }) }[g.is] || (() => knox('asleep'))
+    const picture = { free: () => view(g.left / state.free), open: () => `<div class="rap" data-act="rap">${me('listening', { lock: 1 })}</div>`, bedtime: () => knox('asleep', { tint: '#4A7A5F' }) }[g.is] || (() => me('asleep'))
     const passes = plural(3 - state.passes.filter(p => !p.emergency).length, 'pass', 'passes')
     const [title, detail] = {
       free: () => [hours(Math.ceil(g.left)) + ' left', 'Your free time today. No need to knock.'],
@@ -64,11 +70,11 @@ const screens = {
       done: () => ['Closed until ' + clock(g.until), 'That was enough for today.'],
       bedtime: () => ['Closed until ' + clock(g.until), `${safe(state.keeper)} is asleep. You should be too.`],
     }[g.is]()
-    const tree = button('See your tree', 'go:tree', 'soft')
+    const next = button(state.week && !state.week.isOver ? `${CHALLENGES[state.week.is].name}, ${state.week.days.filter(Boolean).length} of 7` : 'Start a challenge', 'go:challenge', 'soft')
     return page({
-      dark, center: 1, top: link('Tree', 'go:tree') + link('Settings', 'go:settings'),
+      dark, center: 1, top: levels() + link('Settings', 'go:settings'),
       body: `<div class="grow"></div><div style="height:min(300px,38vh)">${picture()}</div>${g.is === 'open' ? '<div class="raps" aria-hidden="true"><i></i><i></i><i></i></div>' : ''}<div class="grow"></div>${state.user ? `<p>Hi ${safe(state.user)}</p>` : ''}<h1>${title}</h1><p style="margin-bottom:10px">${detail}</p>`,
-      feet: g.is === 'open' ? button('Or tap here', 'knock', 'soft').replace('<button', '<button aria-label="Knock"') : g.is === 'free' ? tree : dark ? emergency('line') : emergency() + tree,
+      feet: g.is === 'open' ? button('Or tap here', 'knock', 'soft').replace('<button', '<button aria-label="Knock"') : g.is === 'free' ? next : dark ? emergency('line') : emergency() + next,
     })
   },
   names: () => step('Who is who?', 'In the app, your name never leaves the phone. Here, it never leaves this page.', `
@@ -79,7 +85,7 @@ const screens = {
   apps: () => step('Which apps need a door?', '', `<div class="chips" style="margin:14px 0">${state.apps.map(a => `<button type="button" class="chip" aria-label="Remove ${safe(a)}" data-act="drop:${safe(a)}">${safe(a)} <i aria-hidden="true">✕</i></button>`).join('')}</div>
     <form data-form="add"><input class="input" id="other" maxlength="30" autocomplete="off" placeholder="Any app name" aria-label="Any app name" enterkeyhint="done"></form>
     <div style="margin-top:8px">${APPS.filter(a => !state.apps.includes(a)).map(a => `<button type="button" class="row" aria-label="Add ${a}" data-act="add:${a}"><span>${a}</span><span style="color:var(--forest);font-size:24px">+</span></button>`).join('')}</div>`),
-  time: () => step('How much time is free each day?', 'For all these apps together. I count, and stay out of your way.', `<div style="height:170px;margin:18px 0 8px">${openKeyhole(draft.free / 480, 0)}</div>
+  time: () => step('How much time is free each day?', 'For all these apps together. I count, and stay out of your way.', `<div style="height:170px;margin:18px 0 8px">${view(draft.free / 480)}</div>
     <div class="stepper"><button type="button" aria-label="Less" data-act="turn:-15" ${draft.free <= 15 ? 'disabled' : ''}>−</button><b>${hours(draft.free)}</b><button type="button" aria-label="More" data-act="turn:15" ${draft.free >= mostFree() ? 'disabled' : ''}>+</button></div>
     <p style="text-align:center">${!state.isSetUp ? 'Then the door closes, and you get 3 short passes.' : draft.free < state.free ? 'Less counts right away. You can take it back until tomorrow.' : draft.free > state.free && draft.free <= mostToday() ? 'Back to what it was, right away.' : draft.free > state.free ? 'More starts tomorrow.' : state.nextFree ? hours(state.nextFree) + ' from tomorrow.' : mostFree() === state.free ? 'You can add more again in a week.' : 'Less counts right away. More starts tomorrow, 15 minutes at a time, once a week.'}</p>`),
   night() {
@@ -105,25 +111,39 @@ const screens = {
       <div class="card"><div class="row"><span>Sounds<small>Off in silent mode too</small></span><button type="button" class="switch" role="switch" aria-checked="${state.sounds}" aria-label="Sounds" data-act="sounds"></button></div>${row('Alarm', 'On', 'edit:alarm')}${row('Door', 'Working', 'edit:door')}</div>
       <div class="card"><div class="fixed"><div><b>3</b>passes after that</div><div><b>10</b>minutes at most</div><div><b>15</b>minutes between</div><div><b>5</b>in an emergency</div></div><p style="text-align:center;font-size:14px;margin:4px 0 10px">These never change.</p></div>`,
   }),
-  tree() {
-    const t = state.tree
-    if (!t) return page({
-      top: link('Back', 'go:home') + (state.grove.length ? link('Grove', 'go:grove') : ''),
-      body: `<div class="grow"></div><svg viewBox="0 0 334 230" style="max-height:28vh" aria-hidden="true"><path d="M167 176V104" stroke="#2F5D46" stroke-width="7" stroke-linecap="round"/><path d="M167 118Q161 72 111 72Q115 120 167 118z" fill="#4C7F58"/><path d="M167 106Q171 64 217 60Q215 106 167 106z" fill="#2F5D46"/><path d="M20 190Q167 146 314 190V230H20z" fill="#6B4A35"/></svg><div class="grow"></div>
-        <h1>Plant a tree</h1><p>It grows on every day you keep your limits. Longer challenges grow rarer trees.</p><div class="pick">${[7, 14, 30].map(d => `<button type="button" class="${goal === d ? 'on' : ''}" aria-pressed="${goal === d}" data-act="goal:${d}"><b>${d}</b>days</button>`).join('')}</div>`,
-      feet: button('Plant it', 'plant'),
+  challenge() {
+    const w = state.week && !state.week.isOver && state.week, top = link('Back', 'go:home') + levels()
+    if (!w) return page({
+      top, body: `<div class="grow"></div><div style="height:min(150px,20vh)">${me()}</div><div class="grow"></div><h1>Pick your week</h1><p style="margin-bottom:12px">Good days earn experience, and less screen time earns more. Every level is 5 keys.</p>
+        <div class="picks">${Object.entries(CHALLENGES).map(([id, c]) => `<button type="button" class="${picked === id ? 'on' : ''}" aria-pressed="${picked === id}" data-act="pick:${id}"><b>${c.name}<small>+${worth(id, nextGoal())} XP</small></b>${c.rule(nextGoal())}</button>`).join('')}</div>`,
+      feet: button('Start', 'begin'),
     })
+    const good = isGood(w), last = w.days.length === 6
+    const status = w.waits ? 'Today was used up already, so all seven days are still ahead.' : !good ? 'Today earns nothing.' + (last ? '' : ' Tomorrow is a new day.') : `${w.is === 'lighter' ? hours(Math.floor(usedToday())) + ' so far. ' : ''}Today is worth ${worth(w.is, w.goal)} XP in the morning.`
+    return page({ top, body: `<div class="grow"></div><div style="height:min(230px,30vh)">${me(w.waits || good ? 'yes' : 'listening')}</div><div class="grow"></div>${week(w.days, w.waits ? -1 : w.days.length)}<h1>${w.waits ? 'It starts tomorrow' : `Day ${w.days.length + 1} of 7`}</h1><p style="color:var(--ink)">${CHALLENGES[w.is].rule(w.goal)}.</p><p>${status}</p>` })
+  },
+  result() {
+    const w = state.week, good = w.days.filter(Boolean).length, isPerfect = good === 7
+    const visitor = isPerfect && VISITORS[state.perfect - 1]
     return page({
-      top: link('Back', 'go:home') + link('Grove', 'go:grove'),
-      body: `<div class="view">${landscape(tree(growth(), { ghosts: true }))}</div><h1>${t.kept} of ${t.goal} days kept</h1><p>It grows tomorrow morning, if today is kept. Miss a day, and it waits. It never dies.</p>`,
+      center: 1, body: `<div class="grow"></div><div style="height:min(290px,30vh)">${isPerfect ? view(1) : me(good ? 'yes' : 'listening')}</div><div class="grow"></div>${week(w.days)}<h1>${isPerfect ? safe(you('What a week', '!')) : good ? 'Week over' : 'A new week, a new try'}</h1><p style="margin-bottom:10px">${plural(good, 'good day')}, ${w.xp} XP.${visitor ? ` And look, ${visitor.name} moved in.` : ''}</p>${bar()}`,
+      feet: button('Use your keys', 'seen:places') + button('Next challenge', 'seen:challenge', 'soft'),
     })
   },
-  grove() {
-    const spots = [[70, 350, .46], [176, 326, .42], [282, 352, .46]], g = state.grove.slice(-3)
-    const trees = g.map((d, i) => { const [x, y, s] = g.length === 1 ? [173, 346, .6] : spots[i]; return `<g transform="translate(${x - 173 * s} ${y - 378 * s}) scale(${s})">${tree(1, { goal: d })}</g>` }).join('')
-    const isNew = state.isGrown
-    state.isGrown = false
-    return page({ top: link('Back', 'go:' + (state.tree ? 'tree' : 'home')), body: `<div class="view">${landscape(trees)}</div><h1>${isNew ? 'Your tree is grown' : g.length ? plural(state.grove.length, 'tree') + ' grown' : 'No trees yet'}</h1><p>Every finished challenge stays here.</p>`, feet: state.tree ? '' : button('Plant the next one', 'go:tree', 'soft') })
+  places() {
+    const item = (kind, id, name, price, drawing) => {
+      const mine = state[kind + 's'].includes(id), on = state[kind] === id
+      return `<button type="button" class="${mine ? '' : 'shut'}" aria-pressed="${on}" aria-label="${name}${mine ? '' : ', ' + plural(price, 'key')}" data-act="wish:${kind}:${id}">${drawing}<b>${name}</b><small>${on ? '✓' : mine ? 'Yours' : GOLD + price}</small></button>`
+    }
+    const here = VISITORS.slice(0, state.perfect).map(v => v.name)
+    return page({
+      top: link('Back', 'go:home') + link('Challenge', 'go:challenge'),
+      body: `<h1>Behind the door</h1><p>You have ${plural(state.keys, 'key')}.</p>${bar()}${note ? `<p class="note" role="status">${note}</p>` : ''}
+        <div class="things">${Object.entries(PLACES).map(([id, p]) => item('place', id, p.name, p.price, openKeyhole(1, { place: id, tint: COATS[state.coat] }))).join('')}</div>
+        <h2>Colors</h2><div class="things four">${Object.entries(COATS).map(([id, color]) => item('coat', id, id[0].toUpperCase() + id.slice(1), id === 'forest' ? 0 : 3, knox('listening', { tint: color }))).join('')}</div>
+        <p style="padding:14px 0">${here.length ? `In your sky: ${here.join(', ')}. ` : ''}${here.length < 3 ? `A perfect week brings ${here.length ? 'another' : 'a'} visitor.` : ''}</p>`,
+      feet: button('Compare with a friend', 'share', 'soft'),
+    })
   },
   talk: talkScreen,
   phone: () => `<section class="screen phone"><div class="body"><div class="icons">
@@ -147,7 +167,7 @@ function step(title, detail, body, above = '', dark = false) {
 function running(g) {
   const w = Math.max(320, innerWidth), h = Math.max(480, innerHeight), p = g.pass
   return page({
-    clear: `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice" style="position:fixed;inset:0;width:100%;height:100%" aria-hidden="true"><defs>${GROUND}</defs>${scenery(w, h, g.left / (p.end - p.start), growth(), .08, .15)}</svg>`,
+    clear: `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice" style="position:fixed;inset:0;width:100%;height:100%" aria-hidden="true">${scenery(w, h, g.left / (p.end - p.start), { ...mine(), lift: .15 })}</svg>`,
     center: 1, body: `<div class="grow"></div><h1>${plural(Math.ceil(g.left - .01), 'minute')} left</h1><p style="margin-bottom:8px">The sun sets when your pass ends.</p>`,
     feet: button('Open ' + safe(p.app), 'launch:' + safe(p.app), 'soft') + button('Finish early', 'early', 'line'),
   })
@@ -166,7 +186,7 @@ function talkScreen() {
   const cards = finding ? `<div class="cards ${finding.said ? '' : 'one'}">${finding.said ? `<div><small>You said</small>${safe(finding.said)}</div>` : ''}<div><small>${finding.said ? 'I saw' : 'Why I doubt it'}</small>${safe(finding.because)}</div></div>` : ''
   return page({
     top: link('Close', 'go:home') + `<button type="button" ${talk.turns.length || talk.pending ? 'disabled' : ''} data-act="other">${safe(talk.app)}${talk.turns.length || talk.pending ? '' : ' ⌄'}</button>`,
-    body: `<div class="body talk" style="padding:0" id="lines"><div class="face">${knox(mood, { badge: finding && (finding.kind === 'untrue' ? 'wrong' : 'unsure') })}</div>${old}
+    body: `<div class="body talk" style="padding:0" id="lines"><div class="face">${me(mood, { badge: finding && (finding.kind === 'untrue' ? 'wrong' : 'unsure') })}</div>${old}
       ${talk.pending ? `<div class="mine ${talk.isReading ? 'read' : ''}">${safe(talk.pending)}</div>` : ''}${cards}
       <div class="says" role="heading" aria-level="1" aria-label="${safe(title)}">${title.split(' ').map((w, i) => `<span style="animation-delay:${i * .09}s">${safe(w)} </span>`).join('')}</div>${sub ? `<p class="sub">${safe(sub)}</p>` : ''}</div>`,
     feet: now?.is === 'allow' ? button('Open the door', 'open') : (now?.is === 'deny' ? emergency() : '') + `<form class="field" data-form="say"><input id="say" maxlength="140" autocomplete="off" enterkeyhint="send" placeholder="In your own words" aria-label="In your own words" ${talk.pending ? 'disabled' : ''}><button type="submit" aria-label="Send" ${talk.pending ? 'disabled' : ''}>↑</button></form>`,
@@ -183,11 +203,12 @@ function draw(isSame = false) {
   if (place === 'talk') $('#lines').scrollTop = 1e6
   const dark = place === 'night' || (place === 'home' && gate().is === 'bedtime')
   document.body.classList.toggle('on-dark', dark || (place === 'home' && gate().is === 'running'))
-  $('meta[name=theme-color]').content = dark ? '#1F3F30' : place === 'home' && gate().is === 'running' ? '#FBE9C6' : '#F2ECDF'
+  $('meta[name=theme-color]').content = dark ? '#1F3F30' : place === 'home' && gate().is === 'running' ? PLACES[state.place].sky : '#F2ECDF'
 }
 function go(next) {
   advance()
-  place = next === 'home' && state.isGrown ? 'grove' : next
+  note = ''
+  place = next === 'home' && state.week?.isOver && !state.week.isSeen ? 'result' : next
   draft = { user: state.user, keeper: state.keeper, free: state.free, night: [...(state.nextNight || state.night)] }
   draw()
 }
@@ -230,9 +251,9 @@ function start(name, minutes, isEmergency) {
 async function open() {
   const minutes = talk.turns.at(-1).minutes, name = talk.app
   const w = innerWidth, h = innerHeight, s = Math.min(w * .62, 260) / 240, x = w / 2 - 120 * s, y = h * .4 - 140 * s
-  app.innerHTML = `<div class="opening"><svg viewBox="0 0 ${w} ${h}"><defs>${GROUND}<clipPath id="way"><path id="hole2" d="${KEYHOLE}"/></clipPath></defs>
-    <g id="keeper" transform="translate(${x} ${y}) scale(${s})"><path d="${KEYHOLE}" fill="${FOREST}"/><g id="look"></g><circle cx="120" cy="192" r="9" fill="#16291F"/><path d="M116 194h8l4 24h-16z" fill="#16291F"/></g>
-    <g id="land" clip-path="url(#way)" opacity="0">${scenery(w, h, 1, growth(), .08, .15)}</g><g id="key" opacity="0">${KEY}</g></svg></div>`
+  app.innerHTML = `<div class="opening"><svg viewBox="0 0 ${w} ${h}"><defs><clipPath id="way"><path id="hole2" d="${KEYHOLE}"/></clipPath></defs>
+    <g id="keeper" transform="translate(${x} ${y}) scale(${s})"><path d="${KEYHOLE}" fill="${COATS[state.coat]}"/><g id="look"></g><circle cx="120" cy="192" r="9" fill="#16291F"/><path d="M116 194h8l4 24h-16z" fill="#16291F"/></g>
+    <g id="land" clip-path="url(#way)" opacity="0">${scenery(w, h, 1, { ...mine(), lift: .15 })}</g><g id="key" opacity="0">${KEY}</g></svg></div>`
   const look = mood => { $('#look').innerHTML = $('.eyes', new DOMParser().parseFromString(knox(mood), 'text/html')).outerHTML + `<path d="${mood === 'yes' ? 'M101 130q19 25 38 0' : 'M107 134q13 9 26 0'}" fill="none" stroke="${FIELD}" stroke-width="5.5" stroke-linecap="round"/>` }
   look('listening')
   const zoom = z => $('#hole2').setAttribute('transform', `translate(${x + 120 * s} ${y + 102 * s}) scale(${s * z}) translate(-120 -102)`)
@@ -270,6 +291,7 @@ function launch(name) {
   }
   const use = state.visits[name] ||= { count: 0, minutes: 0 }
   use.count++
+  if (state.isSetUp) state.late = Math.min(state.late, until(state.night[0]) - state.now)
   inside = { app: name, free: g.is === 'free', left: g.is === 'free' && state.isSetUp ? Math.min(g.left, until(state.night[0]) - state.now) : g.left }
   place = 'feed'; draw()
   clearInterval(timer)
@@ -297,7 +319,7 @@ function controls() {
   const say = place === 'talk' && talk && !talk.pending && talk.turns.at(-1)?.is !== 'allow'
   const lines = ['Just bored', 'Reply to my sister about dinner', 'Check something quick', "It's my first time today", 'I only used it for 5 minutes today']
   sheet.innerHTML = `<h2>Demo controls</h2>${say ? `<div class="label">Say this</div><div class="chips">${lines.map(l => chip(l, 'say:' + l)).join('')}</div>` : ''}
-    <div class="label">Jump to</div><div class="chips">${chip('Free time', 'jump:free')}${chip('Free time used up', 'jump:used')}${chip('Bedtime', 'jump:night')}${chip('Tomorrow', 'jump:next')}${chip('A grown tree', 'jump:grown')}${chip('Setup', 'jump:setup')}</div>
+    <div class="label">Jump to</div><div class="chips">${chip('Free time', 'jump:free')}${chip('Free time used up', 'jump:used')}${chip('Bedtime', 'jump:night')}${chip('Tomorrow', 'jump:next')}${chip('A perfect week', 'jump:week')}${chip('Setup', 'jump:setup')}</div>
     <div class="label">Outside of Knock</div><div class="chips">${chip('Home Screen', 'phone')}</div>
     <p style="font-size:15px;margin:16px 0">The answers here follow simple rules in this page. In the app, the model on your iPhone reads what you write.</p>${button('Close', 'hide', 'soft')}`
   sheet.hidden = false
@@ -316,7 +338,7 @@ function jump(to) {
   if (to === 'free' || to === 'used') move(noon)
   if (to === 'used') { s.used = s.free; s.visits = { [s.apps[0] || 'Instagram']: { count: 4, minutes: 52 } } }
   if (to === 'night') s.now = isNight() ? s.now : until(s.night[0])
-  if (to === 'grown') { s.tree ||= { goal, kept: 0 }; while (s.tree) { s.now = until(s.night[1]); s.emergency = false; advance() } }
+  if (to === 'week') { s.week = null; Object.assign(s, { emergency: false, passes: [], visits: {}, late: Infinity }); startWeek(picked); while (!s.week.isOver) { s.now = until(s.night[1]); advance() } }
   go('home')
 }
 
@@ -330,14 +352,28 @@ const acts = {
   change(to) { changing = true; go(to) },
   edit: to => go(to),
   go(to) { talk = null; raps = 0; clearTimeout(pause); go(to) },
-  finish() { play('key'); Object.assign(state, { isSetUp: true, loweredFrom: null, raisedOn: null, nextFree: null, nextNight: null, used: 0, visits: {}, passes: [], reasons: [], emergency: false, day: dayOf(state.now) }); go('home') },
+  finish() { play('key'); Object.assign(state, { isSetUp: true, loweredFrom: null, raisedOn: null, nextFree: null, nextNight: null, used: 0, visits: {}, passes: [], reasons: [], emergency: false, late: Infinity, day: dayOf(state.now) }); go('home') },
   keeper(name) { draft.keeper = name; draw(true) },
   drop(name) { state.apps = state.apps.filter(a => a !== name); draw(true) },
   add(name) { state.apps.push(name); draw(true) },
   turn(step) { draft.free += Number(step); draw(true) },
   sounds() { state.sounds = !state.sounds; draw(true); play('knock') },
-  goal(days) { goal = Number(days); draw(true) },
-  plant() { state.tree = { goal, kept: 0 }; go('tree') },
+  async share() {
+    const text = `I'm on level ${level()} with ${state.xp} XP in Knock. Which level are you?`
+    try { navigator.share ? await navigator.share({ text }) : await navigator.clipboard.writeText(text); note = navigator.share ? '' : 'Copied. Send it to a friend.' } catch { note = '' }
+    if (place === 'places') draw(true)
+  },
+  pick(id) { picked = id; draw(true) },
+  begin() { startWeek(picked); play('yes'); go('challenge') },
+  seen(to) { state.week.isSeen = true; go(to) },
+  wish(what) {
+    const [kind, id] = what.split(':'), price = kind === 'coat' ? 3 : PLACES[id].price, name = kind === 'coat' ? id[0].toUpperCase() + id.slice(1) : PLACES[id].name
+    note = ''
+    if (state[kind + 's'].includes(id)) return acts.take(what)
+    if (state.keys < price) { note = `${name} needs ${plural(price - state.keys, 'more key')}.`; return draw(true) }
+    dialog(`${name} for ${plural(price, 'key')}?`, '', button(`${kind === 'coat' ? 'Wear it' : 'Open'} for ${plural(price, 'key')}`, 'take:' + what) + button('Cancel', 'hush', 'soft'))
+  },
+  take(what) { const [kind, id] = what.split(':'), had = state[kind + 's'].includes(id); overlay.innerHTML = ''; if (choose(kind, id, kind === 'coat' ? 3 : PLACES[id].price) && !had) play('open'); draw(true) },
   // In the app, the iPhone feels real knocks. A page is not told about them.
   rap() {
     clearTimeout(pause); raps++; play('rap')
@@ -354,7 +390,7 @@ const acts = {
   other() { talk.app = state.apps[(state.apps.indexOf(talk.app) + 1) % state.apps.length]; draw(true) },
   open,
   early() { state.passes.at(-1).end = state.now; go('home') },
-  emergency() { dialog('Use your emergency pass?', '5 minutes, once a day. Your tree does not grow today.', state.apps.map(a => button('Open ' + safe(a), 'urgent:' + safe(a), 'soft')).join('') + button('Cancel', 'hush')) },
+  emergency() { dialog('Use your emergency pass?', '5 minutes, once a day.' + (state.week && !state.week.isOver && !state.week.waits ? ' Today earns nothing then.' : ''), state.apps.map(a => button('Open ' + safe(a), 'urgent:' + safe(a), 'soft')).join('') + button('Cancel', 'hush')) },
   urgent(name) { start(name, 5, true); launch(name) },
   hush() { overlay.innerHTML = '' },
   phone() { if (inside) leave(); talk = null; place = 'phone'; draw() },

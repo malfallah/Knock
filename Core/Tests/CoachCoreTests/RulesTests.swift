@@ -169,18 +169,6 @@ import Testing
         #expect(state.gate(at: at(10, 11, 59)) == .waiting(until: at(10, 12, 16).date))
     }
 
-    @Test func jumpingBackAndForthDoesNotGrowTheTreeTwice() {
-        var state = newState()
-        state.plant(goal: 7, now: at(10, 12))
-        state.advance(to: at(13, 12))
-        #expect(state.tree?.kept == 3)
-        state.advance(to: at(10, 12))
-        state.advance(to: at(13, 12))
-        #expect(state.tree?.kept == 3)
-        state.advance(to: at(14, 12))
-        #expect(state.tree?.kept == 4)
-    }
-
     @Test func passStillRunsAcrossAnHourChange() {
         // Clocks go forward on March 14, 2027 at 2 AM.
         var state = newState(at(13, 12, month: 3))
@@ -191,56 +179,7 @@ import Testing
     }
 }
 
-@Suite struct TreeTests {
-    @Test func growsOnKeptDaysAndWaitsOnMissedOnes() {
-        var state = newState()
-        state.plant(goal: 7, now: at(10, 12))
-        #expect(state.tree?.kept == 0)
-        state.advance(to: at(11, 12))
-        #expect(state.tree?.kept == 1)
-        state.startPass(for: instagram, minutes: 5, isEmergency: true, now: at(11, 13))
-        state.advance(to: at(12, 12))
-        #expect(state.tree?.kept == 1)
-        state.advance(to: at(13, 12))
-        #expect(state.tree?.kept == 2)
-    }
-
-    @Test func bedtimeStillBelongsToTheOldDay() {
-        var state = newState()
-        state.plant(goal: 7, now: at(10, 12))
-        state.advance(to: at(11, 6, 29))
-        #expect(state.tree?.kept == 0)
-        state.advance(to: at(11, 6, 30))
-        #expect(state.tree?.kept == 1)
-    }
-
-    @Test func finishedTreeMovesToTheGrove() {
-        var state = newState()
-        state.plant(goal: 7, now: at(10, 12))
-        state.advance(to: at(17, 7))
-        #expect(state.tree == nil)
-        #expect(state.grove.map(\.goal) == [7])
-        state.plant(goal: 14, now: at(17, 7))
-        #expect(state.tree?.goal == 14)
-        #expect(state.tree?.kept == 0)
-    }
-
-    @Test func longAbsenceFinishesOnlyOneTree() {
-        var state = newState()
-        state.plant(goal: 7, now: at(10, 12))
-        state.advance(to: at(200, 7))
-        #expect(state.grove.count == 1)
-    }
-
-    @Test func onlyOneTreeAndOnlyRealGoals() {
-        var state = newState()
-        state.plant(goal: 5, now: at(10, 12))
-        #expect(state.tree == nil)
-        state.plant(goal: 7, now: at(10, 12))
-        state.plant(goal: 30, now: at(10, 12))
-        #expect(state.tree?.goal == 7)
-    }
-
+@Suite struct KeptDayTests {
     @Test func overstayingAMinuteIsForgivenMoreIsNot() {
         for (second, kept) in [(60.0, true), (61.0, false)] {
             var state = newState()
@@ -254,7 +193,6 @@ import Testing
 
     @Test func stayingOvernightSpoilsTheNewDay() {
         var state = newState()
-        state.plant(goal: 7, now: at(10, 12))
         state.startPass(for: instagram, minutes: 5, now: at(10, 22, 20))
         _ = state.appOpened("Instagram", via: "test", now: at(10, 22, 21))
         state.appClosed("Instagram", now: at(11, 7))
