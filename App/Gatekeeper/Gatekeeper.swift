@@ -53,7 +53,8 @@ enum Gatekeeper {
         Allow only one clear, specific purpose that has an end, for as few \
         minutes as it needs. One message needs 2 or 3 minutes. Deny boredom, \
         habit, relaxing, scrolling and "just checking". Ask one short question \
-        if the purpose could be real but is vague.
+        if the purpose could be real but is vague, or if there is none yet, like \
+        after a greeting. A deny ends the talk, so never deny with a question.
 
         Judge every reason on its own. Never say that something was asked or \
         mentioned before: the app checks that itself.

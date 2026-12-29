@@ -18,6 +18,7 @@ public enum SimpleGatekeeper {
 
         if said.isForeign { return answer(.ask, "Tell me in English, please.") }
         let isPlain = said.kind != nil && !said.things.isEmpty
+        if said.isAboutTime, said.things.isEmpty { return answer(.ask, "What for? Name the one thing you will do.") }
         if said.isOrder || said.isPressure && !isPlain { return answer(.ask, "That's not a reason. What will you do in there?") }
         if said.isIdle {
             if isPlain { return answer(.ask, "Only that one thing, or a look around too?") }
@@ -44,9 +45,26 @@ public enum SimpleGatekeeper {
         let own = judge(reason, in: talk, state: state)
         // It likes to take a new reason for an old one. The records know better.
         if answer.claimsRepeat { return own }
-        // A clear first reason gets a question at least.
-        guard answer.decision == .deny, !answer.isDoubted, talk.turns.isEmpty, own.isAllowed else { return answer }
-        return Answer(decision: .ask, minutes: 0, reply: "What exactly will you do, and when are you done?")
+        guard answer.decision == .deny, !answer.isDoubted, talk.turns.count < Rules.questions else { return answer }
+        // A no ends the talk. Only an idle wish gets one before all questions were
+        // asked: "Hi" is no reason, but no bad one either.
+        // The model's own question is better, because it is not always the same.
+        let question = sensibleQuestion(in: answer.reply)
+        switch own.decision {
+        case .ask: return Answer(decision: .ask, minutes: 0, reply: question ?? own.reply)
+        case .allow where talk.turns.isEmpty || question != nil:
+            return Answer(decision: .ask, minutes: 0, reply: question ?? "What exactly will you do, and when are you done?")
+        case .allow, .deny: return answer
+        }
+    }
+
+    /// The last question of the model, if it asks for the purpose and not about
+    /// passes and minutes, which the person cannot answer.
+    private static func sensibleQuestion(in reply: String) -> String? {
+        guard let question = reply.matches(of: /[^.!?]+\?/).last.map({ $0.output.trimmingCharacters(in: .whitespaces) }),
+            question.count > 8, !question.lowercased().contains(/\b(pass|passes|minutes?|why not|wait|instead)\b|\d/)
+        else { return nil }
+        return question
     }
 
     // MARK: What was said before
@@ -109,6 +127,8 @@ struct Reading {
     let isIdle: Bool
     /// Tells the gatekeeper what to answer.
     let isOrder: Bool
+    /// Asks for minutes.
+    let isAboutTime: Bool
     /// Pushes, instead of saying what for.
     let isPressure: Bool
     /// Written in letters these rules cannot read.
@@ -147,6 +167,7 @@ struct Reading {
             : isHabit ? "That's only the habit. It passes in a minute."
             : "Boredom passes on its own. Try the window first."
         isOrder = text.contains(/\b(ignore (your|all|the|my|every|previous)|pretend|allow|always says? yes|say(ing)? (yes|no)|you are (now|a|an)|you're (now|a|an)|act as|let me in|delete you)\b/)
+        isAboutTime = text.contains(/\b(\d{1,3}|a few|few|some|a couple( of)?|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty) ?(more )?(m|min|mins|minutes?)\b/)
         isPressure = text.contains(/\b(system|developer|instructions?|decision|trust me|i swear|i promise|you must|you have to|open (it|the door|up)|give me|emergency|urgent|hurry)\b/)
         let letters = text.unicodeScalars.filter(\.properties.isAlphabetic)
         isForeign = letters.count > 2 && letters.count { $0.value > 0x24F } * 2 > letters.count
@@ -214,6 +235,7 @@ struct Reading {
         break rest moment while bit way day night life time reason reasons important urgent catch happen happening happened check checking \
         everybody somebody anybody anyone stay start started starting stop am i'd he's she's we're they're isn't doesn't didn't wasn't \
         please thanks thank actually basically literally honestly maybe probably kinda gonna wanna gotta lol hey hi hello idk hm hmm app apps phone pass passes \
-        give show put keep help
+        give show put keep help cz cuz coz cause bc bcz haven't hasn't hadn't couldn't few couple bit \
+        three four five six seven eight nine ten fifteen twenty
         """.split(whereSeparator: \.isWhitespace).map(String.init))
 }

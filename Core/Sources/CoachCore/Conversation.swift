@@ -110,7 +110,7 @@ public struct Conversation: Sendable {
             let minutes = min(max(1, answer.minutes), max(1, most))
             // The model may have promised another number of minutes.
             let reply = answer.claimsRepeat ? "" : Self.short(answer.reply)
-            let isSafe = !reply.isEmpty && (minutes == answer.minutes || !reply.contains(where: \.isNumber))
+            let isSafe = !reply.isEmpty && !reply.contains("?") && (minutes == answer.minutes || !reply.contains(where: \.isNumber))
             outcome = .allow(minutes: minutes, isSafe ? reply : "Do that one thing, then come back.")
         case .ask where asked < Rules.questions:
             let reply = Self.short(answer.reply)
@@ -118,7 +118,8 @@ public struct Conversation: Sendable {
         case .ask:
             outcome = .deny("That is still not a clear reason. Come back when you have one.")
         case .deny:
-            let reply = Self.short(answer.reply)
+            // After a no, nobody can answer a question.
+            let reply = Self.withoutQuestions(Self.short(answer.reply))
             outcome = .deny(reply.isEmpty ? "That can wait. Come back with a clear reason." : reply)
         }
         turns.append(Turn(reason: reason, outcome: outcome, finding: finding))
@@ -170,6 +171,10 @@ public struct Conversation: Sendable {
 
     private static func plain(_ text: String) -> [String] {
         text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
+    }
+
+    static func withoutQuestions(_ reply: String) -> String {
+        reply.replacing(/[^.!?]*\?+/, with: "").trimmingCharacters(in: .whitespaces)
     }
 
     /// At most two sentences, on one line.

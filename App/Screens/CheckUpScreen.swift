@@ -21,6 +21,7 @@ struct CheckUpScreen: View {
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("title")
                 Text("Gate closed \(count(store.state.gateCount, "time")), came to the front \(count(store.state.frontCount, "time"))")
+                Text(version)
                 if let expiry = Refresh.expiry {
                     Text("Refresh this app before \(expiry.formatted(date: .abbreviated, time: .shortened))")
                 }
@@ -48,8 +49,13 @@ struct CheckUpScreen: View {
     }
 
     private var report: String {
-        store.state.log
-            .map { "\($0.date.formatted(date: .numeric, time: .standard)) \($0.text)" }
+        ([version] + store.state.log.map { "\($0.date.formatted(date: .numeric, time: .standard)) \($0.text)" })
             .joined(separator: "\n")
+    }
+
+    /// "Knock 2.0, build 16"
+    private var version: String {
+        let info = Bundle.main.infoDictionary ?? [:]
+        return "Knock \(info["CFBundleShortVersionString"] ?? "?"), build \(info["CFBundleVersion"] ?? "?")"
     }
 }

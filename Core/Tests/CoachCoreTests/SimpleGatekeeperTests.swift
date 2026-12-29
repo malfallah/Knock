@@ -119,6 +119,32 @@ private func usedDay() -> CoachState {
         #expect(minutes(judge("Reply to Sam about the tickets", state: state)) == 4)
     }
 
+    /// Seen on a real iPhone: a no with a question that nobody could answer.
+    @Test func aNoNeverComesWithAQuestion() {
+        var talk = Conversation(app: instagram)
+        func say(_ reason: String, _ reply: String) {
+            let answer = SimpleGatekeeper.check(
+                Answer(decision: .deny, minutes: 0, reply: reply), to: reason, in: talk, state: newState()
+            )
+            talk.add(reason, answer: answer, state: newState(), maxMinutes: 10, now: at(10, 12).date)
+        }
+        say("Hi", "You used more than 10 minutes. What is the exact purpose?")
+        #expect(talk.outcome == .ask("What is the exact purpose?"))
+        say("Can i get 5 minutes cz I didn't use it yet", "You used 11 minutes. Why not use a pass for 10 minutes?")
+        #expect(talk.outcome == .ask("What for? Name the one thing you will do."))
+        say("Hello", "You used 11 minutes. Is this for a specific task?")
+        #expect(talk.outcome == .deny("You used 11 minutes."))
+
+        talk = Conversation(app: instagram)
+        say("Just bored", "Why not go outside?")
+        #expect(talk.outcome == .deny("That can wait. Come back with a clear reason."))
+    }
+
+    @Test(arguments: ["Can i get 5 minutes", "5 min", "just ten minutes please", "a few more minutes"])
+    func minutesAreNoReason(reason: String) {
+        #expect(judge(reason).outcome == .ask("What for? Name the one thing you will do."))
+    }
+
     /// Seen on a real iPhone: the model said no to everything, because it was asked before.
     @Test func aModelThatIsStuckOnNoDoesNotDecideAlone() {
         func check(_ reply: String, _ reason: String, _ decision: Answer.Decision = .deny, doubt: String = "") -> Answer {

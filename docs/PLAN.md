@@ -50,8 +50,8 @@ The model reads the reason and suggests an answer. The rules have the last word:
   was used today for nearly the same reason, if someone stayed too long, or if something was
   untrue.
 - Only the records say what was asked before, not the model. A no does not count.
-- If the model claims a repeat, simple rules decide. If it says no to a clear first
-  reason, Knox asks a question instead.
+- If the model claims a repeat, simple rules decide. Only an idle
+  wish gets a no before all questions were asked, and a no never has a question.
 - Without the model, or when it cannot answer, simple rules decide.
 
 ## Truth
