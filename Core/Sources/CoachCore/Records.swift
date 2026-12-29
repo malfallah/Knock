@@ -66,6 +66,8 @@ struct DayRecord: Codable, Equatable, Sendable {
     var unreported: [String: Date]?
     /// How many minutes before bedtime the last app was opened.
     var lastOpening: Int?
+    /// How many minutes after the end of the night the first app was opened.
+    var firstOpening: Int?
     /// Someone stayed past the end of the free time.
     var stayedPastFree = false
     /// Someone stayed in an app overnight, past a pass of the day before.

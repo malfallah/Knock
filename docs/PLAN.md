@@ -86,8 +86,11 @@ What it asks for depends on the free time. With more than 4 hours there is more 
   from good days: a fifth of their experience. Each challenge has a
   second one that asks for more and pays double. The app never calls anything hard or easy, it only
   shows what all seven days bring.
-- One challenge at a time. It can be left at any time: what was earned stays, the extra for the last
-  day is gone. A challenge never changes the free time.
+- One challenge a week, chosen from three that change every week.
+- Whoever opens an app that would break it, or reaches its limit inside one, meets Knox first. It can
+  still be left, after seeing what is lost and ten seconds of waiting. What was earned stays, and the
+  next challenge waits until the seven days would be over. An emergency pass only costs the day.
+- Every fifth level Knox asks for 15 minutes less free time a day, for 100 coins, down to half an hour.
 - Coins buy **costumes** for Knox, and nothing else. There are 20 in five ranks: common (80 coins),
   rare (200, from level 10), epic (400, level 20), legendary (800, level 30) and mythic (1,500,
   level 40). Nothing here ever gives more time.

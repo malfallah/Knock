@@ -56,11 +56,12 @@ enum Switches {
         tryDoor(&state, Moment(start))
         state.finishSetup(now: Moment(start))
         state.setUserName("Sam")
+        let week = Switches["COACH_WEEK"].flatMap(Challenge.init)
         for day in 0...days {
             let then = Moment(start.addingTimeInterval(TimeInterval(day * 86_400)))
             state.advance(to: then)
             // A week that ends on the last day waits to be seen.
-            if day < days, state.runningWeek == nil { state.startWeek(.fewer, now: then) }
+            if day < days, state.runningWeek == nil { state.startWeek(week ?? .fewer, isHard: week != nil, now: then) }
         }
         return state
     }

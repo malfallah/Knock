@@ -72,6 +72,7 @@ private struct Dice: RandomNumberGenerator {
             case 12: state.startWeek(Challenge.allCases.randomElement(using: &dice)!, isHard: Bool.random(using: &dice), now: now())
             case 13:
                 state.seeResult()
+                state.answerLess(Bool.random(using: &dice), now: time)
                 if Bool.random(using: &dice) { state.seePath() }
                 let place = Place.allCases.randomElement(using: &dice)!, before = state.place
                 state.choose(place)

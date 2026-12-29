@@ -4,7 +4,7 @@ const DAY = 1440
 const APPS = ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'Snapchat', 'X', 'Reddit', 'WhatsApp', 'Netflix']
 const state = {
   isSetUp: false, user: '', keeper: 'Knox', apps: ['Instagram', 'TikTok', 'YouTube'], free: 120, nextFree: null, raisedOn: null,
-  night: [1350, 390], nextNight: null, sounds: true, week: null, xp: 0, seen: 1, late: Infinity, place: 'hills', costume: '', costumes: [], coins: 0, spent: 0, perfect: 0, now: 12 * 60,
+  night: [1350, 390], nextNight: null, sounds: true, week: null, xp: 0, seen: 1, late: Infinity, place: 'hills', asked: 0, early: Infinity, costume: '', costumes: [], coins: 0, spent: 0, perfect: 0, now: 12 * 60,
   used: 0, passes: [], emergency: false, visits: {}, reasons: [], day: 0, opened: false, closed: false,
 }
 
@@ -18,14 +18,39 @@ function gate() {
   if (last && s.now < last.end) return { is: 'running', pass: last, left: last.end - s.now }
   if (!s.isSetUp) return { is: 'free', left: 120 }
   if (isNight()) return { is: 'bedtime', until: until(s.night[1]) }
-  if (s.free - s.used >= .33) return { is: 'free', left: s.free - s.used }
+  const limit = challengeLimit(), rests = s.week?.is === 'mornings' ? s.now - sinceMorning() + s.week.goal.evening : until(s.night[1])
+  if (s.free - s.used >= .33) return limit < .33 ? { is: 'held', until: rests } : { is: 'free', left: Math.min(limit, s.free - s.used) }
   const normal = s.passes.filter(p => !p.emergency)
   if (normal.length >= 3) return { is: 'done', until: until(s.night[1]) }
   const wait = normal.length ? normal.at(-1).end + 15 : 0
   if (wait > s.now) return { is: wait < until(s.night[0]) ? 'waiting' : 'done', until: wait < until(s.night[0]) ? wait : until(s.night[1]) }
-  const most = Math.min(10, Math.floor(until(s.night[0]) - s.now))
+  const most = Math.min(10, Math.floor(until(s.night[0]) - s.now), Math.max(0, Math.floor(limit)))
+  if (atRisk() && (limit < 1 || (s.week.is === 'fewer' && normal.length >= s.week.goal.passes))) return { is: 'held', until: rests }
   return most > 0 ? { is: 'open', most } : { is: 'bedtime', until: until(s.night[1]) }
 }
+
+const sinceMorning = () => (clockOf(state.now) - state.night[1] + DAY) % DAY
+/// The challenge that can still be broken today.
+const atRisk = () => state.week && !state.week.isOver && !state.week.waits && isGood(state.week)
+/// Minutes until an open app breaks the challenge.
+function challengeLimit() {
+  if (!atRisk()) return Infinity
+  const { is, goal } = state.week
+  return { lighter: () => Math.max(0, goal.minutes - usedToday()), evenings: () => Math.max(0, until(state.night[0]) - state.now - goal.evening), mornings: () => sinceMorning() < goal.evening ? 0 : Infinity, fewer: () => Infinity }[is]()
+}
+/// Three to choose from, and others every week. Never two of a kind, never all gentle or all demanding.
+function offers() {
+  const turn = Math.max(0, Math.floor(state.day / 7)), more = [1, 2, 4, 3, 5, 6][turn % 6]
+  return Object.keys(CHALLENGES).filter((_, i) => i !== (turn + 3) % 4).map((id, i) => ({ id, hard: !!(more & (1 << i)) })).sort((a, b) => pay(a.id, nextGoal(a.hard), a.hard) - pay(b.id, nextGoal(b.hard), b.hard))
+}
+/// One challenge a week, also for those who left it.
+const daysToNext = () => Math.max(0, (state.nextWeek ?? -Infinity) - state.day)
+function giveUp() { state.nextWeek = state.day + 7 - state.week.days.length; state.week = null }
+/// What the challenge can still bring, in good days.
+const stake = () => { const left = 7 - state.week.days.length; return state.week.days.every(Boolean) ? left + 3 : left }
+/// Every fifth level asks for 15 minutes less, down to half an hour.
+const less = () => Math.floor(level() / 5) * 5 > state.asked && state.free > 30 ? Math.max(30, state.free - 15) : 0
+function answerLess(isYes) { const minutes = less(); if (!minutes) return; state.asked = level(); if (isYes) { state.coins += 100; setFree(minutes) } }
 
 /// What the challenges ask for. With much free time there is more to give up.
 function nextGoal(isHard) {
@@ -36,9 +61,10 @@ const CHALLENGES = {
   lighter: { name: 'Lighter week', more: 'Feather week', rule: g => `At most ${hours(g.minutes)} a day in your apps` },
   fewer: { name: 'Knock less', more: 'No knocks', rule: g => g.passes ? 'At most 1 pass a day' : 'Only your free time, no passes' },
   evenings: { name: 'Calm evenings', more: 'Long evenings', rule: g => `No app in the last ${g.evening === 60 ? 'hour' : hours(g.evening)} before bedtime` },
+  mornings: { name: 'Quiet mornings', more: 'Slow mornings', rule: g => `No app in the first ${g.evening === 60 ? 'hour' : hours(g.evening)} of the day` },
 }
 const usedToday = () => Object.values(state.visits).reduce((sum, v) => sum + v.minutes, 0)
-const isGood = ({ is, goal }) => !state.emergency && { lighter: () => usedToday() <= goal.minutes + 1, fewer: () => state.passes.length <= goal.passes, evenings: () => state.late >= goal.evening }[is]()
+const isGood = ({ is, goal }) => !state.emergency && { lighter: () => usedToday() <= goal.minutes + 1, fewer: () => state.passes.length <= goal.passes, evenings: () => state.late >= goal.evening, mornings: () => state.early >= goal.evening }[is]()
 /// Half the screen time earns double. Every 100 are a level.
 const worth = (is, goal) => Math.min(40, Math.max(5, Math.floor(2400 / (is === 'lighter' ? Math.min(goal.minutes, mostToday()) : mostToday()))))
 const level = () => 1 + Math.floor(state.xp / 100)
@@ -70,7 +96,7 @@ function advance() {
   }
   if (s.nextNight) s.night = s.nextNight
   if (s.nextFree) s.free = s.nextFree
-  Object.assign(s, { nextNight: null, nextFree: null, loweredFrom: null, used: 0, passes: [], emergency: false, late: Infinity, visits: {}, reasons: [], day: dayOf(s.now) })
+  Object.assign(s, { nextNight: null, nextFree: null, loweredFrom: null, used: 0, passes: [], emergency: false, late: Infinity, early: Infinity, visits: {}, reasons: [], day: dayOf(s.now) })
 }
 
 function setFree(minutes) {

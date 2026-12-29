@@ -114,7 +114,8 @@ struct HomeScreen: View {
     }
 
     private var challenge: some View {
-        Button(store.state.runningWeek.map { "\($0.challenge.name($0.isHard)), \($0.goodDays) of \(Rules.challengeDays)" } ?? "Start a challenge") {
+        let wait = store.state.daysUntilNextWeek
+        return Button(store.state.runningWeek.map { "\($0.challenge.name($0.isHard)), \($0.goodDays) of \(Rules.challengeDays)" } ?? (wait > 0 ? "Next challenge in \(count(wait, "day"))" : "Start a challenge")) {
             go(.challenge)
         }
         .buttonStyle(BigButton(kind: .soft))
@@ -143,19 +144,21 @@ struct HomeScreen: View {
         switch gate {
         case .free(let left): hours(Int((left / 60).rounded(.up))) + " left"
         case .open: count(store.state.passesLeft, "pass", "passes") + " left"
-        case .waiting(let date), .done(let date), .bedtime(let date): "Closed until \(date.clock)"
+        case .waiting(let date), .done(let date), .bedtime(let date), .held(let date): "Closed until \(date.clock)"
         case .running: ""
         }
     }
 
     private var detail: String {
         switch gate {
-        case .free: "Your free time today. No need to knock."
+        case .free(let left):
+            left < store.state.freeLeft(at: now.date) - 1 ? "Then your challenge closes the door." : "Your free time today. No need to knock."
         case .open(let most): "Knock 3 times on the screen. Up to \(count(most, "minute"))\(store.state.passesLeft == 1 ? "" : " each")."
         case .waiting: "A short rest between passes. \(count(store.state.passesLeft, "pass", "passes")) left."
         case .done: "That was enough for today."
         case .bedtime: "\(store.state.settings.keeperName) is asleep. You should be too."
-        case .running: ""
+        // The challenge has a screen of its own.
+        case .running, .held: ""
         }
     }
 

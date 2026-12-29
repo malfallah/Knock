@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Shows one screen at a time.
 struct RootScreen: View {
-    enum Place: Equatable { case home, checkIn(GatedApp), challenge, path, honor, wardrobe, card, settings, setup, edit(SetupStep), checkUp }
+    enum Place: Equatable { case home, checkIn(GatedApp), challenge, giveUp(GatedApp?), less, path, honor, wardrobe, card, settings, setup, edit(SetupStep), checkUp }
 
     private let store = CoachStore.shared
     @Bindable private var door = Door.shared
@@ -47,11 +47,15 @@ struct RootScreen: View {
         case .home:
             if let week = store.state.finishedWeek {
                 ResultScreen(week: week, go: go).transition(.opacity)
+            } else if case .held(let until) = gate {
+                HeldScreen(until: until, go: go).id(store.state.gateCount).transition(.opacity)
             } else {
                 HomeScreen(gate: gate, now: now, go: go).transition(.opacity)
             }
         case .checkIn(let app): CheckInScreen(app: app, go: go).id(talks).transition(.move(edge: .bottom).combined(with: .opacity))
         case .challenge: ChallengeScreen(now: now, go: go).transition(.opacity)
+        case .giveUp(let app): GiveUpScreen(app: app, go: go).transition(.opacity)
+        case .less: LessScreen(go: go).transition(.opacity)
         case .path: PathScreen(go: go).transition(.opacity)
         case .honor: HonorScreen(title: store.state.title ?? .bronze, go: go).transition(.opacity)
         case .card: CardScreen(go: go).transition(.opacity)

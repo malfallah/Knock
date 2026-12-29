@@ -8,6 +8,7 @@ extension Challenge {
         case .lighter: isHard ? "Feather week" : "Lighter week"
         case .fewer: isHard ? "No knocks" : "Knock less"
         case .evenings: isHard ? "Long evenings" : "Calm evenings"
+        case .mornings: isHard ? "Slow mornings" : "Quiet mornings"
         }
     }
 
@@ -16,6 +17,7 @@ extension Challenge {
         case .lighter: "At most \(hours(goal.minutes)) a day in your apps"
         case .fewer: goal.passes == 0 ? "Only your free time, no passes" : "At most \(count(goal.passes, "pass", "passes")) a day"
         case .evenings: "No app in the last \(goal.evening == 60 ? "hour" : hours(goal.evening)) before bedtime"
+        case .mornings: "No app in the first \(goal.evening == 60 ? "hour" : hours(goal.evening)) of the day"
         }
     }
 
@@ -24,6 +26,7 @@ extension Challenge {
         case .lighter: isHard ? "wind" : "hourglass"
         case .fewer: isHard ? "lock.fill" : "hand.raised.fill"
         case .evenings: isHard ? "book.fill" : "moon.stars.fill"
+        case .mornings: isHard ? "cup.and.saucer.fill" : "sunrise.fill"
         }
     }
 }
@@ -87,9 +90,10 @@ struct ChallengeScreen: View {
     let go: (RootScreen.Place) -> Void
 
     private let store = CoachStore.shared
-    @State private var picked = Challenge.fewer
-    @State private var isHard = false
-    @State private var isLeaving = false
+    @State private var picked: Offer?
+
+    private var offer: Offer? { picked ?? store.state.offers.first }
+    private var wait: Int { store.state.daysUntilNextWeek }
 
     var body: some View {
         Page {
@@ -98,24 +102,21 @@ struct ChallengeScreen: View {
             Button("Level \(store.state.level)") { go(.path) }.buttonStyle(LinkButton())
         } content: {
             VStack(alignment: .leading, spacing: 8) {
-                if let week = store.state.runningWeek { running(week) } else { choice }
+                if let week = store.state.runningWeek { running(week) } else if wait > 0 { waiting } else { choice }
             }
             .padding(.horizontal, 28)
             .padding(.bottom, 12)
         } bottom: {
-            if store.state.runningWeek == nil {
-                Button("Start") { store.change { $0.startWeek(picked, isHard: isHard, now: Clock.now) } }.buttonStyle(BigButton())
-            } else {
-                Button("Leave this challenge") { isLeaving = true }.buttonStyle(LinkButton())
+            if store.state.runningWeek != nil {
+                Button("Leave this challenge") { go(.giveUp(nil)) }.buttonStyle(LinkButton())
+            } else if wait == 0, let offer {
+                Button("Start") {
+                    store.change { $0.startWeek(offer.challenge, isHard: offer.isHard, now: Clock.now) }
+                }
+                .buttonStyle(BigButton())
             }
         }
-        .confirmationDialog("Leave this challenge?", isPresented: $isLeaving, titleVisibility: .visible) {
-            Button("Leave", role: .destructive) { store.change { $0.leaveWeek(now: Clock.now) } }
-        } message: {
-            Text("You keep what you earned so far. The big reward of the last day is gone.")
-        }
         .sensoryFeedback(.selection, trigger: picked)
-        .sensoryFeedback(.selection, trigger: isHard)
     }
 
     // MARK: Running
@@ -150,25 +151,37 @@ struct ChallengeScreen: View {
     @ViewBuilder
     private var choice: some View {
         Spacer(minLength: 0)
-        Knox().frame(maxHeight: 110).frame(maxWidth: .infinity)
+        Knox().frame(maxHeight: 190).frame(maxWidth: .infinity)
         Spacer(minLength: 0)
         title("Pick your week")
-        Text("This is what all seven days bring. Every good day pays a part of it.")
+        Text("One challenge a week. This is what all seven days bring.")
             .font(.lead)
             .foregroundStyle(Color.muted)
             .padding(.bottom, 6)
-        ForEach([false, true], id: \.self) { isHard in
-            ForEach([Challenge.fewer, .evenings, .lighter], id: \.self) { challenge in option(challenge, isHard) }
+        ForEach(Array(store.state.offers.enumerated()), id: \.element) { i, offer in
+            option(offer.challenge, offer.isHard).accessibilityIdentifier("offer \(i + 1)")
         }
     }
 
+    /// One challenge a week, also for those who left it.
+    @ViewBuilder
+    private var waiting: some View {
+        Spacer(minLength: 0)
+        Knox(mood: .thinking).frame(maxHeight: 230).frame(maxWidth: .infinity)
+        Spacer(minLength: 0)
+        title("Next one in \(count(wait, "day"))")
+        Text("There is one challenge a week, and you left this one. The next one is a fresh start.")
+            .font(.lead)
+            .foregroundStyle(Color.muted)
+            .accessibilityIdentifier("status")
+    }
+
     private func option(_ challenge: Challenge, _ isHard: Bool) -> some View {
-        let isOn = picked == challenge && self.isHard == isHard, goal = store.state.nextGoal(isHard: isHard)
+        let isOn = offer == Offer(challenge, isHard: isHard), goal = store.state.nextGoal(isHard: isHard)
         let experience = store.state.experience(for: challenge, goal: goal) * CoachState.fullWeek
         let coins = store.state.coins(for: challenge, goal: goal, isHard: isHard) * CoachState.fullWeek
         return Button {
-            picked = challenge
-            self.isHard = isHard
+            picked = Offer(challenge, isHard: isHard)
         } label: {
             HStack(spacing: 14) {
                 Image(systemName: challenge.symbol(isHard)).imageScale(.large).frame(width: 30)

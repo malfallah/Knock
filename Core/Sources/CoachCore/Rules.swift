@@ -40,6 +40,12 @@ public enum Rules {
 
     /// Experience for a good day. Half the screen time earns double.
     public static func experience(minutes: Int) -> Int { min(40, max(5, 2400 / max(1, minutes))) }
+    /// Every so many levels, the gatekeeper asks for a little less free time.
+    public static let lessEvery = 5
+    static let lessMinutes = 15
+    /// It never asks for less than this.
+    static let leastAsked = 30
+    public static let lessCoins = 100
     /// Coins for a level that was reached. Some have a chest.
     public static func coins(level: Int) -> Int { level < 2 ? 0 : level % 5 == 3 ? 50 : 10 }
     /// Coins of a good day for its experience. The hard way brings double.

@@ -8,6 +8,19 @@ public enum Challenge: String, Codable, CaseIterable, Sendable {
     case fewer
     /// No app in the last time before bedtime.
     case evenings
+    /// No app in the first time after the night.
+    case mornings
+}
+
+/// A challenge as it is offered.
+public struct Offer: Hashable, Sendable {
+    public let challenge: Challenge
+    public let isHard: Bool
+
+    public init(_ challenge: Challenge, isHard: Bool) {
+        self.challenge = challenge
+        self.isHard = isHard
+    }
 }
 
 /// What a challenge asks for. It depends on the free time: with much of it,
@@ -17,7 +30,7 @@ public struct Goal: Codable, Equatable, Sendable {
     public let minutes: Int
     /// The most passes a day. None if it is hard.
     public let passes: Int
-    /// Minutes before bedtime without the apps.
+    /// Minutes without the apps before bedtime, or in the morning.
     public let evening: Int
 
     /// `usual` is the use of the last days, if enough of them are known.
@@ -141,6 +154,8 @@ struct Rewards: Codable, Equatable, Sendable {
     /// Coins from challenges. The ones from levels follow from the experience.
     var coins = 0
     var spent = 0
+    /// The last level at which less free time was offered and answered.
+    var askedLevel = 0
     /// The level up to which the path was walked on the screen.
     var seenLevel = 1
 }
@@ -204,6 +219,26 @@ extension CoachState {
 
     public mutating func seePath() { if seenLevel < level { changeRewards { [level] in $0.seenLevel = level } } }
 
+    // MARK: A little less
+
+    /// The free time that is offered now, or nil if it is not the moment for it.
+    public var lessMinutes: Int? {
+        let stop = level / Rules.lessEvery * Rules.lessEvery
+        guard stop > rewards?.askedLevel ?? 0, settings.freeMinutes > Rules.leastAsked else { return nil }
+        return max(Rules.leastAsked, settings.freeMinutes - Rules.lessMinutes)
+    }
+
+    /// Each time is asked once, whatever the answer is.
+    public mutating func answerLess(_ isYes: Bool, now: Date) {
+        guard let minutes = lessMinutes else { return }
+        changeRewards { [level] in
+            $0.askedLevel = level
+            if isYes { $0.coins += Rules.lessCoins }
+        }
+        if isYes { setFreeMinutes(minutes, now: now) }
+        note(isYes ? "Chose \(minutes) min of free time on the path" : "Kept the free time", now: now)
+    }
+
     private mutating func changeRewards(_ change: (inout Rewards) -> Void) {
         var mine = rewards ?? Rewards()
         change(&mine)
@@ -228,6 +263,29 @@ extension CoachState {
 
     /// Ends the challenge early. What the days so far earned stays, only the extra
     /// for a perfect week is gone.
+    /// One challenge a week: after leaving, the next one waits until the week would be over.
+    public var daysUntilNextWeek: Int {
+        guard let week, week.wasLeft == true else { return 0 }
+        let end = week.lastDay + Rules.challengeDays - week.days.count
+        return min(Rules.challengeDays, max(0, end + 1 - today.number))
+    }
+
+    /// Three to choose from, and others every week. Never two of a kind, never all of
+    /// them gentle or all of them demanding. The one that brings the least comes first.
+    public var offers: [Offer] {
+        let turn = max(0, today.number) / Rules.challengeDays
+        let left = Challenge.allCases.indices.filter { $0 != turn % Challenge.allCases.count }
+        let demanding = [1, 2, 4, 3, 5, 6][turn % 6]
+        return zip(0..., left).map { i, kind in
+            Offer(Challenge.allCases[kind], isHard: demanding & (1 << i) != 0)
+        }
+        .sorted { worth($0) < worth($1) }
+    }
+
+    private func worth(_ offer: Offer) -> Int {
+        coins(for: offer.challenge, goal: nextGoal(isHard: offer.isHard), isHard: offer.isHard)
+    }
+
     public mutating func leaveWeek(now: Moment) {
         advance(to: now)
         guard runningWeek != nil else { return }
@@ -263,7 +321,7 @@ extension CoachState {
 
     public mutating func startWeek(_ challenge: Challenge, isHard: Bool = false, now: Moment) {
         advance(to: now)
-        guard isSetUp, runningWeek == nil else { return }
+        guard isSetUp, runningWeek == nil, daysUntilNextWeek == 0 else { return }
         let day = today.number
         var new = Week(challenge: challenge, goal: nextGoal(isHard: isHard), isHard: isHard, lastDay: day)
         // A day that is lost already is not a fair start, so tomorrow is the first one.
@@ -285,7 +343,41 @@ extension CoachState {
         case .lighter: usedSeconds(at: now) <= Double(week.goal.minutes * 60) + Rules.grace
         case .fewer: today.normalPasses.count <= week.goal.passes
         case .evenings: (today.lastOpening ?? .max) >= week.goal.evening
+        case .mornings: (today.firstOpening ?? .max) >= week.goal.evening
         }
+    }
+
+    /// The challenge that can still be broken today. A day that is lost has nothing to protect.
+    private func challengeAtRisk(_ now: Date) -> Week? {
+        runningWeek.flatMap { today.number > $0.lastDay && isGood($0, at: now) ? $0 : nil }
+    }
+
+    /// Seconds until an open app breaks the challenge. Nil if it does not.
+    func challengeLimit(at now: Moment) -> TimeInterval? {
+        guard let week = challengeAtRisk(now.date) else { return nil }
+        let quiet = TimeInterval(week.goal.evening * 60)
+        switch week.challenge {
+        case .lighter: return max(0, Double(week.goal.minutes * 60) - usedSeconds(at: now.date))
+        case .evenings:
+            return max(0, now.next(minuteOfDay: settings.night.start).timeIntervalSince(now.date) - quiet)
+        case .mornings:
+            return now.date.timeIntervalSince(now.last(minuteOfDay: settings.night.end)) < quiet ? 0 : nil
+        case .fewer: return nil
+        }
+    }
+
+    func challengeForbidsPass(at now: Date) -> Bool {
+        guard let week = challengeAtRisk(now), week.challenge == .fewer else { return false }
+        return today.normalPasses.count >= week.goal.passes
+    }
+
+    /// What the running challenge can still bring.
+    public var stake: (experience: Int, coins: Int) {
+        guard let week = runningWeek else { return (0, 0) }
+        let left = Rules.challengeDays - week.days.count
+        let days = week.goodDays == week.days.count ? left + Self.fullWeek - Rules.challengeDays : left
+        return (experience(for: week.challenge, goal: week.goal) * days,
+            coins(for: week.challenge, goal: week.goal, isHard: week.isHard) * days)
     }
 
     /// Closes the books on one day. A day without our app has nothing against it.

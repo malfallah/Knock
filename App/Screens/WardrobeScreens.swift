@@ -257,7 +257,7 @@ private struct CostumeScreen: View {
 }
 
 /// What a friend gets to see.
-private struct Card: View {
+private struct FriendCard: View {
     static let size = CGSize(width: 320, height: 545)
 
     let state: CoachState
@@ -318,7 +318,7 @@ struct CardScreen: View {
             Button("Back") { go(.path) }.buttonStyle(LinkButton(color: .ink))
             Spacer()
         } content: {
-            Card(state: store.state)
+            FriendCard(state: store.state)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(message)
                 .accessibilityIdentifier("card")
@@ -332,7 +332,7 @@ struct CardScreen: View {
             }
         }
         .task {
-            let renderer = ImageRenderer(content: Card(state: store.state))
+            let renderer = ImageRenderer(content: FriendCard(state: store.state))
             renderer.scale = 3
             picture = renderer.uiImage.map { Image(uiImage: $0) }
         }

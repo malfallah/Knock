@@ -10,6 +10,8 @@ public enum Gate: Equatable, Sendable {
     /// Nothing left today.
     case done(until: Date)
     case bedtime(until: Date)
+    /// The rules would allow it, but it would break the challenge.
+    case held(until: Date)
 }
 
 /// Everything the app remembers. Pure logic: every call is told the time.
@@ -229,7 +231,11 @@ public struct CoachState: Codable, Equatable, Sendable {
         if !isSetUp { return .free(Double(Rules.standardFreeMinutes * 60)) }
         if settings.night.contains(now.minuteOfDay) { return .bedtime(until: opening(now.next(minuteOfDay: settings.night.end), now)) }
         let free = freeLeft(at: now.date)
-        if free >= Self.leastFree { return .free(free) }
+        let limit = challengeLimit(at: now)
+        if free >= Self.leastFree {
+            if let limit, limit < Self.leastFree { return .held(until: challengeRests(now)) }
+            return .free(min(free, limit ?? free))
+        }
         guard passesLeft > 0 else { return .done(until: nextMorning(now)) }
 
         let bedtime = now.next(minuteOfDay: settings.night.start)
@@ -244,7 +250,16 @@ public struct CoachState: Codable, Equatable, Sendable {
         }
         let untilBedtime = Int(bedtime.timeIntervalSince(now.date) / 60)
         let most = min(Rules.longestPass, untilBedtime)
-        return most > 0 ? .open(maxMinutes: most) : .bedtime(until: opening(now.next(minuteOfDay: settings.night.end), now))
+        guard most > 0 else { return .bedtime(until: opening(now.next(minuteOfDay: settings.night.end), now)) }
+        let kept = limit.map { min(most, Int($0 / 60)) } ?? most
+        if kept < 1 || challengeForbidsPass(at: now.date) { return .held(until: challengeRests(now)) }
+        return .open(maxMinutes: kept)
+    }
+
+    /// When an app can be opened again without breaking the challenge.
+    private func challengeRests(_ now: Moment) -> Date {
+        guard let week = runningWeek, week.challenge == .mornings else { return nextMorning(now) }
+        return now.last(minuteOfDay: settings.night.end).addingTimeInterval(TimeInterval(week.goal.evening * 60))
     }
 
     // MARK: Pass
@@ -427,6 +442,8 @@ public struct CoachState: Codable, Equatable, Sendable {
         visits[key] = Visit(passID: passID, end: end, openedAt: now.date)
         let left = Int(now.next(minuteOfDay: settings.night.start).timeIntervalSince(now.date) / 60)
         today.lastOpening = min(left, today.lastOpening ?? left)
+        let awake = Int(now.date.timeIntervalSince(now.last(minuteOfDay: settings.night.end)) / 60)
+        today.firstOpening = min(awake, today.firstOpening ?? awake)
         if !isDouble { today.uses[key, default: .init()].visits += 1 }
     }
 

@@ -12,7 +12,7 @@ import Testing
     @Test func aPerfectWeekIsWorthTenDaysAndBringsAVisitor() {
         var state = week(.fewer)
         state.settings.freeMinutes = 120
-        #expect(state.countsToday)
+        #expect(state.countsToday && state.stake.experience == 200 && state.stake.coins == 40)
         for day in 11...16 {
             state.advance(to: at(day, 12))
             #expect(state.experience == (day - 10) * 20)
@@ -95,10 +95,11 @@ import Testing
         var state = week(.fewer, in: newState())
         state.startPass(for: instagram, minutes: 5, now: at(10, 13))
         #expect(state.isTodayGood(at: at(10, 13).date))
-        state.startPass(for: instagram, minutes: 5, now: at(10, 15))
-        #expect(!state.isTodayGood(at: at(10, 15).date))
+        #expect(state.gate(at: at(10, 15)) == .held(until: at(11, 6, 30).date))
+        let second = state.startPass(for: instagram, minutes: 5, now: at(10, 15))
+        #expect(second == nil)
         state.advance(to: at(11, 12))
-        #expect(state.experience == 0 * 13)
+        #expect(state.week?.days == [true])
     }
 
     @Test func aLighterWeekCountsTheOpenAppToo() {
@@ -108,7 +109,7 @@ import Testing
         _ = state.appOpened("Instagram", via: "test", now: at(10, 13))
         #expect(state.isTodayGood(at: at(10, 15, 20).date))
         #expect(state.usedMinutes(at: at(10, 15, 20).date) == 140)
-        #expect(!state.isTodayGood(at: at(10, 15, 22).date))
+        // What is past the end only counts once the closing is known.
         state.appClosed("Instagram", now: at(10, 15, 22))
         #expect(!state.isTodayGood(at: at(10, 20).date))
         state.advance(to: at(11, 12))
@@ -131,16 +132,98 @@ import Testing
         #expect(state.nextGoal(isHard: false).minutes == 10, "never less than that")
     }
 
-    @Test func calmEveningsEndAnHourBeforeBedtime() {
-        for (hour, minute, good) in [(21, 29, true), (21, 31, false)] {
-            var state = week(.evenings)
-            _ = state.appOpened("Instagram", via: "test", now: at(10, hour, minute))
-            #expect(state.isTodayGood(at: at(10, hour, minute).date) == good)
-            state.appClosed("Instagram", now: at(10, hour, minute + 5))
-            state.advance(to: at(11, 12))
-            #expect(state.week?.days == [good])
-            #expect(state.isTodayGood(at: at(11, 12).date))
+    @Test func calmEveningsHoldTheDoorAnHourBeforeBedtime() {
+        var state = week(.evenings)
+        let early = state.appOpened("Instagram", via: "test", now: at(10, 21))
+        #expect(!early)
+        #expect(state.signal(now: at(10, 21).date)?.end == at(10, 21, 30).date)
+        // Still inside when the quiet hour begins: Knock comes to the front.
+        let isUp = state.timeChecked(isPhoneLocked: false, now: at(10, 21, 30))
+        #expect(isUp)
+        state.appClosed("Instagram", now: at(10, 21, 30, 5))
+        #expect(state.isTodayGood(at: at(10, 21, 31).date))
+        let late = state.appOpened("Instagram", via: "test", now: at(10, 21, 40))
+        #expect(late)
+        #expect(state.gate(at: at(10, 21, 40)) == .held(until: at(11, 6, 30).date))
+        #expect(state.gate(at: at(10, 22, 40)) == .bedtime(until: at(11, 6, 30).date))
+        state.advance(to: at(11, 12))
+        #expect(state.week?.days == [true])
+        // Leaving opens the door again, with the rules as always.
+        _ = state.appOpened("Instagram", via: "test", now: at(11, 21, 40))
+        state.leaveWeek(now: at(11, 21, 41))
+        #expect(state.gate(at: at(11, 21, 41)) == .free(180 * 60))
+    }
+
+    @Test func quietMorningsHoldTheDoorAfterTheNight() {
+        var state = week(.mornings)
+        state.advance(to: at(11, 6, 40))
+        #expect(state.gate(at: at(11, 6, 40)) == .held(until: at(11, 7, 30).date))
+        let early = state.appOpened("Instagram", via: "test", now: at(11, 7, 29))
+        #expect(early)
+        let later = state.appOpened("Instagram", via: "test", now: at(11, 7, 30))
+        #expect(!later)
+        state.appClosed("Instagram", now: at(11, 7, 40))
+        state.advance(to: at(12, 12))
+        #expect(state.week?.days == [true, true])
+        // Opened early before the challenge started: tomorrow is the first day.
+        var other = freshState(at(10, 6, 40))
+        _ = other.appOpened("Instagram", via: "test", now: at(10, 6, 45))
+        other.appClosed("Instagram", now: at(10, 6, 50))
+        other.startWeek(.mornings, now: at(10, 12))
+        #expect(!other.countsToday)
+    }
+
+    @Test func aLighterWeekHoldsTheDoorAtItsLimit() {
+        var state = week(.lighter)
+        #expect(state.gate(at: at(10, 13)) == .free(140 * 60))
+        _ = state.appOpened("Instagram", via: "test", now: at(10, 13))
+        #expect(state.signal(now: at(10, 13).date)?.end == at(10, 15, 20).date)
+        state.appClosed("Instagram", now: at(10, 15, 20))
+        #expect(state.gate(at: at(10, 16)) == .held(until: at(11, 6, 30).date))
+        // The emergency pass still works. It costs the day, not the challenge.
+        let pass = state.startPass(for: instagram, minutes: 5, isEmergency: true, now: at(10, 16))
+        #expect(pass != nil)
+        #expect(state.gate(at: at(10, 17)) != .held(until: at(11, 6, 30).date))
+        state.advance(to: at(11, 12))
+        #expect(state.week?.days == [false] && state.runningWeek != nil)
+    }
+
+    @Test func everyFifthLevelAsksForALittleLess() {
+        var state = freshState()
+        let now = at(10, 12).date
+        state.settings.freeMinutes = 120
+        #expect(state.lessMinutes == nil)
+        state.rewards = Rewards(experience: 400)
+        #expect(state.lessMinutes == 105)
+        let coins = state.coins
+        state.answerLess(true, now: now)
+        #expect(state.settings.freeMinutes == 105 && state.coins == coins + 100)
+        #expect(state.lessMinutes == nil)
+        state.answerLess(true, now: now)
+        #expect(state.settings.freeMinutes == 105)
+        state.rewards?.experience = 900
+        state.answerLess(false, now: now)
+        #expect(state.settings.freeMinutes == 105 && state.lessMinutes == nil)
+        state.rewards?.experience = 1_400
+        state.settings.freeMinutes = 40
+        #expect(state.lessMinutes == 30)
+        state.settings.freeMinutes = 30
+        #expect(state.lessMinutes == nil, "half an hour is little enough")
+    }
+
+    @Test func threeOffersThatChangeEveryWeek() {
+        var state = freshState()
+        var seen: Set<Offer> = []
+        for week in 0..<12 {
+            state.advance(to: at(10 + week * 7, 12))
+            let offers = state.offers
+            #expect(offers.count == 3 && Set(offers.map(\.challenge)).count == 3)
+            #expect((1...2).contains(offers.count(where: \.isHard)))
+            let coins = offers.map { state.coins(for: $0.challenge, goal: state.nextGoal(isHard: $0.isHard), isHard: $0.isHard) }
+            #expect(coins == coins.sorted())
+            seen.formUnion(offers)
         }
+        #expect(seen.count == 8)
     }
 
     @Test func anAppThatWasStoppedInTheEveningIsNoLoss() {
@@ -267,12 +350,16 @@ import Testing
         #expect(state.experience == 60 && state.coins == 12)
         #expect(state.runningWeek == nil && state.finishedWeek == nil)
         #expect(state.visitors.isEmpty)
-        state.startWeek(.fewer, isHard: true, now: at(13, 13))
+        // One challenge a week.
+        #expect(state.daysUntilNextWeek == 4)
+        state.startWeek(.fewer, isHard: true, now: at(16, 12))
+        #expect(state.runningWeek == nil && state.daysUntilNextWeek == 1)
+        state.startWeek(.fewer, isHard: true, now: at(17, 12))
         #expect(state.week?.days.isEmpty == true && state.countsToday)
-        state.advance(to: at(20, 12))
+        state.advance(to: at(24, 12))
         #expect(state.experience == 60 + 20 * CoachState.fullWeek)
         #expect(state.finishedWeek?.coins == 8 * CoachState.fullWeek)
-        state.leaveWeek(now: at(20, 13))
+        state.leaveWeek(now: at(24, 13))
         #expect(state.finishedWeek != nil, "a finished one cannot be left")
     }
 

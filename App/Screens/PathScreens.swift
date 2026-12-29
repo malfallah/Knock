@@ -155,12 +155,12 @@ struct PathScreen: View {
 
     /// A new title gets a moment of its own.
     private func arrive() async {
-        guard store.state.seenLevel < store.state.level else { return }
+        guard store.state.seenLevel < store.state.level || store.state.lessMinutes != nil else { return }
         try? await Task.sleep(for: .seconds(0.7))
         guard !Task.isCancelled else { return }
         let title = store.state.newTitle
         store.change { $0.seePath() }
-        if title != nil { go(.honor) }
+        if title != nil { go(.honor) } else if store.state.lessMinutes != nil { go(.less) }
     }
 
     // MARK: Map
@@ -355,9 +355,54 @@ struct HonorScreen: View {
             .padding(.horizontal, 28)
             .padding(.bottom, 12)
         } bottom: {
-            Button("Keep going") { go(.path) }.buttonStyle(BigButton())
+            Button("Keep going") { go(store.state.lessMinutes == nil ? .path : .less) }.buttonStyle(BigButton())
         }
         .onAppear { withAnimation(reduceMotion ? nil : .spring(duration: 0.8, bounce: 0.5).delay(0.3)) { hasLanded = true } }
         .sensoryFeedback(.success, trigger: hasLanded)
+    }
+}
+
+/// The point of it all: a little less free time, offered on the way up.
+struct LessScreen: View {
+    let go: (RootScreen.Place) -> Void
+
+    private let store = CoachStore.shared
+
+    var body: some View {
+        // Stays the same while the screen fades out after the answer.
+        Offered(minutes: store.state.lessMinutes, now: store.state.settings.freeMinutes) { isYes in
+            store.change { $0.answerLess(isYes, now: Clock.now.date) }
+            if isYes { Sounds.play(.key) }
+            go(.path)
+        }
+    }
+
+    private struct Offered: View {
+        @State var minutes: Int?
+        @State var now: Int
+        let answer: (Bool) -> Void
+
+        var body: some View {
+            Page {} content: {
+                VStack(spacing: 8) {
+                    Spacer(minLength: 0)
+                    Knox(mood: .yes).frame(maxHeight: 250).accessibilityHidden(true)
+                    Spacer(minLength: 0)
+                    Text("Ready for a little less?").font(.heading).accessibilityAddTraits(.isHeader).accessibilityIdentifier("title")
+                    Text("You have come far with \(hours(now)). Try \(hours(minutes ?? now)) a day.\(now > 60 ? " Good days will bring more, too." : "")")
+                        .font(.lead)
+                        .foregroundStyle(Color.muted)
+                        .accessibilityIdentifier("detail")
+                    Coins(amount: Rules.lessCoins, size: 24).font(.heading).padding(.top, 6)
+                }
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 28)
+                .padding(.bottom, 12)
+            } bottom: {
+                Button("Yes, \(hours(minutes ?? now)) a day") { answer(true) }.buttonStyle(BigButton())
+                Button("Not now") { answer(false) }.buttonStyle(BigButton(kind: .soft))
+            }
+        }
     }
 }
