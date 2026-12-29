@@ -111,7 +111,7 @@ const TITLES = [
   { metal: 'bronze', level: 10, name: 'Time Tamer', praise: 'Ten levels of good days, one after the other. Your time listens to you now.' },
   { metal: 'silver', level: 20, name: 'Guardian of Time', praise: 'Twenty levels. You did not get lucky, you kept going on the hard days too.' },
   { metal: 'gold', level: 30, name: 'Master of Time', praise: 'From the hills to Mars, all on your own feet. Be proud of this one.' },
-  { metal: 'diamond', level: 40, name: 'Legend of Time', praise: 'Past the end of the path. There is nothing left that I could teach you.' },
+  { metal: 'diamond', level: 40, name: 'Legend of Time', praise: 'You walked the whole path, down to the last star. There is nothing left that I could teach you.' },
 ]
 const badge = t => `<span class="badge ${t.metal}">${t.name}</span>`
 const PLACES = {

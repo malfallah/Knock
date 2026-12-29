@@ -289,7 +289,7 @@ extension Honor {
         case .bronze: "Ten levels of good days, one after the other. Your time listens to you now."
         case .silver: "Twenty levels. You did not get lucky, you kept going on the hard days too."
         case .gold: "From the hills to Mars, all on your own feet. Be proud of this one."
-        case .diamond: "Past the end of the path. There is nothing left that I could teach you."
+        case .diamond: "You walked the whole path, down to the last star. There is nothing left that I could teach you."
         }
     }
 }
