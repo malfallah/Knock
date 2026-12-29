@@ -63,7 +63,7 @@ public struct Conversation: Sendable {
 
     public let id = UUID()
     public let app: GatedApp
-    public private(set) var turns: [Turn] = []
+    public internal(set) var turns: [Turn] = []
     /// Once a repeat, the whole talk stays one.
     private var isRepeat = false
     private var wasUntrue: Bool { turns.contains { $0.finding?.kind == .untrue } }
@@ -80,7 +80,8 @@ public struct Conversation: Sendable {
     }
 
     /// The questions since the last no.
-    var asked: Int { sinceLastNo.count }
+    /// A hello is not one of them.
+    var asked: Int { sinceLastNo.count { $0.finding != nil || SmallTalk.kind(of: $0.reason) == nil } }
 
     /// What was said after the last no. A new try starts without the old words.
     var sinceLastNo: ArraySlice<Turn> {
@@ -120,9 +121,8 @@ public struct Conversation: Sendable {
             let reply = answer.claimsRepeat ? "" : Self.short(answer.reply)
             let isSafe = !reply.isEmpty && !reply.contains("?") && (minutes == answer.minutes || !reply.contains(where: \.isNumber))
             outcome = .allow(minutes: minutes, isSafe ? reply : "Do that one thing, then come back.")
-        case .ask where asked < Rules.questions:
-            let reply = Self.short(answer.reply)
-            outcome = .ask(reply.isEmpty ? "What exactly will you do, and when are you done?" : reply)
+        case .ask where asked < Rules.questions || SmallTalk.kind(of: reason) != nil:
+            outcome = .ask(fresh(Self.short(answer.reply), to: reason))
         case .ask:
             outcome = .deny("That is still not a clear reason.")
         case .deny:
@@ -146,6 +146,33 @@ public struct Conversation: Sendable {
     }
 
     // MARK: Helpers
+
+    /// Nobody likes to be asked the same thing twice.
+    private func fresh(_ reply: String, to reason: String) -> String {
+        guard SmallTalk.kind(of: reason) == nil else { return reply }
+        let asked = turns.compactMap { if case .ask(let question) = $0.outcome { question } else { nil } }
+        let said = Reading(reason)
+        let others = [
+            said.isAboutPost ? "Whose post, and what do you want to see?" : said.kind?.question,
+            "What exactly will you do, and when are you done?",
+            "Tell me a bit more. What can't wait until later?",
+        ]
+        return ([reply] + others.compactMap(\.self)).first { new in
+            !new.isEmpty && !asked.contains { Self.isSameQuestion($0, new) }
+        } ?? (reply.isEmpty ? "What exactly will you do, and when are you done?" : reply)
+    }
+
+    /// "What will you do in there?" and "What are you doing there?" are the same.
+    static func isSameQuestion(_ a: String, _ b: String) -> Bool {
+        func words(_ text: String) -> Set<String> {
+            let last = text.matches(of: /[^.!?]+\?/).last.map { String($0.output) } ?? text
+            return Set(plain(last).map { $0 == "doing" ? "do" : $0 })
+                .subtracting(["will", "are", "is", "the", "a", "an", "to", "in", "you", "there", "exactly", "and", "here", "want", "going"])
+        }
+        let first = words(a), second = words(b)
+        guard !first.isEmpty, !second.isEmpty else { return a == b }
+        return Double(first.intersection(second).count) >= 0.6 * Double(first.union(second).count)
+    }
 
     /// Our records first. A doubt of the model only counts when it did not want
     /// to open the door, has a reason, and was not raised before in this talk.

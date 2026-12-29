@@ -99,17 +99,18 @@ const COSTUMES = {
 }
 /// Costumes are bought with coins, and the finer ones only from a certain level.
 const RANKS = {
-  common: { name: 'Common', level: 1, price: 80, color: '#5F8A63' }, rare: { name: 'Rare', level: 10, price: 200, color: '#2F7FA3' },
-  epic: { name: 'Epic', level: 20, price: 400, color: '#7A55B0' }, legendary: { name: 'Legendary', level: 30, price: 800, color: '#B9771F' }, mythic: { name: 'Mythic', level: 40, price: 1500, color: '#B03A6B' },
+  common: { name: 'Common', level: 1, price: 60, color: '#5F8A63' }, rare: { name: 'Rare', level: 10, price: 150, color: '#2F7FA3' },
+  epic: { name: 'Epic', level: 20, price: 200, color: '#7A55B0' }, legendary: { name: 'Legendary', level: 30, price: 300, color: '#B9771F' }, mythic: { name: 'Mythic', level: 40, price: 750, color: '#B03A6B' },
 }
 const COIN = [['#C98F22', 50, 50, 48], ['#F2C879', 50, 50, 41], ['#FBE29A', 50, 50, 33], ['#C98F22', 50, 41, 12], ['#C98F22', 45, 45, 55, 45, 62, 72, 38, 72]]
 const CHEST = [['#F2C879', 34, 34, 11], ['#FBE29A', 50, 28, 12], ['#F2C879', 66, 34, 11], ['#6B4A35', 10, 40, 90, 40, 90, 88, 10, 88], ['#8A6B3E', 6, 38, 94, 38, 94, 54, 6, 54], ['#F2C879', 20, 38, 28, 38, 28, 88, 20, 88], ['#F2C879', 72, 38, 80, 38, 80, 88, 72, 88], ['#F2C879', 41, 46, 59, 46, 59, 66, 41, 66], ['#6B4A35', 50, 54, 4], ['#6B4A35', 48, 54, 52, 54, 53, 62, 47, 62]]
-const levelCoins = n => n < 2 ? 0 : n % 5 === 3 ? 50 : 10
+const hasChest = n => n > 1 && n % 5 === 3 || n === 40
+const levelCoins = n => n < 2 ? 0 : n === 40 ? 500 : 20 * Math.min(4, Math.floor((n - 1) / 10) + 1) * (hasChest(n) ? 5 : 1)
 /// One for every ten levels, each in a finer metal. The last two shine.
 const TITLES = [
   { metal: 'bronze', level: 10, name: 'Time Tamer', praise: 'Ten levels of good days, one after the other. Your time listens to you now.' },
   { metal: 'silver', level: 20, name: 'Guardian of Time', praise: 'Twenty levels. You did not get lucky, you kept going on the hard days too.' },
-  { metal: 'gold', level: 30, name: 'Master of Time', praise: 'From the hills to the Moon, all on your own feet. Be proud of this one.' },
+  { metal: 'gold', level: 30, name: 'Master of Time', praise: 'From the hills to Mars, all on your own feet. Be proud of this one.' },
   { metal: 'diamond', level: 40, name: 'Legend of Time', praise: 'Past the end of the path. There is nothing left that I could teach you.' },
 ]
 const badge = t => `<span class="badge ${t.metal}">${t.name}</span>`
@@ -129,6 +130,11 @@ const PLACES = {
     ...windows(-3, 59, 3, 3, [1, 5]), ...windows(27, 21, 3, 6, [0, 4, 8, 9, 14]), ...windows(57, 45, 3, 4, [2, 3, 7]), ...windows(87, 67, 2, 2, [1])] },
   moon: { name: 'The Moon', level: 25, sky: '#171B30', sun: '#6DAFD4', land: '#8CC29A', far: '#B1B3C0', near: '#838698', deep: '#3D4053', isNight: true, art: [
     ['#C2603A', 34, 62, 18, 88, 34, 84], ['#C2603A', 62, 62, 78, 88, 62, 84], ['#F2C879', 40, 88, 56, 88, 48, 104], ['#FFFDF8', 48, 8, 58, 26, 63, 48, 62, 88, 34, 88, 33, 48, 38, 26], ['#C2603A', 48, 8, 58, 26, 38, 26], ['#2A3564', 48, 48, 9], ['#86C1C0', 48, 48, 6]] },
+  mars: { name: 'Mars', level: 30, sky: '#3A1E26', sun: '#F7DDB5', far: '#C9714A', near: '#A24A30', deep: '#5E2A22', isNight: true, art: [
+    ['#DADDE6', 60, 26, 64, 26, 64, 62, 60, 62], ['#FFFDF8', 50, 12, 76, 12, 76, 28, 50, 28], ['#2A3564', 69, 20, 5], ['#86C1C0', 69, 20, 3], ['#8D95AB', 20, 48, 23, 48, 23, 64, 20, 64], ['#2A3564', 4, 40, 40, 34, 40, 44, 4, 50],
+    ['#FFFDF8', 10, 60, 84, 60, 90, 80, 6, 80], ['#E0AE55', 10, 68, 87, 68, 88, 73, 8, 73], ['#2B2E3F', 18, 88, 12], ['#2B2E3F', 48, 88, 12], ['#2B2E3F', 78, 88, 12], ['#8D95AB', 18, 88, 5], ['#8D95AB', 48, 88, 5], ['#8D95AB', 78, 88, 5]] },
+  stars: { name: 'The stars', level: 35, sky: '#16112F', sun: '#F3A6B8', far: '#8E7BC4', near: '#5F4C9C', deep: '#2C2154', isNight: true, art: [
+    ['#E0AE55', 50, 42, 30], ['#F2C879', 46, 38, 22], ['#FBE7AE', 40, 31, 9], ['#FFFDF8', -8, 58, -2, 66, 50, 54, 102, 34, 110, 22, 100, 34, 50, 47, 6, 58]] },
 }
 const VISITORS = [
   { name: 'a hot air balloon', x: .3, y: .3, art: [['#C2603A', 50, 36, 34], ['#C2603A', 20, 52, 80, 52, 60, 76, 40, 76], ['#F2C879', 50, 36, 17], ['#F2C879', 34, 36, 66, 36, 56, 76, 44, 76], ['#F2C879', 40, 10, 60, 10, 66, 36, 34, 36], ['#6B4A35', 41, 76, 43, 76, 45, 86, 43, 86], ['#6B4A35', 57, 76, 59, 76, 57, 86, 55, 86], ['#6B4A35', 41, 85, 59, 85, 56, 99, 44, 99]] },
@@ -164,29 +170,29 @@ const BELL = '<svg viewBox="0 0 170 170" height="150" style="margin:18px auto" a
 
 const coin = `<svg class="coin" viewBox="0 0 100 100" aria-hidden="true">${picture(COIN)}</svg>`
 
-/// The path from the hills to the Moon. Drawn 360 wide, with 96 for every level.
-const TRAIL = { end: 30, step: 96, x: t => 180 + 78 * Math.sin(t * 1.15), top: 100, y: t => 100 + (30 - t + .5) * 96 }
+/// The path from the hills to the stars. Drawn 360 wide, with 96 for every level.
+const TRAIL = { end: 40, step: 96, x: t => 180 + 78 * Math.sin(t * 1.15), top: 100, y: t => 100 + (40 - t + .5) * 96 }
 const nested = (svg, x, y, w, more = '') => svg.replace('<svg ', `<svg x="${x}" y="${y}" width="${w}" height="${w * 280 / 240}" ${more} `)
 function trail(level, costume) {
   const { end, step, x, y } = TRAIL, height = TRAIL.top + end * step, all = Object.entries(PLACES)
   const line = to => 'M' + Array.from({ length: Math.round((to - .4) * 12) + 1 }, (_, i) => { const t = Math.min(to, .4 + i / 12); return `${x(t).toFixed(1)} ${y(t).toFixed(1)}` }).join('L')
   const lands = all.map(([, p], i) => {
-    const top = i === 5 ? -50 : y(i * 5 + 5) - 44, low = i ? y(i * 5) - 44 : height
-    const edge = i === 5 ? '' : `Q90 ${top - 34} 180 ${top}T360 ${top}`
+    const top = i === 7 ? -50 : y(i * 5 + 5) - 44, low = i ? y(i * 5) - 44 : height
+    const edge = i === 7 ? '' : `Q90 ${top - 34} 180 ${top}T360 ${top}`
     const at = i * 5 + 2.5, side = x(at) > 180 ? 14 : 276
-    return { i, svg: `<path d="M0 ${top}${edge || 'H360'}V${low + 60}H0z" fill="${i === 5 ? p.deep : p.far}"/>${p.isNight ? STARS.map(([a, b], k) => `<circle cx="${a * 360}" cy="${top + 70 + b * 1000}" r="${k % 2 ? 1.6 : 2.6}" fill="#FBE7AE"/>`).join('') : ''}
+    return { i, svg: `<path d="M0 ${top}${edge || 'H360'}V${low + 60}H0z" fill="${i >= 5 ? p.deep : p.far}"/>${p.isNight ? STARS.map(([a, b], k) => `<circle cx="${a * 360}" cy="${top + 70 + b * 1000}" r="${k % 2 ? 1.6 : 2.6}" fill="#FBE7AE"/>`).join('') : ''}
       <g transform="translate(${side} ${y(at) - 35}) scale(.7)">${picture(i ? p.art : VISITORS[0].art)}</g>` }
   }).reverse().map(l => l.svg).join('')
   const stops = Array.from({ length: end }, (_, k) => {
-    const n = k + 1, isIn = n <= level, X = x(n), Y = y(n), left = X > 180, dark = n >= 20
-    const title = TITLES.find(t => t.level === n), gate = all.find(([, p]) => p.level === n && n > 1), rank = n > 1 && Object.values(RANKS).find(k => k.level === n), chest = levelCoins(n) > 10
-    const words = [gate?.[1].name, title?.name, rank && rank.name + ' costumes', chest && '50 coins'].filter(Boolean)
-    const label = `<g font-family="inherit" fill="${dark ? '#FFFDF8' : INK}" text-anchor="${left ? 'end' : 'start'}" opacity="${isIn ? 1 : .75}">${words.map((w, i) => `<text x="${X + (left ? -44 : 44)}" y="${Y + 5 + (i - (words.length - 1) / 2) * 21}" font-size="16" font-weight="600">${w}</text>`).join('')}</g>`
-    const stone = `<ellipse cx="${X}" cy="${Y + 5}" rx="25" ry="20" fill="${INK}" opacity=".16"/><ellipse cx="${X}" cy="${Y}" rx="25" ry="20" fill="${isIn ? '#F2C879' : '#FFFDF8'}"/>${title ? `<ellipse cx="${X}" cy="${Y}" rx="29" ry="24" fill="none" stroke="${{ bronze: '#A9652F', silver: '#8D95AB', gold: '#C98F22' }[title.metal]}" stroke-width="5"/>` : ''}`
+    const n = k + 1, isIn = n <= level, X = x(n), Y = y(n), left = X > 180, dark = n > 20
+    const title = TITLES.find(t => t.level === n), gate = all.find(([, p]) => p.level === n && n > 1), rank = n > 1 && Object.values(RANKS).find(k => k.level === n), chest = hasChest(n)
+    const words = [gate?.[1].name, title?.name, rank && rank.name + ' costumes', chest && levelCoins(n) + ' coins'].filter(Boolean)
+    const label = `<g font-family="inherit" fill="${dark ? '#FFFDF8' : INK}" text-anchor="${left ? 'end' : 'start'}" opacity="${isIn ? 1 : .75}">${words.map((w, i) => `<text x="${X + (left ? -44 : 44)}" y="${Y + 5 + (i - (words.length - 1) / 2) * 21}" font-size="${Math.min(16, ((left ? X : 360 - X) - 54) / w.length * 1.85).toFixed(1)}" font-weight="600">${w}</text>`).join('')}</g>`
+    const stone = `<ellipse cx="${X}" cy="${Y + 5}" rx="25" ry="20" fill="${INK}" opacity=".16"/><ellipse cx="${X}" cy="${Y}" rx="25" ry="20" fill="${isIn ? '#F2C879' : '#FFFDF8'}"/>${title ? `<ellipse cx="${X}" cy="${Y}" rx="29" ry="24" fill="none" stroke="${{ bronze: '#A9652F', silver: '#8D95AB', gold: '#C98F22', diamond: '#8FB9D9' }[title.metal]}" stroke-width="5"/>` : ''}`
     const thing = n === level ? '' : chest ? `<g transform="translate(${X - 25} ${Y - 40}) scale(.5)" opacity="${isIn ? 1 : .7}">${picture(CHEST)}</g>`
       : gate ? `<g transform="translate(${X - 4} ${Y}) scale(.42)" opacity="${isIn ? 1 : .8}"><rect x="-4" y="-6" width="64" height="12" rx="5" fill="#A87A28"/><path d="M36 4h9v15h-9zM50 4h9v11h-9z" fill="#A87A28"/><circle cx="-22" r="18.5" fill="none" stroke="#A87A28" stroke-width="13"/></g>`
       : `<text x="${X}" y="${Y + 6}" font-size="17" font-weight="600" text-anchor="middle" fill="${INK}">${n}</text>`
-    const small = words.length || n < 2 ? '' : `<g opacity="${isIn ? 1 : .6}"><g transform="translate(${X + (left ? -84 : 40)} ${Y - 9}) scale(.18)">${picture(COIN)}</g><text x="${X + (left ? -62 : 62)}" y="${Y + 5.5}" font-size="15" fill="${dark ? '#FFFDF8' : INK}">10</text></g>`
+    const small = words.length || n < 2 ? '' : `<g opacity="${isIn ? 1 : .6}"><g transform="translate(${X + (left ? -84 : 40)} ${Y - 9}) scale(.18)">${picture(COIN)}</g><text x="${X + (left ? -62 : 62)}" y="${Y + 5.5}" font-size="15" fill="${dark ? '#FFFDF8' : INK}">${levelCoins(n)}</text></g>`
     return stone + thing + label + small
   }).reverse().join('')
   return `<svg class="trail" viewBox="0 0 360 ${height}" role="img" aria-label="The path. You are on level ${level}"><g>${lands}</g>

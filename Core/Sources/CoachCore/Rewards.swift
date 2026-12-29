@@ -74,7 +74,7 @@ public protocol Gift: Sendable {
 
 /// What can be seen through the keyhole, in the order of the path.
 public enum Place: String, Codable, CaseIterable, Gift {
-    case hills, seaside, desert, snow, city, moon
+    case hills, seaside, desert, snow, city, moon, mars, stars
 
     public var level: Int {
         max(1, (Self.allCases.firstIndex(of: self) ?? 0) * Rules.gateLevels)
@@ -97,11 +97,11 @@ public enum Rank: String, CaseIterable, Gift {
 
     public var price: Int {
         switch self {
-        case .common: 80
-        case .rare: 200
-        case .epic: 400
-        case .legendary: 800
-        case .mythic: 1_500
+        case .common: 60
+        case .rare: 150
+        case .epic: 200
+        case .legendary: 300
+        case .mythic: 750
         }
     }
 
@@ -127,7 +127,7 @@ public enum Costume: String, Codable, CaseIterable, Sendable {
     }
 }
 
-/// A title for every ten levels, each in a finer metal. They go on after the end of the path.
+/// A title for every ten levels, each in a finer metal. The last one is at the end of the path.
 public enum Honor: String, Codable, CaseIterable, Gift {
     case bronze, silver, gold, diamond
 

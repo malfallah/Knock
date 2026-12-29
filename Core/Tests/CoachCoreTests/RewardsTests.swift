@@ -316,11 +316,11 @@ import Testing
         #expect(state.costume == nil && state.costumes.isEmpty)
         // Levels 2, 3 with its chest, and 4 to 6.
         state.rewards = Rewards(experience: 500)
-        #expect(state.coins == 10 + 50 + 10 + 10 + 10)
+        #expect(state.coins == 20 + 100 + 20 + 20 + 20)
         state.buy(.explorer, now: now)
-        #expect(state.costume == .explorer && state.coins == 10)
+        #expect(state.costume == .explorer && state.coins == 120)
         state.buy(.explorer, now: now)
-        #expect(state.coins == 10 && state.costumes == [.explorer])
+        #expect(state.coins == 120 && state.costumes == [.explorer])
         state.choose(nil)
         #expect(state.costume == nil)
         state.choose(.explorer)
@@ -332,6 +332,18 @@ import Testing
         #expect(state.canBuy(.ninja) && !state.canBuy(.hero))
         state.rewards?.experience = 3_900
         #expect(state.canBuy(.timekeeper))
+    }
+
+    /// Promised to everyone who gets to the end, with or without challenges.
+    @Test func theWholePathPaysForTheWholeWardrobe() {
+        var state = freshState()
+        state.rewards = Rewards(experience: (Rules.pathEnd - 1) * 100)
+        #expect(state.level == Rules.pathEnd)
+        #expect(state.coins == Costume.allCases.reduce(0) { $0 + $1.rank.price })
+        for costume in Costume.allCases { state.buy(costume, now: at(10, 12).date) }
+        #expect(state.costumes.count == Costume.allCases.count && state.coins == 0)
+        // Every place, rank and title is on the path.
+        #expect(Place.allCases.allSatisfy { state.has($0) } && Rank.allCases.allSatisfy { state.has($0) } && Honor.allCases.allSatisfy { state.has($0) })
     }
 
     @Test func ranksGetFinerAndEveryCostumeHasOne() {

@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The shape of the path. A level is a stop, and the numbers between are on the way.
 private enum Trail {
-    nonisolated static let size = CGSize(width: 360, height: 2980)
+    nonisolated static let size = CGSize(width: 360, height: 100 + Double(Rules.pathEnd) * 96)
     nonisolated static let top = 100.0
     nonisolated static let step = 96.0
 
@@ -49,7 +49,7 @@ private struct Land: Shape {
     let index: Int
 
     nonisolated func path(in rect: CGRect) -> Path {
-        let isLast = index == 5
+        let isLast = index == Place.allCases.count - 1
         let top = isLast ? 0 : Trail.spot(Double(index * 5 + 5)).y - 44
         let bottom = index == 0 ? Trail.size.height : Trail.spot(Double(index * 5)).y + 16
         return Path { path in
@@ -67,7 +67,7 @@ private struct Land: Shape {
     }
 }
 
-/// The way from the hills to the Moon, with the gatekeeper on it.
+/// The way from the hills to the stars, with the gatekeeper on it.
 struct PathScreen: View {
     let go: (RootScreen.Place) -> Void
 
@@ -95,7 +95,10 @@ struct PathScreen: View {
                     map.frame(width: space.size.width, height: Trail.size.height * scale)
                 }
                 .scrollPosition($scroll)
-                .task { await walk { max(0, Trail.spot($0).y * scale - space.size.height / 2) } }
+                .task {
+                    let last = max(0, Trail.size.height * scale - space.size.height)
+                    await walk { min(last, max(0, Trail.spot($0).y * scale - space.size.height / 2)) }
+                }
             }
             VStack(spacing: 8) {
                 LevelBar()
@@ -188,7 +191,7 @@ struct PathScreen: View {
     @ViewBuilder
     private func land(_ i: Int, _ place: Place) -> some View {
         let middle = Trail.spot(Double(i * 5) + 2.5)
-        Land(index: i).fill(i == 5 ? place.look.deep : place.look.far)
+        Land(index: i).fill(i >= 5 ? place.look.deep : place.look.far)
         Picture(pieces: i == 0 ? Visitor.balloon.pieces : place.pieces)
             .frame(width: 70, height: 70)
             .position(x: middle.x > 180 ? 49 : 311, y: middle.y)
@@ -196,6 +199,8 @@ struct PathScreen: View {
 
     private func stop(_ stop: Stop) -> some View {
         let spot = Trail.spot(Double(stop.level)), isIn = stop.level <= end, isLeft = spot.x > 180
+        // Up to the edge of the screen, with a little air.
+        let room = min(170, (isLeft ? spot.x : 360 - spot.x) - 54)
         return ZStack(alignment: .topLeading) {
             Ellipse().fill(Color.ink.opacity(0.16)).frame(width: 50, height: 40).position(x: spot.x, y: spot.y + 5)
             Ellipse().fill(isIn ? Color.sun : .field).frame(width: 50, height: 40).position(spot)
@@ -216,7 +221,7 @@ struct PathScreen: View {
             .opacity(isIn ? 1 : 0.6)
             VStack(alignment: isLeft ? .trailing : .leading, spacing: 0) {
                 ForEach(stop.names, id: \.self) { name in
-                    Text(name).font(.custom("Outfit-SemiBold", fixedSize: 16))
+                    Text(name).font(.custom("Outfit-SemiBold", fixedSize: 16)).lineLimit(1).minimumScaleFactor(0.6)
                 }
                 if stop.names.isEmpty, stop.level > 1 {
                     HStack(spacing: 4) {
@@ -225,10 +230,10 @@ struct PathScreen: View {
                     }
                 }
             }
-            .foregroundStyle(stop.level >= 20 ? Color.field : .ink)
+            .foregroundStyle(stop.level > 20 ? Color.field : .ink)
             .opacity(isIn ? 1 : 0.75)
-            .frame(width: 170, alignment: isLeft ? .trailing : .leading)
-            .position(x: spot.x + (isLeft ? -129 : 129), y: spot.y)
+            .frame(width: room, alignment: isLeft ? .trailing : .leading)
+            .position(x: spot.x + (isLeft ? -44 - room / 2 : 44 + room / 2), y: spot.y)
         }
     }
 
@@ -236,7 +241,7 @@ struct PathScreen: View {
     private struct Stop {
         let level: Int
 
-        var hasChest: Bool { coins > Rules.coins(level: 2) }
+        var hasChest: Bool { Rules.hasChest(level) }
         private var coins: Int { Rules.coins(level: level) }
         private var rank: Rank? { level > 1 ? Rank.allCases.first { $0.level == level } : nil }
         var place: Place? { level > 1 ? Place.allCases.first { $0.level == level } : nil }

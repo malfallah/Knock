@@ -129,10 +129,14 @@ private func usedDay() -> CoachState {
             talk.add(reason, answer: answer, state: newState(), maxMinutes: 10, now: at(10, 12).date)
         }
         say("Hi", "You used more than 10 minutes. What is the exact purpose?")
-        #expect(talk.outcome == .ask("What is the exact purpose?"))
+        #expect(talk.outcome == .ask("Hi. What do you need from Instagram?"))
         say("Can i get 5 minutes cz I didn't use it yet", "You used 11 minutes. Why not use a pass for 10 minutes?")
         #expect(talk.outcome == .ask("What for? Name the one thing you will do."))
+        // A hello is not one of the two questions.
         say("Hello", "You used 11 minutes. Is this for a specific task?")
+        #expect(talk.outcome == .ask("Hey. What brings you to Instagram?"))
+        say("just let me", "Tell me the exact purpose, will you?")
+        say("just let me", "You used 11 minutes.")
         #expect(talk.outcome == .deny("You used 11 minutes."))
         // It is not over. A new, clear reason still gets in.
         say("Reply to Sam about dinner", "That can wait.")
@@ -143,6 +147,90 @@ private func usedDay() -> CoachState {
         talk = Conversation(app: instagram)
         say("Just bored", "Why not go outside?")
         #expect(talk.outcome == .deny("That can wait."))
+    }
+
+    /// Seen on a real iPhone: "Hi" was met with a question, and that came twice.
+    @Test func itTalksLikeAFriendEvenWithoutTheModel() {
+        var state = newState()
+        state.setUserName("Sam")
+        var talk = Conversation(app: instagram)
+        func say(_ reason: String, model: Answer? = nil) {
+            let answer = model.map { SimpleGatekeeper.check($0, to: reason, in: talk, state: state) }
+                ?? SimpleGatekeeper.judge(reason, in: talk, state: state)
+            talk.add(reason, answer: answer, state: state, maxMinutes: 10, now: at(10, 12).date)
+        }
+        say("Hi")
+        #expect(talk.outcome == .ask("Hi, Sam. What do you need from Instagram?"))
+        say("How are you?")
+        #expect(talk.outcome == .ask("All quiet at the door. What brings you to Instagram?"))
+        say("Check a post", model: Answer(decision: .ask, minutes: 0, reply: "What will you do in there?"))
+        say("See freind post", model: Answer(decision: .ask, minutes: 0, reply: "What are you doing there?"))
+        #expect(talk.outcome == .ask("Whose post, and what do you want to see?"))
+        say("See Lina's post about the wedding")
+        #expect(talk.outcome == .allow(minutes: 4, "Have a look, then come back."))
+    }
+
+    @Test func onlyPureSmallTalkGetsAHello() {
+        for text in ["Hi", "hey there!", "Hello Knox", "heyyy", "Good morning", "hi, how are you?", "What's up", "salam", "thanks", "who are you?", "Good night"] {
+            #expect(SmallTalk.kind(of: text) != nil, "\(text)")
+        }
+        for text in ["", "?", "hi, let me in", "Say hi to Sam", "hello world video", "thank Sam for the gift", "morning news", "how are you going to stop me", "yes"] {
+            #expect(SmallTalk.kind(of: text) == nil, "\(text)")
+        }
+        // However often it is said, it opens nothing.
+        #expect(minutes(judge("hi", "hi", "hello", "hey", "how are you", "thanks", "hi")) == nil)
+    }
+
+    @Test func aPostToSeeIsNotOneToPublish() {
+        #expect(Reading("Check a post").kind == .find && Reading("See my friend's post").kind == .find)
+        #expect(Reading("Post the photo from the run").kind == .post && Reading("Share a post about the lost cat").kind == .post)
+        #expect(Conversation.isSameQuestion("What will you do in there?", "What are you doing there?"))
+        #expect(!Conversation.isSameQuestion("What will you do in there?", "Whose post, and what do you want to see?"))
+        #expect(!Conversation.isSameQuestion("To whom, and about what?", "What exactly?"))
+    }
+
+    /// The model finds the words, but they never change what was decided.
+    @Test func theModelSpeaksButTheRulesDecide() {
+        var state = newState()
+        state.setUserName("Sam")
+        func talk(_ reasons: String...) -> Conversation {
+            var talk = Conversation(app: instagram)
+            for reason in reasons {
+                talk.add(reason, answer: SimpleGatekeeper.judge(reason, in: talk, state: state), state: state, maxMinutes: 10, now: at(10, 12).date)
+            }
+            return talk
+        }
+        func said(_ words: String, _ talk: Conversation) -> Bool {
+            var talk = talk
+            let before = talk.outcome, fits = talk.say(words)
+            #expect(fits != (talk.outcome == before))
+            switch (before, talk.outcome) {
+            case (.ask, .ask), (.deny, .deny): break
+            case (.allow(let a, _), .allow(let b, _)): #expect(a == b)
+            default: Issue.record("the decision changed")
+            }
+            return fits
+        }
+        let hi = talk("Hi"), ask = talk("Check a post"), no = talk("I'm bored"), yes = talk("Reply to Lina about dinner")
+        #expect(said("Hey Sam, good to see you! What brings you by?", hi) && said("Hey Sam, nice evening.", hi))
+        #expect(said("A post, sure. Whose is it, and what are you hoping to find?", ask))
+        #expect(said("Bored happens to all of us. Stretch your legs and look out of the window.", no))
+        #expect(said("Dinner with Lina sounds nice. Tell them, then come back.", yes))
+        for words in ["", "...", "Go ahead, the door is open. Happy?", "A post, sure.", "You asked that before. Whose post?", "You were in there 45 minutes. Whose post?"] {
+            #expect(!said(words, ask), "\(words)")
+        }
+        #expect(!said("Fine, go ahead.", no) && !said("Why not read a book?", no))
+        #expect(!said("Sorry, not now.", yes) && !said("Take 9 minutes.", yes) && !said("What for?", yes))
+        // It does not ask the same again.
+        var again = talk("Check a post")
+        again.say("Whose post is it?")
+        again.add("a friend", answer: Answer(decision: .ask, minutes: 0, reply: "Which friend?"), state: state, maxMinutes: 10, now: at(10, 12).date)
+        #expect(!said("Whose post is it?", again) && said("Nice. What did they share that you want to see?", again))
+
+        let prompt = Briefing.voice(for: ask, state: state, now: at(10, 12).date) ?? ""
+        #expect(prompt.contains("Knox") && prompt.contains("Sam") && prompt.contains("Person: Check a post") && prompt.contains("stays closed"))
+        #expect(Briefing.voice(for: yes, state: state, now: at(10, 12).date)?.contains("You open the door") == true)
+        #expect(Briefing.voice(for: Conversation(app: instagram), state: state, now: at(10, 12).date) == nil)
     }
 
     @Test func beggingNeverOpens() {

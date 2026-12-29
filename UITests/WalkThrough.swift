@@ -241,6 +241,9 @@ final class WalkThrough: XCTestCase {
         app.buttons["Level 1"].tap()
         expect("level", "Level 1")
         XCTAssertTrue(app.buttons["Compare"].exists)
+        sleep(2)
+        snap("33b path start")
+        expectWalker()
 
         app.terminate()
         launch(["COACH_DAYS": "21", "COACH_HOUR": "12"])
@@ -262,7 +265,7 @@ final class WalkThrough: XCTestCase {
         expect("detail", "0 of 20 costumes")
         app.buttons["Pirate"].tap()
         expect("title", "Pirate")
-        app.buttons["Buy for 80 coins"].tap()
+        app.buttons["Buy for 60 coins"].tap()
         expect("detail", "It is yours.")
         sleep(1)
         snap("35b bought")
@@ -277,7 +280,7 @@ final class WalkThrough: XCTestCase {
         snap("36 wardrobe")
         app.buttons["Ninja"].tap()
         expect("detail", "Rare costumes open at level 10.")
-        XCTAssertFalse(app.buttons["Buy for 200 coins"].isEnabled)
+        XCTAssertFalse(app.buttons["Buy for 150 coins"].isEnabled)
         app.buttons["Back"].firstMatch.tap()
         for _ in 0..<8 where !app.buttons["Seaside"].isHittable { app.swipeUp() }
         app.buttons["Desert"].tap()
@@ -345,7 +348,7 @@ final class WalkThrough: XCTestCase {
         let walker = app.descendants(matching: .any)["walker"].firstMatch
         XCTAssertTrue(walker.waitForExistence(timeout: 5))
         let y = walker.frame.midY
-        XCTAssertTrue((app.frame.height * 0.2...app.frame.height * 0.7).contains(y), "it stands at \(y)")
+        XCTAssertTrue((app.frame.height * 0.2...app.frame.height * 0.78).contains(y), "it stands at \(y)")
     }
 
     private func giveUp(_ name: String) {

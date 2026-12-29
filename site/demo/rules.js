@@ -112,11 +112,23 @@ const mostToday = () => Math.max(state.free, state.loweredFrom || 0)
 const has = (text, words) => new RegExp(`\\b(${words})\\b`).test(text)
 const keywords = text => new Set((text.match(/[a-z]{4,}/g) || []).filter(w => !has(w, 'just|want|need|with|that|this|from|about|some|have|only|quick|quickly|minutes|please|really')))
 
+/// "Hi" gets a hello, and it is not one of the two questions.
+function smallTalk(reason, talk) {
+  const text = reason.toLowerCase().replace(/’/g, "'").replace(/[^a-z' ]/g, ' ').replace(/\b(there|buddy|bro|friend|again|knox)\b/g, ' ').trim().replace(/\s+/g, ' ')
+  const name = state.user ? ', ' + state.user : '', hi = '(?:hi+|he+y+|hello+|yo|salam|good (?:morning|afternoon|evening))'
+  const say = list => { const said = talk.turns.map(t => t.reply), at = state.reasons.length + talk.turns.length, order = list.map((_, i) => list[(at + i) % list.length]); return { is: 'ask', small: true, reply: order.find(r => !said.includes(r)) || order[0] } }
+  if (new RegExp(`^${hi}$`).test(text)) return say([`Hi${name}. What do you need from ${talk.app}?`, `Hello${name}. Good to see you. What's the plan?`, `Hey${name}. What brings you to ${talk.app}?`])
+  if (new RegExp(`^(?:${hi} )?(?:how are you|how's it going|what's up|whats up)(?: today)?$`).test(text)) return say(["I'm well, thanks for asking. What can I do for you?", `All quiet at the door. What brings you to ${talk.app}?`])
+  if (new RegExp(`^(?:${hi} )?(?:who|what) are you$`).test(text)) return say([`I'm ${state.keeper}. I guard this door, so your time stays yours.`])
+  if (/^(thanks|thank you|thx)$/.test(text)) return say([`Any time${name}.`, `You're welcome${name}.`])
+}
+
 /// One answer to a reason: { is: 'allow' | 'ask' | 'deny', minutes, reply, finding }.
 function judge(reason, talk) {
   const text = ' ' + reason.toLowerCase().replace(/’/g, "'") + ' '
   // Only a yes ends the talk. After a no, the questions start again.
-  const asked = talk.turns.length - 1 - talk.turns.findLastIndex(t => t.is === 'deny')
+  const asked = talk.turns.length - 1 - talk.turns.findLastIndex(t => t.is === 'deny') - talk.turns.slice(talk.turns.findLastIndex(t => t.is === 'deny') + 1).filter(t => t.small).length
+  const hello = smallTalk(reason, talk); if (hello) return hello
   const use = state.visits[talk.app] || { count: 0, minutes: 0 }
   const mustDecide = asked >= 2
   const wasUntrue = talk.turns.some(t => t.finding?.kind === 'untrue')
@@ -145,6 +157,11 @@ function judge(reason, talk) {
   const same = state.reasons.find(r => { const both = [...keywords(r.toLowerCase())].filter(w => words.has(w)).length; return both >= 2 || (both && both === words.size) })
   if (same && !has(text, 'new|again|answered|another|now|second|different')) return ask('You already went in for that today. What is new?')
   if (has(text, 'bored|boring|boredom|scroll|scrolling|kill time|no reason|whatever|dunno') || /^\s*(just )?(because|nothing)\s*$/.test(text)) return { is: 'deny', reply: 'Boredom passes on its own. Try the window first.' }
+  // A post to look at, not one to publish.
+  if (/\b(see|check|look at|view|read)\b.*\bposts?\b/.test(text)) {
+    const names = [...words].filter(w => !has(w, 'posts?|check|look|view|read|friends?|freinds?|what'))
+    return names.length ? allow(4, 'Have a look, then come back.') : ask('Whose post, and what do you want to see?')
+  }
   if (has(text, PURPOSE) && text.trim().split(/\s+/).length >= 3) {
     if (has(text, 'watch|learn|tutorial|lesson|recipe|class|lecture|homework')) return allow(9, 'Watch that one thing, then come back.')
     if (has(text, 'post|upload|share')) return allow(6, 'Post it, and leave the likes for later.')

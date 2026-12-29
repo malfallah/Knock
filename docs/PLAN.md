@@ -50,6 +50,9 @@ The model reads the reason and suggests an answer. The rules have the last word:
 - A pass is never longer than the rules allow. It is 5 minutes at most if a pass
   was used today for nearly the same reason, if someone stayed too long, or if something was
   untrue.
+- The rules decide first, and then the model says it in its own words. Words that do not fit the
+  decision are not used: `Voice.swift` checks them. The plain sentences are only for without a model.
+- A hello or a thank you is answered, and is not one of the two questions.
 - Only the records say what was asked before, not the model. A no does not count.
 - If the model claims a repeat, simple rules decide. Only an idle
   wish gets a no before all questions were asked, and a no never has a question.
@@ -80,10 +83,11 @@ What it asks for depends on the free time. With more than 4 hours there is more 
   not used. A lost day earns nothing, and the week goes on.
 - **Experience** for a good day is 2400 divided by the minutes that are allowed, from 5 to 40.
   Half the screen time earns double. The last day of a perfect week counts four times.
-- Every 100 are a **level**. Levels are stops on a path that leads from the hills to the Moon.
+- Every 100 are a **level**. Levels are stops on a path that leads from the hills to the stars, 40 in all.
 - Every fifth level is a **key** to the gate of the next place.
-- **Coins** come from levels (10, and 50 from the chest on every level that ends in 3 or 8) and
-  from good days: a fifth of their experience. Each challenge has a
+- **Coins** come from levels (20 up to level 10, then 40, 60 and 80, five times as many
+  from the chest on every level that ends in 3 or 8, and 500 at the end) and from good days: a fifth
+  of their experience. The levels alone bring 4,000, the price of the whole wardrobe. Each challenge has a
   second one that asks for more and pays double. The app never calls anything hard or easy, it only
   shows what all seven days bring.
 - One challenge a week, chosen from three that change every week.
@@ -91,8 +95,8 @@ What it asks for depends on the free time. With more than 4 hours there is more 
   still be left, after seeing what is lost and ten seconds of waiting. What was earned stays, and the
   next challenge waits until the seven days would be over. An emergency pass only costs the day.
 - Every fifth level Knox asks for 15 minutes less free time a day, for 100 coins, down to half an hour.
-- Coins buy **costumes** for Knox, and nothing else. There are 20 in five ranks: common (80 coins),
-  rare (200, from level 10), epic (400, level 20), legendary (800, level 30) and mythic (1,500,
+- Coins buy **costumes** for Knox, and nothing else. There are 20 in five ranks: common (60 coins),
+  rare (150, from level 10), epic (200, level 20), legendary (300, level 30) and mythic (750,
   level 40). Nothing here ever gives more time.
 - Every tenth level is a **title** with a badge on the first screen and a celebration: bronze
   (Time Tamer), silver (Guardian of Time), gold (Master of Time) and diamond (Legend of Time).

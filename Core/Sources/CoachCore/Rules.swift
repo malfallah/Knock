@@ -33,7 +33,7 @@ public enum Rules {
     /// Every so many levels, a key opens the gate to the next place.
     public static let gateLevels = 5
     /// The path ends here. Levels go on.
-    public static let pathEnd = 30
+    public static let pathEnd = 40
     /// Whoever has more free time than this gets harder challenges.
     static let muchFreeTime = 240
     static let littleFreeTime = 60
@@ -46,8 +46,15 @@ public enum Rules {
     /// It never asks for less than this.
     static let leastAsked = 30
     public static let lessCoins = 100
-    /// Coins for a level that was reached. Some have a chest.
-    public static func coins(level: Int) -> Int { level < 2 ? 0 : level % 5 == 3 ? 50 : 10 }
+    /// Coins for a level that was reached: 20 up to level 10, then 40, 60 and 80. A chest
+    /// has five times as many, and the end of the path 500. Together that is 4,000, the
+    /// price of the whole wardrobe. Challenges come on top, so they only get there sooner.
+    public static func coins(level: Int) -> Int {
+        if level < 2 { return 0 }
+        if level == pathEnd { return 500 }
+        return 20 * min(4, (level - 1) / 10 + 1) * (hasChest(level) ? 5 : 1)
+    }
+    public static func hasChest(_ level: Int) -> Bool { level > 1 && level % 5 == 3 || level == pathEnd }
     /// Coins of a good day for its experience. The hard way brings double.
     static func coins(experience: Int, isHard: Bool) -> Int { max(1, experience / 5) * (isHard ? 2 : 1) }
     public static let nameLimit = 15

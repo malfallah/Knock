@@ -32,6 +32,8 @@ extension Place {
         case .snow: "Snowy peaks"
         case .city: "City at night"
         case .moon: "The Moon"
+        case .mars: "Mars"
+        case .stars: "The stars"
         }
     }
 
@@ -60,6 +62,14 @@ extension Place {
         case .moon: Look(
             sky: Color(hex: 0x171B30), sun: Color(hex: 0x6DAFD4), far: Color(hex: 0xB1B3C0),
             near: Color(hex: 0x838698), deep: Color(hex: 0x3D4053), land: Color(hex: 0x8CC29A), isNight: true
+        )
+        case .mars: Look(
+            sky: Color(hex: 0x3A1E26), sun: Color(hex: 0xF7DDB5), far: Color(hex: 0xC9714A),
+            near: Color(hex: 0xA24A30), deep: Color(hex: 0x5E2A22), isNight: true
+        )
+        case .stars: Look(
+            sky: Color(hex: 0x16112F), sun: Color(hex: 0xF3A6B8), far: Color(hex: 0x8E7BC4),
+            near: Color(hex: 0x5F4C9C), deep: Color(hex: 0x2C2154), isNight: true
         )
         }
     }
@@ -143,6 +153,28 @@ extension Place {
             Piece(0xC2603A, [48, 8, 58, 26, 38, 26]),
             Piece(0x2A3564, [48, 48, 9]),
             Piece(0x86C1C0, [48, 48, 6]),
+        ]
+        case .mars: [
+            Piece(0xDADDE6, [60, 26, 64, 26, 64, 62, 60, 62]),
+            Piece(0xFFFDF8, [50, 12, 76, 12, 76, 28, 50, 28]),
+            Piece(0x2A3564, [69, 20, 5]),
+            Piece(0x86C1C0, [69, 20, 3]),
+            Piece(0x8D95AB, [20, 48, 23, 48, 23, 64, 20, 64]),
+            Piece(0x2A3564, [4, 40, 40, 34, 40, 44, 4, 50]),
+            Piece(0xFFFDF8, [10, 60, 84, 60, 90, 80, 6, 80]),
+            Piece(0xE0AE55, [10, 68, 87, 68, 88, 73, 8, 73]),
+            Piece(0x2B2E3F, [18, 88, 12]),
+            Piece(0x2B2E3F, [48, 88, 12]),
+            Piece(0x2B2E3F, [78, 88, 12]),
+            Piece(0x8D95AB, [18, 88, 5]),
+            Piece(0x8D95AB, [48, 88, 5]),
+            Piece(0x8D95AB, [78, 88, 5]),
+        ]
+        case .stars: [
+            Piece(0xE0AE55, [50, 42, 30]),
+            Piece(0xF2C879, [46, 38, 22]),
+            Piece(0xFBE7AE, [40, 31, 9]),
+            Piece(0xFFFDF8, [-8, 58, -2, 66, 50, 54, 102, 34, 110, 22, 100, 34, 50, 47, 6, 58]),
         ]
         }
     }
@@ -256,7 +288,7 @@ extension Honor {
         switch self {
         case .bronze: "Ten levels of good days, one after the other. Your time listens to you now."
         case .silver: "Twenty levels. You did not get lucky, you kept going on the hard days too."
-        case .gold: "From the hills to the Moon, all on your own feet. Be proud of this one."
+        case .gold: "From the hills to Mars, all on your own feet. Be proud of this one."
         case .diamond: "Past the end of the path. There is nothing left that I could teach you."
         }
     }

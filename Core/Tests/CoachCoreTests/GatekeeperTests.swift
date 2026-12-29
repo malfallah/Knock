@@ -39,7 +39,7 @@ private func state(asked reason: String, _ decision: CheckInRecord.Decision = .d
 
     @Test func thirdQuestionBecomesANo() {
         #expect(outcome([("a", ask)]) == .ask("Checking what?"))
-        #expect(outcome([("a", ask), ("b", ask)]) == .ask("Checking what?"))
+        #expect(outcome([("a", ask), ("b", ask)]) == .ask("What exactly will you do, and when are you done?"))
         guard case .deny = outcome([("a", ask), ("b", ask), ("c", ask)]) else { Issue.record("wrong"); return }
     }
 
@@ -47,7 +47,7 @@ private func state(asked reason: String, _ decision: CheckInRecord.Decision = .d
         guard case .allow(6, _) = outcome([("a", deny), ("b", deny), ("c", allow(6))]) else { Issue.record("wrong"); return }
         guard case .allow(6, _) = outcome([("a", allow(6)), ("b", deny)]) else { Issue.record("wrong"); return }
         // After a no there are questions again.
-        #expect(outcome([("a", ask), ("b", ask), ("c", ask), ("d", ask)]) == .ask("Checking what?"))
+        #expect(outcome([("a", ask), ("b", ask), ("c", ask), ("d", ask)]) == .ask("Tell me a bit more. What can't wait until later?"))
     }
 
     @Test func aLongTalkStaysSmall() {

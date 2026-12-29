@@ -139,7 +139,7 @@ const screens = {
     })
   },
   path() {
-    const n = level(), next = [...TITLES, ...Object.values(PLACES), ...[3, 8, 13, 18, 23, 28, 33, 38].map(l => ({ level: l, name: '50 coins' }))].filter(g => g.level > n).sort((a, b) => a.level - b.level)[0]
+    const n = level(), next = [...TITLES, ...Object.values(PLACES), ...[3, 8, 13, 18, 23, 28, 33, 38, 40].map(l => ({ level: l, name: levelCoins(l) + ' coins' }))].filter(g => g.level > n).sort((a, b) => a.level - b.level)[0]
     return page({
       top: link('Back', 'go:home') + link('Compare', 'go:card'), body: `<div class="map">${trail(n, state.costume)}</div>`,
       feet: `${note ? `<p class="note" role="status">${note}</p>` : ''}${bar()}<p style="margin-bottom:6px">${next ? `Next: ${next.name}, level ${next.level}` : 'Levels go on, and so do the coins.'}</p>${button(`Wardrobe <span class="purse">${coin}${coins()}</span>`, 'go:wardrobe', 'soft').replace('<button', '<button aria-label="Wardrobe"')}`,

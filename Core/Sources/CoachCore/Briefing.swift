@@ -10,7 +10,9 @@ public enum Briefing {
     public static func text(
         for talk: Conversation, reason: String, state: CoachState, maxMinutes: Int, now: Moment
     ) -> String {
-        var lines = ["Time: \(clock(now.date)). App: \(talk.app.name)."]
+        let user = state.settings.userName
+        var lines = ["Your name: \(state.settings.keeperName).\(user.isEmpty ? "" : " The person's name: \(user).")"]
+        lines.append("Time: \(clock(now.date)). App: \(talk.app.name).")
         lines.append(
             "The free time of today is used up. Left today: \(state.passesLeft) passes. "
                 + "The most for this pass is \(maxMinutes) minutes."
@@ -70,7 +72,7 @@ public enum Briefing {
         return "- \(clock(record.date)), \(record.app), \(record.minutes) minutes\(result). Reason: \(reasons)."
     }
 
-    private static func clock(_ date: Date) -> String {
+    static func clock(_ date: Date) -> String {
         date.formatted(date: .omitted, time: .shortened)
     }
 }

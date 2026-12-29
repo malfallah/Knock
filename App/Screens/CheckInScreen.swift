@@ -318,10 +318,13 @@ struct CheckInScreen: View {
         }
         defer { turning.cancel() }
         let answer = await Gatekeeper.judge(reason, in: talk, state: store.state, maxMinutes: most, now: now)
+        var next = talk
+        next.add(reason, answer: answer, state: store.state, maxMinutes: most, now: now.date)
+        next = await Gatekeeper.speak(in: next, state: store.state, now: now)
         _ = await pause
         guard !Task.isCancelled else { return }
         move {
-            talk.add(reason, answer: answer, state: store.state, maxMinutes: most, now: now.date)
+            talk = next
             pending = nil
         }
         if finding != nil {

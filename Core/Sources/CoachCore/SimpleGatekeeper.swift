@@ -4,6 +4,7 @@ import Foundation
 /// model cannot answer. It knows words, not meaning. When unsure, it asks.
 public enum SimpleGatekeeper {
     public static func judge(_ reason: String, in talk: Conversation, state: CoachState) -> Answer {
+        if let hello = SmallTalk.answer(to: reason, in: talk, state: state) { return hello }
         let said = Reading(reason)
         let recent = talk.sinceLastNo.map(\.reason)
         let before = recent.map { Reading($0) }
@@ -33,15 +34,23 @@ public enum SimpleGatekeeper {
         }
         // "Check something" names no thing, and neither does the name of an app.
         let apps = (state.apps + GatedApp.popular + [talk.app]).flatMap { Reading($0.name).things }
-        guard !whole.things.subtracting(apps).isEmpty else { return answer(.ask, kind.question) }
+        guard !whole.things.subtracting(apps).isEmpty else { 
+            return answer(.ask, whole.isAboutPost && kind == .find ? "Whose post, and what do you want to see?" : kind.question)
+        }
         if said.isLong { return answer(.ask, "That takes longer than a pass. What can't wait?") }
         // A name alone does not say what the message is about.
         if kind == .write, whole.things.count < 2 { return answer(.ask, "About what?") }
         return answer(.allow, kind.reply, minutes: whole.minutes(for: kind))
     }
 
+    /// The answer to a hello or a thank you, or nil if there is more to it.
+    public static func smallTalk(_ reason: String, in talk: Conversation, state: CoachState) -> Answer? {
+        SmallTalk.answer(to: reason, in: talk, state: state)
+    }
+
     /// Looks over the answer of the model, which can get stuck on saying no.
     public static func check(_ answer: Answer, to reason: String, in talk: Conversation, state: CoachState) -> Answer {
+        if let hello = SmallTalk.answer(to: reason, in: talk, state: state) { return hello }
         guard !answer.isAllowed else { return answer }
         let own = judge(reason, in: talk, state: state)
         // It likes to take a new reason for an old one. The records know better.
@@ -94,7 +103,7 @@ struct Reading {
             case .post: ["post", "upload", "share", "publish"]
             case .watch: ["watch", "learn", "study", "tutorial", "lesson", "recipe", "lecture", "homework"]
             case .buy: ["buy", "order", "book", "pay", "sell", "reserve", "cancel", "register", "return"]
-            case .find: ["find", "check", "look", "see", "search", "get", "read", "download", "save", "delete", "change", "confirm", "compare", "verify", "block", "report", "unfollow", "follow", "copy", "print", "translate"]
+            case .find: ["find", "check", "look", "see", "search", "get", "read", "download", "save", "delete", "change", "confirm", "compare", "verify", "block", "report", "unfollow", "follow", "copy", "print", "translate", "view"]
             }
         }
         var minutes: Int {
@@ -119,7 +128,7 @@ struct Reading {
             case .post: "Post it, and leave the likes for later."
             case .watch: "Watch that one thing, then come back."
             case .buy: "Do that, then come back."
-            case .find: "Find it, then come back."
+            case .find: "Have a look, then come back."
             }
         }
     }
@@ -145,6 +154,8 @@ struct Reading {
     let advice: String
     /// School or work.
     let isDuty: Bool
+    /// A post to look at, not one to publish.
+    let isAboutPost: Bool
     /// "The 5 minute video"
     let length: Int?
 
@@ -152,13 +163,20 @@ struct Reading {
         let text = text.lowercased().replacing("’", with: "'")
         let words = text.split { !$0.isLetter && !$0.isNumber && $0 != "'" }.map(String.init)
         // The first word that says what to do wins. "Look" and "check" are weak.
-        var kinds = words.compactMap { word in Kind.allCases.first { $0.words.contains(Self.stem(word)) || $0.words.contains(word) } }
+        // After "see" or "check", a post or a message is a thing and not what to do.
+        var kinds: [Kind] = [], looksAt = false
+        for word in words {
+            guard let kind = Kind.allCases.first(where: { $0.words.contains(Self.stem(word)) || $0.words.contains(word) }) else { continue }
+            kinds.append(kinds.last == .find && Self.lookedAt.contains(Self.stem(word)) ? .find : kind)
+            if kinds.last == .find, Self.stem(word) == "post" { looksAt = true }
+        }
+        isAboutPost = looksAt
         if text.contains(/\blet \w+( \w+)? know\b|\bget back to\b|\bsay (hi|hello|happy|sorry|thanks|thank you|congrat\w*)\b/) { kinds.insert(.write, at: 0) }
         if kinds.isEmpty { kinds = words.compactMap(Self.misspelled) }
         kind = kinds.first { $0 != .find } ?? kinds.first
         let verbs = Kind.allCases.reduce(into: Set<String>()) { $0.formUnion($1.words) }.subtracting(["homework", "recipe"])
         things = Set(words.filter { !Self.empty.contains($0) }.map(Self.stem).filter {
-            $0.count > 1 && !verbs.contains($0) && Self.misspelled($0) == nil && !Self.empty.contains($0) && !$0.allSatisfy(\.isNumber)
+            $0.count > 1 && !verbs.contains($0) && Self.misspelled($0) == nil && !Self.empty.contains($0) && !Self.isOneSlip($0, "friend") && !$0.allSatisfy(\.isNumber)
         }.map { Self.same[$0] ?? $0 })
         // "I won't scroll" is the opposite of scrolling.
         let wishes = text.replacing(/\b(not|no|won't|don't|never|without|instead of|stop)( want to| going to| here to| gonna| just| be)* (scroll\w*|bor\w+|brows\w+|relax\w*|chill\w*)/, with: " ")
@@ -193,6 +211,8 @@ struct Reading {
             kind.words.contains { $0.count >= 5 && $0.first == word.first && isOneSlip(word, $0) }
         }
     }
+
+    private static let lookedAt: Set<String> = ["post", "message"]
 
     private static let notMisspelled: Set<String> = ["orders", "older", "shape", "shore", "stare", "spare", "sharp", "clean", "steak", "speak", "place", "cheek", "chick", "thing", "rapid", "wash", "earn", "lean", "watcher", "massage", "contract", "study"]
 
