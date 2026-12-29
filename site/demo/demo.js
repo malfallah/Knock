@@ -162,15 +162,14 @@ function talkScreen() {
   else if (now?.is === 'ask') title = now.reply
   else if (now?.is === 'deny') { title = you('Not now', '.'); sub = now.reply }
   else if (now?.is === 'allow') { title = `${you('Go on', '.')} ${plural(now.minutes, 'minute')}.`; sub = now.reply }
-  const old = talk.turns.map((t, i) => `<div class="mine">${safe(t.reason)}</div>${t.is === 'ask' && (i < talk.turns.length - 1 || talk.pending) ? `<div class="old">${safe(t.reply)}</div>` : ''}`).join('')
+  const old = talk.turns.map((t, i) => `<div class="mine">${safe(t.reason)}</div>${t.is !== 'allow' && (i < talk.turns.length - 1 || talk.pending) ? `<div class="old">${t.is === 'deny' ? 'Not now. ' : ''}${safe(t.reply)}</div>` : ''}`).join('')
   const cards = finding ? `<div class="cards ${finding.said ? '' : 'one'}">${finding.said ? `<div><small>You said</small>${safe(finding.said)}</div>` : ''}<div><small>${finding.said ? 'I saw' : 'Why I doubt it'}</small>${safe(finding.because)}</div></div>` : ''
   return page({
     top: link('Close', 'go:home') + `<button type="button" ${talk.turns.length || talk.pending ? 'disabled' : ''} data-act="other">${safe(talk.app)}${talk.turns.length || talk.pending ? '' : ' ⌄'}</button>`,
     body: `<div class="body talk" style="padding:0" id="lines"><div class="face">${knox(mood, { badge: finding && (finding.kind === 'untrue' ? 'wrong' : 'unsure') })}</div>${old}
       ${talk.pending ? `<div class="mine ${talk.isReading ? 'read' : ''}">${safe(talk.pending)}</div>` : ''}${cards}
       <div class="says" role="heading" aria-level="1" aria-label="${safe(title)}">${title.split(' ').map((w, i) => `<span style="animation-delay:${i * .09}s">${safe(w)} </span>`).join('')}</div>${sub ? `<p class="sub">${safe(sub)}</p>` : ''}</div>`,
-    feet: now?.is === 'allow' ? button('Open the door', 'open') : now?.is === 'deny' ? emergency() + button('See your tree', 'go:tree')
-      : `<form class="field" data-form="say"><input id="say" maxlength="140" autocomplete="off" enterkeyhint="send" placeholder="In your own words" aria-label="In your own words" ${talk.pending ? 'disabled' : ''}><button type="submit" aria-label="Send" ${talk.pending ? 'disabled' : ''}>↑</button></form>`,
+    feet: now?.is === 'allow' ? button('Open the door', 'open') : (now?.is === 'deny' ? emergency() : '') + `<form class="field" data-form="say"><input id="say" maxlength="140" autocomplete="off" enterkeyhint="send" placeholder="In your own words" aria-label="In your own words" ${talk.pending ? 'disabled' : ''}><button type="submit" aria-label="Send" ${talk.pending ? 'disabled' : ''}>↑</button></form>`,
   })
 }
 
@@ -218,7 +217,7 @@ async function say(reason) {
   talk.pending = null
   draw(true)
   play(answer.finding ? 'doubt' : { allow: 'yes', deny: 'no' }[answer.is] || 'knock')
-  if (answer.is === 'ask') $('#say').focus()
+  if (answer.is !== 'allow') $('#say').focus()
 }
 
 function start(name, minutes, isEmergency) {
@@ -295,7 +294,7 @@ function leave() { clearInterval(timer); state.closed = true; inside = null; ove
 // MARK: Demo controls
 function controls() {
   const chip = (text, act) => `<button type="button" class="chip" data-act="${act}">${text}</button>`
-  const say = place === 'talk' && talk && !talk.pending && !['allow', 'deny'].includes(talk.turns.at(-1)?.is)
+  const say = place === 'talk' && talk && !talk.pending && talk.turns.at(-1)?.is !== 'allow'
   const lines = ['Just bored', 'Reply to my sister about dinner', 'Check something quick', "It's my first time today", 'I only used it for 5 minutes today']
   sheet.innerHTML = `<h2>Demo controls</h2>${say ? `<div class="label">Say this</div><div class="chips">${lines.map(l => chip(l, 'say:' + l)).join('')}</div>` : ''}
     <div class="label">Jump to</div><div class="chips">${chip('Free time', 'jump:free')}${chip('Free time used up', 'jump:used')}${chip('Bedtime', 'jump:night')}${chip('Tomorrow', 'jump:next')}${chip('A grown tree', 'jump:grown')}${chip('Setup', 'jump:setup')}</div>

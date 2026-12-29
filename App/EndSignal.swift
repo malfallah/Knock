@@ -16,7 +16,10 @@ final class EndSignal {
     /// The automation gets a moment to act first. If it works, the alarm never rings.
     private static let alarmDelay: TimeInterval = 5
     private static let alarmID = UUID(uuidString: "6F1B7C52-3C0B-4B7E-9A53-0E6C5D0F7A11")!
-    private static let endID = "pass-end"
+    /// A notification does not always reach the automation, so there are more
+    /// tries. Our app takes them back once it is in front, or the app was closed.
+    private static let tries: [TimeInterval] = [0.5, 3.5, 15, 60]
+    private static let endIDs = tries.indices.map { "pass-end-\($0)" }
     private static let noticeID = "pass-notice"
 
     private var wanted: CoachState.Signal?
@@ -67,7 +70,7 @@ final class EndSignal {
     private static func apply(_ signal: CoachState.Signal?) async -> String? {
         // The signal is already going off. Only leaving the app may stop it.
         if let signal, signal.end <= .now, let set = scheduled, abs(set.timeIntervalSince(signal.end)) < 1 { return nil }
-        cancel()
+        await cancel()
         scheduled = signal?.end
         guard let signal else { return nil }
         // The time can be up at once, when the phone is unlocked at night.
@@ -76,9 +79,9 @@ final class EndSignal {
             let canNotify = await mayNotify()
             if canNotify {
                 // A moment later, so the time is surely up when the automation looks.
-                try await notify(
-                    endID, at: end.addingTimeInterval(0.5), "Time's up", "Close the app now.", isQuiet: signal.isQuiet
-                )
+                for (id, delay) in zip(endIDs, tries) where !signal.isQuiet || id == endIDs.first {
+                    try await notify(id, at: end.addingTimeInterval(delay), "Time's up", "Close the app now.", isQuiet: signal.isQuiet)
+                }
                 if let notice = signal.notice, notice > .now {
                     let minutes = Int((signal.end.timeIntervalSince(notice) / 60).rounded())
                     try await notify(noticeID, at: notice, "\(count(minutes, "minute")) left", "Time to wrap it up.")
@@ -108,13 +111,26 @@ final class EndSignal {
         set { UserDefaults.standard.set(newValue, forKey: "signal") }
     }
 
-    private static func cancel() {
+    private static func cancel() async {
         // Both throw when there is no such alarm, which is fine.
         try? AlarmManager.shared.stop(id: alarmID)
         try? AlarmManager.shared.cancel(id: alarmID)
         let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [endID, noticeID])
-        center.removeDeliveredNotifications(withIdentifiers: [endID, noticeID])
+        center.removePendingNotificationRequests(withIdentifiers: endIDs + [noticeID])
+        center.removeDeliveredNotifications(withIdentifiers: endIDs + [noticeID])
+        // Removing goes on in the background. Asking for the list waits for it, so
+        // the new ones with the same names are not removed too.
+        _ = await waitingCount()
+    }
+
+    private nonisolated static func waitingCount() async -> Int {
+        await UNUserNotificationCenter.current().pendingNotificationRequests().count
+    }
+
+    /// For the log: whether iPhone showed the notification that should have
+    /// started the automation.
+    nonisolated static func wasShown() async -> Bool {
+        await UNUserNotificationCenter.current().deliveredNotifications().contains { $0.request.identifier.hasPrefix("pass-end") }
     }
 
     private static func setAlarm(at date: Date) async throws {
@@ -162,7 +178,8 @@ struct LeaveFromAlarmIntent: LiveActivityIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        CoachStore.shared.note("The alarm was answered")
+        let wasShown = await EndSignal.wasShown()
+        CoachStore.shared.note("The alarm was answered. The notification before it was \(wasShown ? "shown" : "not found")")
         return .result()
     }
 }

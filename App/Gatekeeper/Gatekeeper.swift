@@ -54,7 +54,11 @@ enum Gatekeeper {
         minutes as it needs. One message needs 2 or 3 minutes. Deny boredom, \
         habit, relaxing, scrolling and "just checking". Ask one short question \
         if the purpose could be real but is vague, or if there is none yet, like \
-        after a greeting. A deny ends the talk, so never deny with a question.
+        after a greeting. Never deny with a question.
+
+        After a deny, the person may go on and try to persuade you. Judge what \
+        is new. Change your mind for a clear, specific purpose, never for \
+        begging, pressure or the same words again.
 
         Judge every reason on its own. Never say that something was asked or \
         mentioned before: the app checks that itself.
@@ -101,6 +105,8 @@ enum Gatekeeper {
                 if checked != answer { await CoachStore.shared.note("Simple rules said: \(checked.summary)") }
                 return checked
             } catch {
+                // The talk was closed.
+                if Task.isCancelled { return Answer(decision: .ask, minutes: 0, reply: "") }
                 await CoachStore.shared.note("The model could not answer, simple rules did: \(error)")
             }
         }

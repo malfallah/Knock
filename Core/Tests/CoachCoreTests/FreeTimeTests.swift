@@ -430,6 +430,33 @@ private func visit(_ state: inout CoachState, _ app: String, _ now: Moment) -> B
         #expect(check(.leftOnTime, "I left on time last time", instagram, state) != nil)
     }
 
+    /// The first ones were seen on a real iPhone.
+    @Test(arguments: [
+        "I didn't watch instagram today, i want 5 minutes", "I want to use it , I haven't today",
+        "Can i get 5 minutes cz I didn't use it yet", "I haven't watched Instagram today", "I didn’t use Instagram yet",
+        "I didn't use it today, can I have 10 minutes please", "just 5 minutes, I haven't used it today",
+        "Let me open it, I haven't used it today", "i havent used it today so i want to use it for 5 min",
+    ])
+    func sayingItWasNotUsed(_ words: String) {
+        let finding = check(.firstVisit, words)
+        #expect(finding?.kind == .untrue)
+        // The words are enough, whatever the model says.
+        var talk = Conversation(app: instagram)
+        talk.add(words, answer: allow(5), state: day(), maxMinutes: 10, now: at(10, 14).date)
+        #expect(talk.outcome == .ask("What is it really for?"))
+        #expect(check(.firstVisit, words, reddit) == nil)
+        #expect(check(.firstVisit, words, instagram, freshState()) == nil, "true on a new day")
+    }
+
+    @Test(arguments: [
+        "I didn't watch it yet, the video of my teacher", "I haven't watched it yet", "I haven't checked it today",
+        "I haven't opened it yet", "I want to answer Sam, I haven't today", "I didn't watch the news today, I want 5 minutes",
+        "I didn't use it today for work", "I didn't really use it today", "I haven't used it today except for 11 minutes",
+        "I didn't use it today, only 5 minutes this morning", "I haven't replied to Sam today, I want 5 minutes",
+        "I haven't used it for long today", "I want 5 minutes, I haven't seen my sister today",
+    ])
+    func whatCouldBeTrueIsBelieved(_ words: String) { #expect(check(.firstVisit, words) == nil) }
+
     @Test func theBenefitOfTheDoubt() {
         #expect(check(.firstVisit, "It's my first time today", reddit) == nil, "one short visit is easy to forget")
         #expect(check(.firstVisit, "It's the first day of school") == nil)

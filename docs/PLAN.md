@@ -4,6 +4,7 @@
 
 1. **Free time.** All chosen apps share it: 2 hours, or what was set. Knox counts
    and stays away. A notice comes 5 minutes before the end, and Knock when it is up.
+   It tries four times within a minute, because a notification does not always start the automation.
    (Locking the phone usually closes the app too. If iOS does not report that, the
    time goes on, but nothing rings on a locked phone.)
 2. **Passes.** When it is used up, the gate closes. There are 3 passes of up to 10
@@ -52,12 +53,14 @@ The model reads the reason and suggests an answer. The rules have the last word:
 - Only the records say what was asked before, not the model. A no does not count.
 - If the model claims a repeat, simple rules decide. Only an idle
   wish gets a no before all questions were asked, and a no never has a question.
+- Only a yes ends the talk. After a no, the person can try to persuade Knox.
 - Without the model, or when it cannot answer, simple rules decide.
 
 ## Truth
 
-The model only points at a claim: "first time today", "only 10 minutes", "I left on
-time". `FactCheck.swift` then compares it with what was recorded. It speaks up only
+Some sentences are claims: "first time today", "I didn't use it yet", "only 10
+minutes", "I left on time". The model may miss them, so the words are read as well.
+`FactCheck.swift` then compares it with what was recorded. It speaks up only
 if the words really say so and the numbers clearly differ. If an app came in without
 a name, or a closing was never reported, the records are not complete, and it stays quiet.
 

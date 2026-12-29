@@ -43,8 +43,18 @@ private func state(asked reason: String, _ decision: CheckInRecord.Decision = .d
         guard case .deny = outcome([("a", ask), ("b", ask), ("c", ask)]) else { Issue.record("wrong"); return }
     }
 
-    @Test func nothingChangesAfterADecision() {
-        #expect(outcome([("a", deny), ("b", allow(10))]) == .deny("No."))
+    @Test func onlyAYesEndsTheTalk() {
+        guard case .allow(6, _) = outcome([("a", deny), ("b", deny), ("c", allow(6))]) else { Issue.record("wrong"); return }
+        guard case .allow(6, _) = outcome([("a", allow(6)), ("b", deny)]) else { Issue.record("wrong"); return }
+        // After a no there are questions again.
+        #expect(outcome([("a", ask), ("b", ask), ("c", ask), ("d", ask)]) == .ask("Checking what?"))
+    }
+
+    @Test func aLongTalkStaysSmall() {
+        var talk = Conversation(app: reddit)
+        for i in 0..<30 { talk.add("Try number \(i)", answer: deny, state: newState(), maxMinutes: 10, now: at(10, 13).date) }
+        let text = Briefing.text(for: talk, reason: "b", state: newState(), maxMinutes: 10, now: at(10, 13))
+        #expect(text.contains("Try number 29\nYou: No. No.") && !text.contains("Try number 21\n"))
     }
 
     /// A pass that was used today for this reason.

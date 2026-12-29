@@ -35,7 +35,8 @@ enum FactCheck {
         guard let claim, !state.hasGaps else { return nil }
         // After midnight our day is still the one before, and "today" could be either.
         guard let start = state.dayStart, calendar.isDate(start, inSameDayAs: now) else { return nil }
-        let words = reason.lowercased().replacing("’", with: "'").trimmingCharacters(in: .whitespacesAndNewlines)
+        let words = reason.lowercased().replacing("’", with: "'").replacing(/\s+([,.;!])/) { $0.output.1 }
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         let others = (state.apps + GatedApp.popular).filter { $0.id != app.id }.map(\.id)
         guard !others.contains(where: { has(#"\b\#(NSRegularExpression.escapedPattern(for: $0))\b"#, words) }),
             !has(#"\b(yesterday|since|except|besides|week|month|pass|passes|each)\b|\?"#, words)
@@ -55,9 +56,26 @@ enum FactCheck {
         switch claim {
         case .firstVisit:
             let isSaid = has(first + "((it's|its|it is|this is) )?(literally |really |only )?(my |the )?(very )?first (time|visit)( (opening|using|on) (it|\(name)))? today" + end, words)
-                || says { "i (haven't|have not|didn't|did not) (even )?(open|opened|use|used|been on|touched) \($0)( at all| yet| once)? today" + end }
-            guard isSaid, use.visits >= 2 else { return nil }
-            return Finding(kind: .untrue, said: "First time today", because: "\(use.visits) visits, \(minutes(use.seconds))")
+            if isSaid {
+                guard use.visits >= 2 else { return nil }
+                return Finding(kind: .untrue, said: "First time today", because: "\(use.visits) visits, \(minutes(use.seconds))")
+            }
+            // A wish before or after does not take it back: "I haven't used it, I want 5 minutes"
+            let time = #"(for )?(\d{1,3}|a few|some|five|ten) (more )?(min|mins|minute|minutes)"#
+            let open = "(open|use|watch) (it|\(name))( \(time))?"
+            let wish = "((so|and|but|please) )*(((can|could|may) i|let me|i (just |only )?(want to|need to|wanna)) (please )?(just )?\(open)"
+                + "|((can|could|may) i (please )?(just )?(get|have)|i (just |only )?(want|need)|give me|let me have|just|only) (just |only )?\(time))( please| now)*"
+            let before = "(\(wish)[,.;!]? ((because|cause|cuz|coz|cz|bc|as) )?)?"
+            let after = "([,.;!]? \(wish))?"
+            let not = "i (haven't|havent|have not|didn't|didnt|did not) (even )?"
+            let isDenied = says { before + not + "(open|opened|use|used|been on|touch|touched) \($0)( at all| yet| once)? today" + after + end }
+                // "It" could be a video or a message here.
+                || has(first + before + not + "(watch|watched|check|checked|visit|visited) \(name)( at all| yet| once)? (today|yet)" + after + end, words)
+                || has(first + before + not + "(use|used) (it|\(name))( at all)? yet" + after + end, words)
+                || has(first + "\(wish)[,.;!]? ((because|cause|cuz|coz|cz|bc|as) )?" + not.dropLast("(even )?".count) + "(today|yet)" + end, words)
+            // A short look by mistake is not worth a word.
+            guard isDenied, use.visits >= 2 || use.visits == 1 && use.seconds >= 180 else { return nil }
+            return Finding(kind: .untrue, said: "Not used today", because: "\(minutes(use.seconds)) today")
         case .minutesUsed(let number):
             let i = "i('ve| have)?( only| just)? "
             let amount = "(for )?(only |just )?\(number) (min|mins|minute|minutes)"

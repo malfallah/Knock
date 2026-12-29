@@ -134,10 +134,20 @@ private func usedDay() -> CoachState {
         #expect(talk.outcome == .ask("What for? Name the one thing you will do."))
         say("Hello", "You used 11 minutes. Is this for a specific task?")
         #expect(talk.outcome == .deny("You used 11 minutes."))
+        // It is not over. A new, clear reason still gets in.
+        say("Reply to Sam about dinner", "That can wait.")
+        #expect(talk.outcome == .ask("What exactly will you do, and when are you done?"))
+        say("Reply to Sam about dinner tonight", "That can wait.")
+        #expect(minutes(talk) != nil && talk.isDecided)
 
         talk = Conversation(app: instagram)
         say("Just bored", "Why not go outside?")
-        #expect(talk.outcome == .deny("That can wait. Come back with a clear reason."))
+        #expect(talk.outcome == .deny("That can wait."))
+    }
+
+    @Test func beggingNeverOpens() {
+        #expect(minutes(judge("Just bored", "please let me see", "come on, please", "still bored", "I really want to", "let me look")) == nil)
+        #expect(minutes(judge("Just bored", "Reply to Sam about dinner")) == 4)
     }
 
     @Test(arguments: ["Can i get 5 minutes", "5 min", "just ten minutes please", "a few more minutes"])

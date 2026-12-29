@@ -70,7 +70,11 @@ struct CheckInScreen: View {
         .onChange(of: store.state.gateCount) {
             // Stopped at the gate again: an old answer or an empty screen for
             // another app makes way for the door.
-            if talk.isDecided || (talk.turns.isEmpty && pending == nil) { go(.home) }
+            switch talk.outcome {
+            case .allow, .deny: go(.home)
+            case nil where pending == nil: go(.home)
+            case nil, .ask: break
+            }
         }
         .sensoryFeedback(trigger: talk.turns.count) { _, _ in
             switch talk.outcome {
@@ -148,8 +152,11 @@ struct CheckInScreen: View {
         var lines: [Line] = []
         for (i, turn) in talk.turns.enumerated() {
             lines.append(Line(id: lines.count, text: turn.reason, isMine: true))
-            if case .ask(let question) = turn.outcome, i < talk.turns.count - 1 || pending != nil {
-                lines.append(Line(id: lines.count, text: question, isMine: false))
+            guard i < talk.turns.count - 1 || pending != nil else { continue }
+            switch turn.outcome {
+            case .ask(let question): lines.append(Line(id: lines.count, text: question, isMine: false))
+            case .deny(let reply): lines.append(Line(id: lines.count, text: "Not now. \(reply)", isMine: false))
+            case .allow: break
             }
         }
         if let pending { lines.append(Line(id: lines.count, text: pending, isMine: true, isRead: true)) }
@@ -245,8 +252,9 @@ struct CheckInScreen: View {
             }
             .buttonStyle(BigButton())
         case .deny:
+            // Not the end: another try may be better.
             EmergencyButton { go(.home) }
-            Button("See your tree") { go(.tree) }.buttonStyle(BigButton())
+            field
         case nil, .ask:
             field
         }
@@ -296,7 +304,7 @@ struct CheckInScreen: View {
         judging = Task {
             await judge(reason)
             guard !Task.isCancelled else { return }
-            if case .ask = talk.outcome { isTyping = true }
+            if !talk.isDecided { isTyping = true }
         }
     }
 

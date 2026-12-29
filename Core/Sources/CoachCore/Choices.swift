@@ -91,6 +91,7 @@ extension CoachState {
                 settings.nextFreeMinutes = raise
                 settings.cancelledRaise = nil
             }
+            if isSetUp, minutes != settings.freeMinutes { note("Free time is now \(minutes) min", now: now) }
             settings.freeMinutes = minutes
             limitVisits(now: now)
             return

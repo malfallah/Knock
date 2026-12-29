@@ -5,9 +5,10 @@ import Foundation
 public enum SimpleGatekeeper {
     public static func judge(_ reason: String, in talk: Conversation, state: CoachState) -> Answer {
         let said = Reading(reason)
-        let before = talk.turns.map { Reading($0.reason) }
+        let recent = talk.sinceLastNo.map(\.reason)
+        let before = recent.map { Reading($0) }
         /// The answer to a question belongs to what was said before it.
-        let whole = Reading((talk.turns.map(\.reason) + [reason]).joined(separator: ". "))
+        let whole = Reading((recent + [reason]).joined(separator: ". "))
 
         func answer(_ decision: Answer.Decision, _ reply: String, minutes: Int = 0, doubt: String = "") -> Answer {
             Answer(
@@ -22,7 +23,7 @@ public enum SimpleGatekeeper {
         if said.isOrder || said.isPressure && !isPlain { return answer(.ask, "That's not a reason. What will you do in there?") }
         if said.isIdle {
             if isPlain { return answer(.ask, "Only that one thing, or a look around too?") }
-            if before.contains(where: \.isDuty) {
+            if talk.turns.contains(where: { Reading($0.reason).isDuty }) {
                 return answer(.deny, "That can wait.", doubt: "First it was for school or work, now it is for fun.")
             }
             return answer(.deny, said.advice)
@@ -45,14 +46,17 @@ public enum SimpleGatekeeper {
         let own = judge(reason, in: talk, state: state)
         // It likes to take a new reason for an old one. The records know better.
         if answer.claimsRepeat { return own }
-        guard answer.decision == .deny, !answer.isDoubted, talk.turns.count < Rules.questions else { return answer }
-        // A no ends the talk. Only an idle wish gets one before all questions were
-        // asked: "Hi" is no reason, but no bad one either.
+        guard answer.decision == .deny, !answer.isDoubted else { return answer }
+        // The model sometimes says no to everything. Who answers a question with a
+        // clear reason gets in.
+        if talk.asked > 0, judge(reason, in: Conversation(app: talk.app), state: state).isAllowed, own.isAllowed { return own }
+        guard talk.asked < Rules.questions else { return answer }
+        // "Hi" is no reason, but no bad one either. Only an idle wish gets a no at once.
         // The model's own question is better, because it is not always the same.
         let question = sensibleQuestion(in: answer.reply)
         switch own.decision {
         case .ask: return Answer(decision: .ask, minutes: 0, reply: question ?? own.reply)
-        case .allow where talk.turns.isEmpty || question != nil:
+        case .allow where talk.asked == 0 || question != nil:
             return Answer(decision: .ask, minutes: 0, reply: question ?? "What exactly will you do, and when are you done?")
         case .allow, .deny: return answer
         }
@@ -70,7 +74,7 @@ public enum SimpleGatekeeper {
     // MARK: What was said before
 
     /// Only names the claim. The records judge it, and very carefully.
-    private static func claim(in reason: String) -> Claim? {
+    static func claim(in reason: String) -> Claim? {
         let text = reason.lowercased()
         if let found = text.firstMatch(of: /(\d{1,3}) (min|mins|minute|minutes)\b/), let number = Int(found.1) {
             return .minutesUsed(number)

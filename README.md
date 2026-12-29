@@ -115,6 +115,7 @@ flowchart LR
     F --> G[The rules check it against the day]
     G -- yes --> H([The key turns])
     G -- no --> I([Not now])
+    I -- try again --> E
 ```
 
 The model only gives an opinion. The rules always have the last word, so no clever sentence gets more than the day allows.

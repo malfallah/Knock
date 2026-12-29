@@ -73,11 +73,19 @@ public struct Conversation: Sendable {
     }
 
     public var outcome: Outcome? { turns.last?.outcome }
+    /// Only a yes ends the talk. After a no, the person can go on and try to
+    /// persuade the gatekeeper.
     public var isDecided: Bool {
-        switch outcome {
-        case nil, .ask: false
-        case .deny, .allow: true
-        }
+        if case .allow = outcome { true } else { false }
+    }
+
+    /// The questions since the last no.
+    var asked: Int { sinceLastNo.count }
+
+    /// What was said after the last no. A new try starts without the old words.
+    var sinceLastNo: ArraySlice<Turn> {
+        let start = turns.lastIndex { if case .deny = $0.outcome { true } else { false } }.map { $0 + 1 } ?? 0
+        return turns[start...]
     }
 
     public static func clean(_ reason: String) -> String {
@@ -91,17 +99,17 @@ public struct Conversation: Sendable {
         let reason = Self.clean(reason)
         let earlier = earlierPass(for: reason, in: state)
         isRepeat = isRepeat || earlier != nil
-        let asked = turns.count
+        let asked = asked
         let finding = finding(in: answer, reason: reason, state: state, now: now)
         let outcome: Outcome
 
         switch answer.decision {
         // Something untrue never opens the door, but there is a second chance.
-        case .allow where finding != nil, .ask where finding != nil, .deny where finding != nil && asked == 0:
+        case _ where finding != nil:
             outcome = asked < Rules.questions
-                ? .ask("What is it really for?") : .deny("Come back when you can tell me plainly.")
+                ? .ask("What is it really for?") : .deny("Tell me plainly what you will do.")
         // The reason of an earlier pass is challenged once before it can get a pass.
-        case .allow where asked == 0 && earlier != nil:
+        case .allow where turns.isEmpty && earlier != nil:
             let time = earlier?.date.formatted(date: .omitted, time: .shortened) ?? ""
             outcome = .ask("You had a pass for that at \(time). What's different now?")
         case .allow:
@@ -116,11 +124,11 @@ public struct Conversation: Sendable {
             let reply = Self.short(answer.reply)
             outcome = .ask(reply.isEmpty ? "What exactly will you do, and when are you done?" : reply)
         case .ask:
-            outcome = .deny("That is still not a clear reason. Come back when you have one.")
+            outcome = .deny("That is still not a clear reason.")
         case .deny:
-            // After a no, nobody can answer a question.
+            // A question comes without a no.
             let reply = Self.withoutQuestions(Self.short(answer.reply))
-            outcome = .deny(reply.isEmpty ? "That can wait. Come back with a clear reason." : reply)
+            outcome = .deny(reply.isEmpty ? "That can wait." : reply)
         }
         turns.append(Turn(reason: reason, outcome: outcome, finding: finding))
     }
@@ -142,7 +150,11 @@ public struct Conversation: Sendable {
     /// Our records first. A doubt of the model only counts when it did not want
     /// to open the door, has a reason, and was not raised before in this talk.
     private func finding(in answer: Answer, reason: String, state: CoachState, now: Date) -> Finding? {
-        if let finding = FactCheck.check(answer.claim, reason: reason, app: app, state: state, now: now) { return finding }
+        // The model often misses what the person claims, so the words count too.
+        let claims = [answer.claim, SimpleGatekeeper.claim(in: reason), .firstVisit]
+        for claim in claims {
+            if let finding = FactCheck.check(claim, reason: reason, app: app, state: state, now: now) { return finding }
+        }
         let doubt = Self.short(answer.doubt)
         guard answer.decision != .allow, doubt.count >= 8, !turns.contains(where: { $0.finding != nil }) else { return nil }
         return Finding(kind: .doubtful, said: reason, because: doubt)
@@ -151,10 +163,11 @@ public struct Conversation: Sendable {
     /// A pass that was used today for nearly the same reason. A no, or a talk that
     /// went nowhere, does not count: trying again is honest.
     public func earlierPass(for reason: String, in state: CoachState) -> CheckInRecord? {
-        let new = (turns.map(\.reason) + [Self.clean(reason)]).joined(separator: ". ")
+        let all = (turns.map(\.reason) + [Self.clean(reason)]).joined(separator: ". ")
         return state.checkIns.last { record in
             guard record.id != id, record.decision == .allowed, record.passID != nil else { return false }
-            return Self.isNearlySame(new, record.reasons.joined(separator: ". "))
+            let old = record.reasons.joined(separator: ". ")
+            return Self.isNearlySame(all, old) || !Reading(reason).things.isEmpty && Self.isNearlySame(Self.clean(reason), old)
         }
     }
 

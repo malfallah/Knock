@@ -17,6 +17,7 @@ struct TimeIntent: AppIntent {
         // iPhone hides the data of apps a few seconds after it is locked.
         let isLocked = !UIApplication.shared.isProtectedDataAvailable
         guard store.change({ $0.timeChecked(isPhoneLocked: isLocked, now: Clock.now) }) else {
+            store.note("A notification started the automation, nothing to do")
             await EndSignal.shared.finish()
             return .result()
         }

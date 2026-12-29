@@ -4,6 +4,8 @@ import Foundation
 /// are always right.
 public enum Briefing {
     static let fullRecords = 6
+    /// The model can read a limited amount of text, and a talk can go on for long.
+    static let fullTurns = 8
 
     public static func text(
         for talk: Conversation, reason: String, state: CoachState, maxMinutes: Int, now: Moment
@@ -33,15 +35,19 @@ public enum Briefing {
         if !talk.turns.isEmpty {
             lines.append("")
             lines.append("This conversation so far:")
-            for turn in talk.turns {
+            for turn in talk.turns.suffix(fullTurns) {
                 lines.append("Person: \(turn.reason)")
-                if case .ask(let question) = turn.outcome { lines.append("You: \(question)") }
+                switch turn.outcome {
+                case .ask(let question): lines.append("You: \(question)")
+                case .deny(let reply): lines.append("You: No. \(reply)")
+                case .allow: break
+                }
             }
         }
         lines.append("")
         lines.append("Person: \(Conversation.clean(reason))")
         lines.append(
-            talk.turns.count < Rules.questions
+            talk.asked < Rules.questions
                 ? "You may ask one question, or decide."
                 : "You must decide now: deny or allow."
         )
@@ -59,7 +65,7 @@ public enum Briefing {
     }
 
     private static func line(_ record: CheckInRecord, pass: Pass?) -> String {
-        let reasons = record.reasons.joined(separator: " / ")
+        let reasons = record.reasons.suffix(3).joined(separator: " / ")
         let result = pass.map { $0.over > Rules.grace ? ", stayed too long" : ", left on time" } ?? ""
         return "- \(clock(record.date)), \(record.app), \(record.minutes) minutes\(result). Reason: \(reasons)."
     }

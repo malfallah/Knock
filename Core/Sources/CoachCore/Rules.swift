@@ -5,7 +5,7 @@ public enum Rules {
     public static let passesPerDay = 3
     public static let longestPass = 10
     public static let waitBetweenPasses = 15
-    /// After this many questions the gatekeeper must decide.
+    /// After this many questions in a row the gatekeeper must decide.
     public static let questions = 2
     /// The most for a reason that was already used today, or after staying too
     /// long or saying something untrue.

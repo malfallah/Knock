@@ -55,7 +55,9 @@ const keywords = text => new Set((text.match(/[a-z]{4,}/g) || []).filter(w => !h
 
 /// One answer to a reason: { is: 'allow' | 'ask' | 'deny', minutes, reply, finding }.
 function judge(reason, talk) {
-  const text = ' ' + reason.toLowerCase().replace(/’/g, "'") + ' ', asked = talk.turns.length
+  const text = ' ' + reason.toLowerCase().replace(/’/g, "'") + ' '
+  // Only a yes ends the talk. After a no, the questions start again.
+  const asked = talk.turns.length - 1 - talk.turns.findLastIndex(t => t.is === 'deny')
   const use = state.visits[talk.app] || { count: 0, minutes: 0 }
   const mustDecide = asked >= 2
   const wasUntrue = talk.turns.some(t => t.finding?.kind === 'untrue')
@@ -63,7 +65,7 @@ function judge(reason, talk) {
   let finding = null
   // Only the plain sentence counts, so an honest one is never taken for it.
   const it = `(?:it|${talk.app.toLowerCase()})`, end = '(?: at all)?(?:[.,!]? (?:i promise|i swear))?\\s*[.!]*$', plain = text.trim()
-  const isFirst = new RegExp(`^(?:(?:it's|its|it is|this is) )?(?:my |the )?first time today${end}|^i (?:haven't|have not) (?:opened|used|been on) ${it}(?: yet)? today${end}`).test(plain)
+  const isFirst = new RegExp(`^(?:(?:it's|its|it is|this is) )?(?:my |the )?first time today${end}|^i (?:haven't|have not|didn't|did not) (?:open|opened|use|used|watch|watched|been on) ${it}(?: yet)?(?: today| yet)(?:[,.]? i (?:just )?(?:want|need) (?:just )?\\d+ min(?:ute)?s?)?${end}`).test(plain)
   const said = plain.match(new RegExp(`^i(?:'ve| have)?(?: only| just)? (?:(?:used|been on|was on) ${it} (?:for )?(?:only )?(\\d+)|spent (?:only )?(\\d+)) min(?:ute)?s?(?: on ${it})? today${end}`))
   const number = said ? Number(said[1] || said[2]) : 0
   if (isFirst && use.count >= 2) {
@@ -75,7 +77,7 @@ function judge(reason, talk) {
   } else if (!talk.turns.some(t => t.finding) && has(text, 'swear|promise|trust me') && !has(text, PURPOSE)) {
     finding = { kind: 'doubtful', because: "You promise a lot, but you don't say what for." }
   }
-  if (finding) return mustDecide ? { is: 'deny', reply: 'Come back when you can tell me plainly.', finding } : { is: 'ask', reply: 'What is it really for?', finding }
+  if (finding) return mustDecide ? { is: 'deny', reply: 'Tell me plainly what you will do.', finding } : { is: 'ask', reply: 'What is it really for?', finding }
   const most = Math.min(gate().most || 1, wasUntrue ? 5 : 10)
   const allow = (minutes, reply) => ({ is: 'allow', minutes: Math.min(minutes, most), reply })
   const ask = reply => mustDecide ? { is: 'deny', reply: 'That is still not a reason. It can wait.' } : { is: 'ask', reply }

@@ -192,9 +192,14 @@ final class WalkThrough: XCTestCase {
         expect("gatekeeper", "Not now, Sam.")
         sleep(1)
         snap("22 no")
-        app.buttons["See your tree"].tap()
-        expect("title", "Plant a tree")
-        app.buttons["Back"].tap()
+        XCTAssertTrue(app.buttons["Emergency pass, 1 left"].exists)
+        // A no does not end the talk.
+        say("Still bored")
+        expect("gatekeeper", "Not now, Sam.")
+        say("Reply to my sister about dinner")
+        expect("gatekeeper", "Go on, Sam. 6 minutes.")
+        snap("23 persuaded")
+        app.buttons["Close"].tap()
 
         // The app is not installed, so the pass must be taken back.
         app.buttons["Knock"].tap()
