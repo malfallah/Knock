@@ -93,17 +93,19 @@ What it asks for depends on the free time. With more than 4 hours there is more 
 - Every 100 are a **level**. Levels are stops on a path that leads from the hills to the stars, 40 in all.
 - Every fifth level is a **key** to the gate of the next place.
 - **Coins** come from levels (20 up to level 10, then 40, 60 and 80, five times as many
-  from the chest on every level that ends in 3 or 8, and 500 at the end) and from good days: a fifth
-  of their experience. The levels alone bring 4,000, the price of the whole wardrobe. Each challenge has a
-  second one that asks for more and pays double. The app never calls anything hard or easy, it only
-  shows what all seven days bring.
+  from the chest on every level that ends in 3 or 8, and 500 at the end), 4,000 in all, and from experience:
+  one for five, 780 by the end of the path. Together that is 4,780, the price of the whole wardrobe, so
+  whoever finishes the path can buy everything and has no coin left, whatever challenges it took. After
+  that no more coins come, only levels. Each challenge has a second one that asks for more and brings
+  half as much experience again. The app never calls anything hard or easy, it only shows what all
+  seven days bring.
 - One challenge a week, chosen from three that change every week.
 - Whoever opens an app that would break it, or reaches its limit inside one, meets Knox first. It can
   still be left, after seeing what is lost and ten seconds of waiting. What was earned stays, and the
   next challenge waits until the seven days would be over. An emergency pass only costs the day.
-- Every fifth level Knox asks for 15 minutes less free time a day, for 100 coins, down to half an hour.
-- Coins buy **costumes** for Knox, and nothing else. There are 20 in five ranks: common (60 coins),
-  rare (150, from level 10), epic (200, level 20), legendary (300, level 30) and mythic (750,
+- Every fifth level Knox asks for 15 minutes less free time a day, for 100 XP, down to half an hour.
+- Coins buy **costumes** for Knox, and nothing else. There are 20 in five ranks: common (80 coins),
+  rare (180, from level 10), epic (250, level 20), legendary (320, level 30) and mythic (950,
   level 40). Nothing here ever gives more time.
 - Every tenth level is a **title** with a badge on the first screen and a celebration: bronze
   (Time Tamer), silver (Guardian of Time), gold (Master of Time) and diamond (Legend of Time).

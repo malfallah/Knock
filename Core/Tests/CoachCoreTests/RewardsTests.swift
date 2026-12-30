@@ -195,9 +195,8 @@ import Testing
         #expect(state.lessMinutes == nil)
         state.rewards = Rewards(experience: 400)
         #expect(state.lessMinutes == 105)
-        let coins = state.coins
         state.answerLess(true, now: now)
-        #expect(state.settings.freeMinutes == 105 && state.coins == coins + 100)
+        #expect(state.settings.freeMinutes == 105 && state.experience == 500)
         #expect(state.lessMinutes == nil)
         state.answerLess(true, now: now)
         #expect(state.settings.freeMinutes == 105)
@@ -219,8 +218,8 @@ import Testing
             let offers = state.offers
             #expect(offers.count == 3 && Set(offers.map(\.challenge)).count == 3)
             #expect((1...2).contains(offers.count(where: \.isHard)))
-            let coins = offers.map { state.coins(for: $0.challenge, goal: state.nextGoal(isHard: $0.isHard), isHard: $0.isHard) }
-            #expect(coins == coins.sorted())
+            let worth = offers.map { state.experience(for: $0.challenge, goal: state.nextGoal(isHard: $0.isHard), isHard: $0.isHard) }
+            #expect(worth == worth.sorted())
             seen.formUnion(offers)
         }
         #expect(seen.count == 8)
@@ -316,11 +315,11 @@ import Testing
         #expect(state.costume == nil && state.costumes.isEmpty)
         // Levels 2, 3 with its chest, and 4 to 6.
         state.rewards = Rewards(experience: 500)
-        #expect(state.coins == 20 + 100 + 20 + 20 + 20)
+        #expect(state.coins == 20 + 100 + 20 + 20 + 20 + 100)
         state.buy(.explorer, now: now)
-        #expect(state.costume == .explorer && state.coins == 120)
+        #expect(state.costume == .explorer && state.coins == 200)
         state.buy(.explorer, now: now)
-        #expect(state.coins == 120 && state.costumes == [.explorer])
+        #expect(state.coins == 200 && state.costumes == [.explorer])
         state.choose(nil)
         #expect(state.costume == nil)
         state.choose(.explorer)
@@ -332,6 +331,63 @@ import Testing
         #expect(state.canBuy(.ninja) && !state.canBuy(.hero))
         state.rewards?.experience = 3_900
         #expect(state.canBuy(.timekeeper))
+    }
+
+    /// Whatever challenges it took: the end of the path brings the same coins to everyone, they
+    /// buy everything, and none is left.
+    @Test func everyJourneyEndsWithTheWholeWardrobeAndNoCoinLeft() {
+        var dice = Dice(state: 11)
+        for free in [30, 45, 60, 90, 120, 180, 300, 480] {
+            var state = freshState(), day = 10
+            state.settings.freeMinutes = free
+            while state.level < Rules.pathEnd, day < 3_000 {
+                if state.runningWeek == nil, state.daysUntilNextWeek == 0 {
+                    state.seeResult()
+                    let offer = state.offers.randomElement(using: &dice)!
+                    state.startWeek(offer.challenge, isHard: offer.isHard, now: at(day, 12))
+                    #expect(state.runningWeek != nil)
+                }
+                if Int.random(in: 0..<40, using: &dice) == 0 { state.leaveWeek(now: at(day, 13)) }
+                if state.lessMinutes != nil { state.answerLess(Bool.random(using: &dice), now: at(day, 13).date) }
+                if Bool.random(using: &dice), let costume = Costume.allCases.filter(state.canBuy).randomElement(using: &dice) { state.buy(costume, now: at(day, 13).date) }
+                #expect(state.coins >= 0)
+                day += 1
+                state.advance(to: at(day, 12))
+            }
+            #expect(state.level >= Rules.pathEnd, "\(free)")
+            let missing = Costume.allCases.filter { !state.has($0) }
+            #expect(state.coins == missing.reduce(0) { $0 + $1.rank.price }, "\(free) minutes, day \(day)")
+            for costume in missing.shuffled(using: &dice) { state.buy(costume, now: at(day, 13).date) }
+            #expect(state.costumes.count == Costume.allCases.count && state.coins == 0)
+            // Later there is nothing to buy, so there are no more coins.
+            state.rewards?.experience += 5_000
+            #expect(state.coins == 0 && state.coins(for: 200) == 0)
+        }
+    }
+
+    /// Earlier versions paid the coins of challenges on their own.
+    @Test func nobodyLosesCoinsWithTheNewPrices() throws {
+        for (experience, coins, spent) in [(0, 0, 0), (260, 40, 60), (260, 104, 0), (1_700, 700, 510), (3_900, 1_560, 4_000), (5_000, 2_000, 0)] {
+            var state = freshState()
+            state.rewards = Rewards(experience: experience, coins: coins, spent: spent)
+            let old = coins - spent + (0...min(40, state.level)).reduce(0) { $0 + Rules.coins(level: $1) }
+            var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(state)) as? [String: Any])
+            var rewards = try #require(json["rewards"] as? [String: Any])
+            rewards["isExact"] = nil
+            json["rewards"] = rewards
+            var loaded = try JSONDecoder().decode(CoachState.self, from: JSONSerialization.data(withJSONObject: json))
+            #expect(loaded.rewards?.isExact == nil)
+            loaded.advance(to: at(10, 13))
+            #expect(loaded.coins >= old && loaded.coins <= old + 780, "\(experience)")
+            let now = loaded.coins
+            loaded.advance(to: at(10, 14))
+            #expect(loaded.coins == now, "only once")
+        }
+        // Whoever has some left from before gives them for the last costume.
+        var state = freshState()
+        state.rewards = Rewards(experience: 3_900, coins: 300)
+        for costume in Costume.allCases { state.buy(costume, now: at(10, 12).date) }
+        #expect(state.costumes.count == 20 && state.coins == 0)
     }
 
     /// Promised to everyone who gets to the end, with or without challenges.
@@ -369,13 +425,13 @@ import Testing
         state.startWeek(.fewer, isHard: true, now: at(17, 12))
         #expect(state.week?.days.isEmpty == true && state.countsToday)
         state.advance(to: at(24, 12))
-        #expect(state.experience == 60 + 20 * CoachState.fullWeek)
-        #expect(state.finishedWeek?.coins == 8 * CoachState.fullWeek)
+        #expect(state.experience == 60 + 30 * CoachState.fullWeek)
+        #expect(state.finishedWeek?.coins == 6 * CoachState.fullWeek)
         state.leaveWeek(now: at(24, 13))
         #expect(state.finishedWeek != nil, "a finished one cannot be left")
     }
 
-    @Test func aHardWeekAsksForMoreAndPaysDouble() {
+    @Test func aHardWeekAsksForMoreAndPaysMore() {
         for free in [60, 120, 420] {
             var easy = freshState()
             easy.settings.freeMinutes = free
@@ -386,10 +442,9 @@ import Testing
             hard.startWeek(.fewer, isHard: true, now: at(10, 12))
             easy.advance(to: at(17, 12))
             hard.advance(to: at(17, 12))
-            #expect(easy.experience == hard.experience)
-            #expect(easy.finishedWeek?.coins == easy.experience / 50 * 10)
-            #expect(hard.finishedWeek?.coins == 2 * (easy.finishedWeek?.coins ?? 0))
-            #expect(hard.coins == easy.coins + (easy.finishedWeek?.coins ?? 0))
+            #expect(hard.experience > easy.experience && hard.experience <= easy.experience * 3 / 2)
+            #expect(easy.finishedWeek?.coins == easy.experience / 5 && hard.finishedWeek?.coins == hard.experience / 5)
+            #expect(hard.coins > easy.coins)
         }
     }
 

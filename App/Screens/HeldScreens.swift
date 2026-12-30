@@ -131,7 +131,7 @@ struct GiveUpScreen: View {
         let state = store.state, week = state.runningWeek, days = week?.days.count ?? 0
         return VStack(alignment: .leading, spacing: 12) {
             if let good = week?.goodDays, good > 0 { cost("Your \(count(good, "good day")) of this week end here") }
-            cost("\(state.stake.experience) XP and \(count(state.stake.coins, "coin")) are gone")
+            cost("\(state.stake.experience) XP\(state.stake.coins > 0 ? " and \(count(state.stake.coins, "coin"))" : "") are gone")
             cost("No new challenge for \(count(Rules.challengeDays - days, "day"))")
         }
         .padding(18)

@@ -135,9 +135,12 @@ public enum SimpleGatekeeper {
             return own.isAllowed && talk.asked == 0 && !said.isLike && (said.kind == nil || said.kind == .find || said.kind == .watch)
                 ? Answer(decision: .ask, minutes: 0, reply: "What is the one thing you want to do there?") : own
         }
+        // The model suspects too much. What is clear by itself needs more than its feeling, and
+        // the rules and the records find the real contradictions.
+        if answer.isDoubted, own.isAllowed, talk.asked > 0 || said.isLike || said.kind != .find && said.kind != .watch { return own }
         // A contradiction needs something said before. Who names nothing, or admits to be
         // bored, cannot contradict anything. And one doubt in a talk is enough.
-        let isFirst = !talk.turns.contains { !$0.isTalk }
+        let isFirst = !talk.turns.contains { !$0.isTalk && !Reading($0.reason).things.isEmpty }
         if answer.isDoubted, !own.isDoubted, isFirst || said.isOrder || said.isPressure || said.things.isEmpty || isOpenlyIdle || talk.turns.contains(where: { $0.finding != nil }) {
             return own.isAllowed ? Answer(decision: .ask, minutes: 0, reply: "What is the one thing you want to do there?") : own
         }

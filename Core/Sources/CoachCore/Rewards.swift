@@ -49,7 +49,7 @@ public struct Goal: Codable, Equatable, Sendable {
 public struct Week: Codable, Equatable, Sendable {
     public let challenge: Challenge
     public let goal: Goal
-    /// Asks for more and pays double. The screens never call it hard, they show other challenges.
+    /// Asks for more and brings half as much again. The screens never call it hard, they show other challenges.
     public let isHard: Bool
     /// What it earned so far.
     public internal(set) var experience = 0
@@ -97,11 +97,11 @@ public enum Rank: String, CaseIterable, Gift {
 
     public var price: Int {
         switch self {
-        case .common: 60
-        case .rare: 150
-        case .epic: 200
-        case .legendary: 300
-        case .mythic: 750
+        case .common: 80
+        case .rare: 180
+        case .epic: 250
+        case .legendary: 320
+        case .mythic: 950
         }
     }
 
@@ -153,8 +153,10 @@ struct Rewards: Codable, Equatable, Sendable {
     var costume: Costume?
     /// The ones that were bought.
     var costumes: [Costume] = []
-    /// Coins from challenges. The ones from levels follow from the experience.
+    /// Kept from earlier versions. All others follow from the experience.
     var coins = 0
+    /// Nil in earlier versions, which saved the coins of challenges.
+    var isExact: Bool? = true
     var spent = 0
     /// The last level at which less free time was offered and answered.
     var askedLevel = 0
@@ -186,7 +188,7 @@ extension CoachState {
     public var costumes: [Costume] { rewards?.costumes ?? [] }
     /// What is left to spend.
     public var coins: Int {
-        (rewards?.coins ?? 0) - (rewards?.spent ?? 0) + (0...level).reduce(0) { $0 + Rules.coins(level: $1) }
+        (rewards?.coins ?? 0) - (rewards?.spent ?? 0) + Rules.coins(experience: experience) + (0...level).reduce(0) { $0 + Rules.coins(level: $1) }
     }
     public var title: Honor? { Honor.allCases.last(where: has) }
     /// The title that was earned since the path was seen last.
@@ -209,6 +211,8 @@ extension CoachState {
             $0.costumes.append(costume)
             $0.costume = costume
         }
+        // Nothing is left over from earlier versions when there is nothing left to buy.
+        if costumes.count == Costume.allCases.count, coins > 0 { changeRewards { [coins] in $0.spent += coins } }
         note("Bought \(costume.rawValue) for \(costume.rank.price) coins", now: now)
     }
 
@@ -235,7 +239,7 @@ extension CoachState {
         guard let minutes = lessMinutes else { return }
         changeRewards { [level] in
             $0.askedLevel = level
-            if isYes { $0.coins += Rules.lessCoins }
+            if isYes { $0.experience += Rules.lessExperience }
         }
         if isYes { setFreeMinutes(minutes, now: now) }
         note(isYes ? "Chose \(minutes) min of free time on the path" : "Kept the free time", now: now)
@@ -255,6 +259,16 @@ extension CoachState {
         guard days > 0 else { return }
         changeRewards { $0.experience += days * Rules.experience(minutes: Rules.standardFreeMinutes) }
         note("\(days) days of trees became experience", now: now)
+    }
+
+    /// Earlier versions paid the coins of challenges on their own, so they are not counted twice.
+    /// Nobody has less than before.
+    mutating func countCoins() {
+        guard let old = rewards, old.isExact != true else { return }
+        changeRewards {
+            $0.coins = max(0, old.coins - Rules.coins(experience: old.experience))
+            $0.isExact = true
+        }
     }
 
     // MARK: Challenge
@@ -285,7 +299,7 @@ extension CoachState {
     }
 
     private func worth(_ offer: Offer) -> Int {
-        coins(for: offer.challenge, goal: nextGoal(isHard: offer.isHard), isHard: offer.isHard)
+        experience(for: offer.challenge, goal: nextGoal(isHard: offer.isHard), isHard: offer.isHard)
     }
 
     public mutating func leaveWeek(now: Moment) {
@@ -309,16 +323,17 @@ extension CoachState {
 
     /// Experience for a good day of this challenge. Free time that was lowered
     /// today still counts as it was.
-    public func experience(for challenge: Challenge, goal: Goal) -> Int {
-        Rules.experience(minutes: challenge == .lighter ? min(goal.minutes, settings.mostToday) : settings.mostToday)
+    public func experience(for challenge: Challenge, goal: Goal, isHard: Bool) -> Int {
+        let usual = Rules.experience(minutes: challenge == .lighter ? min(goal.minutes, settings.mostToday) : settings.mostToday)
+        return isHard ? usual * 3 / 2 : usual
     }
 
     /// Good days that a perfect week is worth: the last one counts four times.
     public static var fullWeek: Int { Rules.challengeDays + 3 }
 
-    /// Coins for a good day of it.
-    public func coins(for challenge: Challenge, goal: Goal, isHard: Bool) -> Int {
-        Rules.coins(experience: experience(for: challenge, goal: goal), isHard: isHard)
+    /// The coins that come with more experience, besides those of a new level.
+    public func coins(for more: Int) -> Int {
+        Rules.coins(experience: experience + more) - Rules.coins(experience: experience)
     }
 
     public mutating func startWeek(_ challenge: Challenge, isHard: Bool = false, now: Moment) {
@@ -378,8 +393,8 @@ extension CoachState {
         guard let week = runningWeek else { return (0, 0) }
         let left = Rules.challengeDays - week.days.count
         let days = week.goodDays == week.days.count ? left + Self.fullWeek - Rules.challengeDays : left
-        return (experience(for: week.challenge, goal: week.goal) * days,
-            coins(for: week.challenge, goal: week.goal, isHard: week.isHard) * days)
+        let all = experience(for: week.challenge, goal: week.goal, isHard: week.isHard) * days
+        return (all, coins(for: all))
     }
 
     /// Closes the books on one day. A day without our app has nothing against it.
@@ -390,14 +405,13 @@ extension CoachState {
         week.days.append(good)
         // All seven days are worth ten.
         let times = !good ? 0 : week.isPerfect ? 4 : 1
-        let earned = experience(for: week.challenge, goal: week.goal) * times
-        let coins = coins(for: week.challenge, goal: week.goal, isHard: week.isHard) * times
+        let earned = experience(for: week.challenge, goal: week.goal, isHard: week.isHard) * times
+        let coins = coins(for: earned)
         week.experience += earned
         week.coins += coins
         self.week = week
         changeRewards {
             $0.experience += earned
-            $0.coins += coins
             if week.isPerfect { $0.perfectWeeks += 1 }
         }
         note(good ? "A good day, \(earned) XP, \(coins) coins" : "Not a good day, the challenge goes on", now: now)

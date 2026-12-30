@@ -45,18 +45,21 @@ public enum Rules {
     static let lessMinutes = 15
     /// It never asks for less than this.
     static let leastAsked = 30
-    public static let lessCoins = 100
+    /// What it gives for that: a whole level.
+    public static let lessExperience = levelSize
     /// Coins for a level that was reached: 20 up to level 10, then 40, 60 and 80. A chest
-    /// has five times as many, and the end of the path 500. Together that is 4,000, the
-    /// price of the whole wardrobe. Challenges come on top, so they only get there sooner.
+    /// has five times as many, and the end of the path 500. Together that is 4,000. With the
+    /// 780 for the experience on the way, it is the price of the whole wardrobe, to the last
+    /// coin. After the end there is nothing left to buy, so no more coins come.
     public static func coins(level: Int) -> Int {
-        if level < 2 { return 0 }
+        if level < 2 || level > pathEnd { return 0 }
         if level == pathEnd { return 500 }
         return 20 * min(4, (level - 1) / 10 + 1) * (hasChest(level) ? 5 : 1)
     }
     public static func hasChest(_ level: Int) -> Bool { level > 1 && level % 5 == 3 || level == pathEnd }
-    /// Coins of a good day for its experience. The hard way brings double.
-    static func coins(experience: Int, isHard: Bool) -> Int { max(1, experience / 5) * (isHard ? 2 : 1) }
+    /// Coins for all the experience so far, one for five. They follow from it, so everyone
+    /// has the same at the end of the path, whatever challenges it took to get there.
+    static func coins(experience: Int) -> Int { min(experience, (pathEnd - 1) * levelSize) / 5 }
     public static let nameLimit = 15
     public static let keeperNames = ["Knox", "Future Self", "Porter", "Coach", "Olive"]
 }

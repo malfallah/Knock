@@ -50,7 +50,7 @@ function giveUp() { state.nextWeek = state.day + 7 - state.week.days.length; sta
 const stake = () => { const left = 7 - state.week.days.length; return state.week.days.every(Boolean) ? left + 3 : left }
 /// Every fifth level asks for 15 minutes less, down to half an hour.
 const less = () => Math.floor(level() / 5) * 5 > state.asked && state.free > 30 ? Math.max(30, state.free - 15) : 0
-function answerLess(isYes) { const minutes = less(); if (!minutes) return; state.asked = level(); if (isYes) { state.coins += 100; setFree(minutes) } }
+function answerLess(isYes) { const minutes = less(); if (!minutes) return; state.asked = level(); if (isYes) { state.xp += 100; setFree(minutes) } }
 
 /// What the challenges ask for. With much free time there is more to give up.
 function nextGoal(isHard) {
@@ -66,12 +66,15 @@ const CHALLENGES = {
 const usedToday = () => Object.values(state.visits).reduce((sum, v) => sum + v.minutes, 0)
 const isGood = ({ is, goal }) => !state.emergency && { lighter: () => usedToday() <= goal.minutes + 1, fewer: () => state.passes.length <= goal.passes, evenings: () => state.late >= goal.evening, mornings: () => state.early >= goal.evening }[is]()
 /// Half the screen time earns double. Every 100 are a level.
-const worth = (is, goal) => Math.min(40, Math.max(5, Math.floor(2400 / (is === 'lighter' ? Math.min(goal.minutes, mostToday()) : mostToday()))))
+const worth = (is, goal, isHard) => Math.floor(Math.min(40, Math.max(5, Math.floor(2400 / (is === 'lighter' ? Math.min(goal.minutes, mostToday()) : mostToday())))) * (isHard ? 1.5 : 1))
 const level = () => 1 + Math.floor(state.xp / 100)
-/// Coins of a good day. The hard way brings double.
-const pay = (is, goal, isHard) => Math.max(1, Math.floor(worth(is, goal) / 5)) * (isHard ? 2 : 1)
+/// One coin for five experience, up to the end of the path. With those of the levels, that is
+/// the price of the whole wardrobe, to the last coin.
+const xpCoins = xp => Math.floor(Math.min(xp, 3900) / 5)
+const prize = (more, and) => `${more} XP${pay(more) ? and + plural(pay(more), 'coin') : ''}`
+const pay = more => xpCoins(state.xp + more) - xpCoins(state.xp)
 /// Every level that was reached brings coins too.
-const coins = () => { let sum = state.coins - state.spent; for (let n = 2; n <= level(); n++) sum += levelCoins(n); return sum }
+const coins = () => { let sum = xpCoins(state.xp) - state.spent; for (let n = 2; n <= level(); n++) sum += levelCoins(n); return sum }
 const canBuy = id => { const rank = RANKS[COSTUMES[id].rank]; return !state.costumes.includes(id) && rank.level <= level() && rank.price <= coins() }
 function buy(id) { if (canBuy(id)) { state.spent += RANKS[COSTUMES[id].rank].price; state.costumes.push(id); state.costume = id } }
 function startWeek(is, isHard = false) {
@@ -88,8 +91,8 @@ function advance() {
       const good = isGood(w)
       w.days.push(good)
       w.isOver = w.days.length === 7
-      const isPerfect = w.isOver && w.days.every(Boolean), times = !good ? 0 : isPerfect ? 4 : 1, xp = worth(w.is, w.goal) * times, paid = pay(w.is, w.goal, w.isHard) * times
-      s.xp += xp; w.xp += xp; s.coins += paid; w.coins += paid
+      const isPerfect = w.isOver && w.days.every(Boolean), times = !good ? 0 : isPerfect ? 4 : 1, xp = worth(w.is, w.goal, w.isHard) * times, paid = pay(xp)
+      s.xp += xp; w.xp += xp; w.coins += paid
       if (isPerfect) s.perfect++
     }
     w.waits = false

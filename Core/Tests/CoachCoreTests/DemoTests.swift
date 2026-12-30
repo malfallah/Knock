@@ -60,7 +60,7 @@ import Testing
 
     @Test func theLastLevelPaysForEverything() {
         let state = freshState().arranged(as: .level40, now: at(10, 12))
-        #expect(state.coins == 4_000 && state.newTitle == .diamond && Rank.allCases.allSatisfy { state.has($0) })
+        #expect(state.coins == 4_780 && state.newTitle == .diamond && Rank.allCases.allSatisfy { state.has($0) })
         #expect(freshState().arranged(as: .level5, now: at(10, 12)).lessMinutes == 165)
     }
 }

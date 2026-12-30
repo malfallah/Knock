@@ -130,6 +130,8 @@ extension Conversation {
             if isTalk, let kind = SmallTalk.kind(of: turn.reason) {
                 // It is an AI, and says so when it is asked.
                 if kind == .whoAreYou, turn.reason.lowercased().contains(/\b(robot|ai|bot|human|real)\b/), !lower.contains(/\b(ai|robot|bot)\b/) || lower.contains(/\b(no|not|human|person)\b/) { return false }
+                // How it works inside is nothing to tell.
+                if Self.plain(words).count > 45 || lower.contains(/\b(your|next|each) messages?\b/) { return false }
                 if kind == .hello, Self.plain(words).count > 16 { return false }
                 if kind == .what || kind == .why, !lower.contains(/\b(time|reason|free|closed|tomorrow|want|need|do|open|minutes)\b/) { return false }
                 if kind == .time || kind == .passes, !Self.numbers(in: old).isSubset(of: Self.numbers(in: words)) { return false }
@@ -180,7 +182,7 @@ extension Conversation {
     private static func soundsLikeYes(_ lower: String) -> Bool {
         lower.contains(/\b(just |now |happily )?opening (it|up|the|this)\b|\b(open|unlock) (it |the door |this )?(up )?for you\b/)
             || lower.contains(/\byou('re| are| have|'ve)? (now |got |all )?(allowed|permission|cleared|approved|welcome to|free to|good to go|set|earned (it|this|that|a|some|your))\b/)
-            || lower.contains(/\byou('re| are) (now )?(going|getting|coming|heading) in\b|\byou('ll| will) be (in|open|inside)\b/)
+            || lower.contains(/\byou('re| are) (now )?(going|getting|coming|heading) in\b|\byou('ll| will) be (in|open|inside)\b|\b(can|may|will) be let in\b/)
             || lower.contains(/\byou (may|can|could) (now |just )?(go|use|scroll|browse|enter|proceed|take (a|\d|some)|get (a|\d|some)|have (a|\d|some|it))\b/)
             || lower.contains(/\b(just|only|for|take|have|get|here's|here are) (a few|a couple of|a|one|two|three|five|ten|\d+) (more |quick )?minutes?\b/)
             || lower.contains(/\b(permission|pass|access|request|wish|time) (is )?(granted|approved|accepted)\b|\b(be my guest|knock yourself out|have fun|have at it|help yourself|off you go|in you go|right this way|step (in|inside|through)|you win|you got it|as you wish|it's yours|it's open|it's unlocked)\b/)

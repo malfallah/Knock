@@ -142,8 +142,9 @@ struct ChallengeScreen: View {
             return "Today earns nothing." + (week.days.count + 1 < Rules.challengeDays ? " Tomorrow is a new day." : "")
         }
         let used = week.challenge == .lighter ? "\(hours(store.state.usedMinutes(at: now.date))) so far. " : ""
-        let coins = store.state.coins(for: week.challenge, goal: week.goal, isHard: week.isHard)
-        return used + "Today is worth \(store.state.experience(for: week.challenge, goal: week.goal)) XP and \(count(coins, "coin"))."
+        let experience = store.state.experience(for: week.challenge, goal: week.goal, isHard: week.isHard), coins = store.state.coins(for: experience)
+        // After the end of the path there are no more coins.
+        return used + "Today is worth \(experience) XP\(coins > 0 ? " and \(count(coins, "coin"))" : "")."
     }
 
     // MARK: Choice
@@ -178,8 +179,8 @@ struct ChallengeScreen: View {
 
     private func option(_ challenge: Challenge, _ isHard: Bool) -> some View {
         let isOn = offer == Offer(challenge, isHard: isHard), goal = store.state.nextGoal(isHard: isHard)
-        let experience = store.state.experience(for: challenge, goal: goal) * CoachState.fullWeek
-        let coins = store.state.coins(for: challenge, goal: goal, isHard: isHard) * CoachState.fullWeek
+        let experience = store.state.experience(for: challenge, goal: goal, isHard: isHard) * CoachState.fullWeek
+        let coins = store.state.coins(for: experience)
         return Button {
             picked = Offer(challenge, isHard: isHard)
         } label: {
@@ -193,9 +194,11 @@ struct ChallengeScreen: View {
                 Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: 1) {
                     Text("\(experience) XP")
-                    HStack(spacing: 4) {
-                        Picture(pieces: Treasure.coin).frame(width: 16, height: 16)
-                        Text("\(coins)")
+                    if coins > 0 {
+                        HStack(spacing: 4) {
+                            Picture(pieces: Treasure.coin).frame(width: 16, height: 16)
+                            Text("\(coins)")
+                        }
                     }
                 }
                 .font(.small)
@@ -208,7 +211,7 @@ struct ChallengeScreen: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(challenge.name(isHard))
-        .accessibilityValue("\(challenge.rule(goal)), \(experience) experience and \(count(coins, "coin")) for all seven days")
+        .accessibilityValue("\(challenge.rule(goal)), \(experience) experience\(coins > 0 ? " and \(count(coins, "coin"))" : "") for all seven days")
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
@@ -266,7 +269,7 @@ struct ResultScreen: View {
     }
 
     private var detail: String {
-        let earned = "\(count(week.goodDays, "good day")), \(week.experience) XP, \(count(week.coins, "coin"))."
+        let earned = "\(count(week.goodDays, "good day")), \(week.experience) XP\(week.coins > 0 ? ", \(count(week.coins, "coin"))" : "")."
         // Only the first weeks bring someone new.
         guard week.isPerfect, store.state.visitorIsNew, let visitor = store.state.visitors.last else { return earned }
         return earned + " And look, \(visitor.name) moved in."

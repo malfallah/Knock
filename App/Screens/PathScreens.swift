@@ -102,7 +102,7 @@ struct PathScreen: View {
             }
             VStack(spacing: 8) {
                 LevelBar()
-                Text(next.map { "Next: \($0)" } ?? "Levels go on, and so do the coins.")
+                Text(next.map { "Next: \($0)" } ?? "The end of the path. Levels go on.")
                     .foregroundStyle(Color.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button { go(.wardrobe) } label: {
@@ -397,7 +397,7 @@ struct LessScreen: View {
                         .font(.lead)
                         .foregroundStyle(Color.muted)
                         .accessibilityIdentifier("detail")
-                    Coins(amount: Rules.lessCoins, size: 24).font(.heading).padding(.top, 6)
+                    Text("+\(Rules.lessExperience) XP").font(.heading).foregroundStyle(Color.forest).padding(.top, 6)
                 }
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)

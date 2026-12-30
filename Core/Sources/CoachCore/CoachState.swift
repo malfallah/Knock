@@ -146,6 +146,7 @@ public struct CoachState: Codable, Equatable, Sendable {
 
     /// Starts a new day when it is time, and counts the days before for the challenge.
     public mutating func advance(to now: Moment) {
+        countCoins()
         if tree != nil || grove != nil { tradeTrees(now: now.date) }
         let day = now.day(settings.night)
         guard startsNewDay(now) else {

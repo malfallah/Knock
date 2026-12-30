@@ -99,13 +99,13 @@ const COSTUMES = {
 }
 /// Costumes are bought with coins, and the finer ones only from a certain level.
 const RANKS = {
-  common: { name: 'Common', level: 1, price: 60, color: '#5F8A63' }, rare: { name: 'Rare', level: 10, price: 150, color: '#2F7FA3' },
-  epic: { name: 'Epic', level: 20, price: 200, color: '#7A55B0' }, legendary: { name: 'Legendary', level: 30, price: 300, color: '#B9771F' }, mythic: { name: 'Mythic', level: 40, price: 750, color: '#B03A6B' },
+  common: { name: 'Common', level: 1, price: 80, color: '#5F8A63' }, rare: { name: 'Rare', level: 10, price: 180, color: '#2F7FA3' },
+  epic: { name: 'Epic', level: 20, price: 250, color: '#7A55B0' }, legendary: { name: 'Legendary', level: 30, price: 320, color: '#B9771F' }, mythic: { name: 'Mythic', level: 40, price: 950, color: '#B03A6B' },
 }
 const COIN = [['#C98F22', 50, 50, 48], ['#F2C879', 50, 50, 41], ['#FBE29A', 50, 50, 33], ['#C98F22', 50, 41, 12], ['#C98F22', 45, 45, 55, 45, 62, 72, 38, 72]]
 const CHEST = [['#F2C879', 34, 34, 11], ['#FBE29A', 50, 28, 12], ['#F2C879', 66, 34, 11], ['#6B4A35', 10, 40, 90, 40, 90, 88, 10, 88], ['#8A6B3E', 6, 38, 94, 38, 94, 54, 6, 54], ['#F2C879', 20, 38, 28, 38, 28, 88, 20, 88], ['#F2C879', 72, 38, 80, 38, 80, 88, 72, 88], ['#F2C879', 41, 46, 59, 46, 59, 66, 41, 66], ['#6B4A35', 50, 54, 4], ['#6B4A35', 48, 54, 52, 54, 53, 62, 47, 62]]
 const hasChest = n => n > 1 && n % 5 === 3 || n === 40
-const levelCoins = n => n < 2 ? 0 : n === 40 ? 500 : 20 * Math.min(4, Math.floor((n - 1) / 10) + 1) * (hasChest(n) ? 5 : 1)
+const levelCoins = n => n < 2 || n > 40 ? 0 : n === 40 ? 500 : 20 * Math.min(4, Math.floor((n - 1) / 10) + 1) * (hasChest(n) ? 5 : 1)
 /// One for every ten levels, each in a finer metal. The last two shine.
 const TITLES = [
   { metal: 'bronze', level: 10, name: 'Time Tamer', praise: 'Ten levels of good days, one after the other. Your time listens to you now.' },

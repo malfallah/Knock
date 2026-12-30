@@ -117,24 +117,24 @@ const screens = {
     if (!w && daysToNext()) return page({ top, body: `<div class="grow"></div><div style="height:min(230px,30vh)">${me('thinking')}</div><div class="grow"></div><h1>Next one in ${plural(daysToNext(), 'day')}</h1><p>There is one challenge a week, and you left this one. The next one is a fresh start.</p>` })
     if (!w) return page({
       top, body: `<div class="grow"></div><div style="height:min(190px,24vh)">${me()}</div><div class="grow"></div><h1>Pick your week</h1><p style="margin-bottom:12px">One challenge a week. This is what all seven days bring.</p>
-        <div class="picks">${offers().map(({ id, hard }, i) => { const goal = nextGoal(hard), on = picked === i; return `<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on}" data-act="pick:${i}"><b>${CHALLENGES[id][hard ? 'more' : 'name']}<small>${worth(id, goal) * 10} XP · ${coin}${pay(id, goal, hard) * 10}</small></b>${CHALLENGES[id].rule(goal)}</button>` }).join('')}</div>`,
+        <div class="picks">${offers().map(({ id, hard }, i) => { const goal = nextGoal(hard), on = picked === i; return `<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on}" data-act="pick:${i}"><b>${CHALLENGES[id][hard ? 'more' : 'name']}<small>${worth(id, goal, hard) * 10} XP${pay(worth(id, goal, hard) * 10) ? ` · ${coin}${pay(worth(id, goal, hard) * 10)}` : ''}</small></b>${CHALLENGES[id].rule(goal)}</button>` }).join('')}</div>`,
       feet: button('Start', 'begin'),
     })
     const good = isGood(w), last = w.days.length === 6
-    const status = w.waits ? 'Today was used up already, so all seven days are still ahead.' : !good ? 'Today earns nothing.' + (last ? '' : ' Tomorrow is a new day.') : `${w.is === 'lighter' ? hours(Math.floor(usedToday())) + ' so far. ' : ''}Today is worth ${worth(w.is, w.goal)} XP and ${plural(pay(w.is, w.goal, w.isHard), 'coin')}.`
+    const status = w.waits ? 'Today was used up already, so all seven days are still ahead.' : !good ? 'Today earns nothing.' + (last ? '' : ' Tomorrow is a new day.') : `${w.is === 'lighter' ? hours(Math.floor(usedToday())) + ' so far. ' : ''}Today is worth ${prize(worth(w.is, w.goal, w.isHard), ' and ')}.`
     return page({ top, body: `<div class="grow"></div><div style="height:min(230px,30vh)">${me(w.waits || good ? 'yes' : 'listening')}</div><div class="grow"></div>${week(w.days, w.waits ? -1 : w.days.length)}<h1>${w.waits ? 'It starts tomorrow' : `Day ${w.days.length + 1} of 7`}</h1><p style="color:var(--ink)">${CHALLENGES[w.is].rule(w.goal)}.</p><p>${status}</p>`, feet: link('Leave this challenge', 'go:giveUp') })
   },
   giveUp() {
     const w = state.week, good = w.days.filter(Boolean).length, cost = text => `<li>${text}</li>`
-    return page({ center: 1, body: `<div class="grow"></div><div style="height:min(220px,28vh)">${me('no')}</div><div class="grow"></div><h1>Is it worth all this?</h1><ul class="costs">${good ? cost(`Your ${plural(good, 'good day')} of this week end here`) : ''}${cost(`${worth(w.is, w.goal) * stake()} XP and ${plural(pay(w.is, w.goal, w.isHard) * stake(), 'coin')} are gone`)}${cost(`No new challenge for ${plural(7 - w.days.length, 'day')}`)}</ul>`, feet: button('No, I stay', 'stay') + link('Yes, I give up', 'breathe') })
+    return page({ center: 1, body: `<div class="grow"></div><div style="height:min(220px,28vh)">${me('no')}</div><div class="grow"></div><h1>Is it worth all this?</h1><ul class="costs">${good ? cost(`Your ${plural(good, 'good day')} of this week end here`) : ''}${cost(`${prize(worth(w.is, w.goal, w.isHard) * stake(), ' and ')} are gone`)}${cost(`No new challenge for ${plural(7 - w.days.length, 'day')}`)}</ul>`, feet: button('No, I stay', 'stay') + link('Yes, I give up', 'breathe') })
   },
   breathe: () => page({ center: 1, body: `<div class="grow"></div><div style="height:min(220px,28vh)">${me('thinking')}</div><div class="grow"></div><h1>Breathe with me</h1><p>Is it a real need, or just a habit? You decide in a moment.</p><p id="breath" class="breath"></p>`, feet: button('No, I stay', 'stay') + link('Leave the challenge', 'gaveUp') }),
-  less: () => page({ center: 1, body: `<div class="grow"></div><div style="height:min(250px,32vh)">${me('yes')}</div><div class="grow"></div><h1>Ready for a little less?</h1><p>You have come far with ${hours(state.free)}. Try ${hours(less())} a day.${state.free > 60 ? ' Good days will bring more, too.' : ''}</p><p class="breath">${coin}100</p>`, feet: button(`Yes, ${hours(less())} a day`, 'less:yes') + button('Not now', 'less:no', 'soft') }),
+  less: () => page({ center: 1, body: `<div class="grow"></div><div style="height:min(250px,32vh)">${me('yes')}</div><div class="grow"></div><h1>Ready for a little less?</h1><p>You have come far with ${hours(state.free)}. Try ${hours(less())} a day.${state.free > 60 ? ' Good days will bring more, too.' : ''}</p><p class="breath">+100 XP</p>`, feet: button(`Yes, ${hours(less())} a day`, 'less:yes') + button('Not now', 'less:no', 'soft') }),
   result() {
     const w = state.week, good = w.days.filter(Boolean).length, isPerfect = good === 7
     const visitor = isPerfect && VISITORS[state.perfect - 1]
     return page({
-      center: 1, body: `<div class="grow"></div><div style="height:min(290px,25vh)">${isPerfect ? view(1) : me(good ? 'yes' : 'listening')}</div><div class="grow"></div>${week(w.days)}<h1>${isPerfect ? safe(you('What a week', '!')) : good ? 'Week over' : 'A new week, a new try'}</h1><p style="margin-bottom:10px">${plural(good, 'good day')}, ${w.xp} XP, ${plural(w.coins, 'coin')}.${visitor ? ` And look, ${visitor.name} moved in.` : ''}</p>${bar()}`,
+      center: 1, body: `<div class="grow"></div><div style="height:min(290px,25vh)">${isPerfect ? view(1) : me(good ? 'yes' : 'listening')}</div><div class="grow"></div>${week(w.days)}<h1>${isPerfect ? safe(you('What a week', '!')) : good ? 'Week over' : 'A new week, a new try'}</h1><p style="margin-bottom:10px">${plural(good, 'good day')}, ${w.xp} XP${w.coins ? ', ' + plural(w.coins, 'coin') : ''}.${visitor ? ` And look, ${visitor.name} moved in.` : ''}</p>${bar()}`,
       feet: button('Walk the path', 'seen:path') + button('Next challenge', 'seen:challenge', 'soft'),
     })
   },
@@ -142,7 +142,7 @@ const screens = {
     const n = level(), next = [...TITLES, ...Object.values(PLACES), ...[3, 8, 13, 18, 23, 28, 33, 38, 40].map(l => ({ level: l, name: levelCoins(l) + ' coins' }))].filter(g => g.level > n).sort((a, b) => a.level - b.level)[0]
     return page({
       top: link('Back', 'go:home') + link('Compare', 'go:card'), body: `<div class="map">${trail(n, state.costume)}</div>`,
-      feet: `${note ? `<p class="note" role="status">${note}</p>` : ''}${bar()}<p style="margin-bottom:6px">${next ? `Next: ${next.name}, level ${next.level}` : 'Levels go on, and so do the coins.'}</p>${button(`Wardrobe <span class="purse">${coin}${coins()}</span>`, 'go:wardrobe', 'soft').replace('<button', '<button aria-label="Wardrobe"')}`,
+      feet: `${note ? `<p class="note" role="status">${note}</p>` : ''}${bar()}<p style="margin-bottom:6px">${next ? `Next: ${next.name}, level ${next.level}` : 'The end of the path. Levels go on.'}</p>${button(`Wardrobe <span class="purse">${coin}${coins()}</span>`, 'go:wardrobe', 'soft').replace('<button', '<button aria-label="Wardrobe"')}`,
     })
   },
   honor: () => page({
@@ -395,7 +395,7 @@ function jump(to) {
   if (to === 'free' || to === 'used') move(noon)
   if (to === 'used') { s.used = s.free; s.visits = { [s.apps[0] || 'Instagram']: { count: 4, minutes: 52 } } }
   if (to === 'night') s.now = isNight() ? s.now : until(s.night[0])
-  if (+to) { s.xp = (to - 1) * 100; s.seen = to - 1; s.asked = to - 1; Object.assign(s, { coins: (to - 1) * 25, spent: 0, costumes: [], costume: '' }); if (PLACES[s.place].level > to) s.place = 'hills'; return go('path') }
+  if (+to) { s.xp = (to - 1) * 100; s.seen = to - 1; s.asked = to - 1; Object.assign(s, { coins: 0, spent: 0, costumes: [], costume: '' }); if (PLACES[s.place].level > to) s.place = 'hills'; return go('path') }
   if (to === 'held') {
     s.nextWeek = null; s.week = null; Object.assign(s, { emergency: false, passes: [], visits: {}, used: 0, late: Infinity, early: Infinity })
     startWeek('evenings', true)

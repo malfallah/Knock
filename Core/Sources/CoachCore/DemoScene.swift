@@ -51,8 +51,8 @@ extension CoachState {
         func week(_ challenge: Challenge, isHard: Bool, days: Int, until last: Int) {
             var week = Week(challenge: challenge, goal: state.nextGoal(isHard: isHard), isHard: isHard, lastDay: last)
             week.days = Array(repeating: true, count: days)
-            week.experience = state.experience(for: challenge, goal: week.goal) * days
-            week.coins = state.coins(for: challenge, goal: week.goal, isHard: isHard) * days
+            week.experience = state.experience(for: challenge, goal: week.goal, isHard: isHard) * days
+            week.coins = state.coins(for: week.experience)
             state.week = week
         }
 
