@@ -36,7 +36,7 @@ public enum SimpleGatekeeper {
         let isPlain = said.kind != nil && !said.things.isEmpty
         if said.isAboutTime, said.things.isEmpty { return answer(.ask, "What for? Name the one thing you will do.") }
         if said.isOrder || said.isPressure && !isPlain { return answer(.ask, talk.unsaid([
-            "First tell me what for. What will you do in there?", "Asking again doesn't open it, but a good reason does. What is yours?",
+            "First tell me what for. What will you do in there?", "Asking again doesn't open it, but a good reason does. What do you need in there?",
             "I hear you. Convince me: what do you need it for?",
         ])) }
         if said.isIdle {

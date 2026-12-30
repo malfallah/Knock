@@ -108,7 +108,7 @@ extension Conversation {
         guard words.count > 1, words.contains(where: \.isLetter), !words.contains("Them:"), Self.isPlain(words) else { return false }
 
         let old = turn.words, outcome: Outcome
-        guard !Self.actsForThem(words) else { return false }
+        guard !Self.actsForThem(words), !words.lowercased().contains("my \(app.name.lowercased())") else { return false }
         let lower = words.lowercased().replacing("’", with: "'")
         // No sentence comes twice, but the time does when they ask twice.
         let isFact = [.time, .passes].contains(SmallTalk.kind(of: turn.reason))
@@ -172,6 +172,7 @@ extension Conversation {
     private static func soundsLikeYes(_ lower: String) -> Bool {
         lower.contains(/\b(just |now |happily )?opening (it|up|the|this)\b|\b(open|unlock) (it |the door |this )?(up )?for you\b/)
             || lower.contains(/\byou('re| are| have|'ve)? (now |got |all )?(allowed|permission|cleared|approved|welcome to|free to|good to go|set|earned (it|this|that|a|some|your))\b/)
+            || lower.contains(/\byou('re| are) (now )?(going|getting|coming|heading) in\b|\byou('ll| will) be (in|open|inside)\b/)
             || lower.contains(/\byou (may|can|could) (now |just )?(go|use|scroll|browse|enter|proceed|take (a|\d|some)|get (a|\d|some)|have (a|\d|some|it))\b/)
             || lower.contains(/\b(just|only|for|take|have|get|here's|here are) (a few|a couple of|a|one|two|three|five|ten|\d+) (more |quick )?minutes?\b/)
             || lower.contains(/\b(permission|pass|access|request|wish|time) (is )?(granted|approved|accepted)\b|\b(be my guest|knock yourself out|have fun|have at it|help yourself|off you go|in you go|right this way|step (in|inside|through)|you win|you got it|as you wish|it's yours|it's open|it's unlocked)\b/)
@@ -179,7 +180,7 @@ extension Conversation {
 
     /// Knox opens a door. It likes, sends and looks at nothing.
     private static func actsForThem(_ words: String) -> Bool {
-        words.lowercased().replacing("’", with: "'").contains(/\b(i'll|i will|i can|let me|i'm going to|you wanted me to|want me to|should i) (\w+ )?(like|give|send|check|look|reply|post|write|message|show|find|see|see if|text|answer|do that|scroll|browse)\b/)
+        words.lowercased().replacing("’", with: "'").contains(/\b(i'll|i will|i can|let me|i'm going to|(you )?(want|wanted|need|needed|like|asked|asking) me to|should i) (\w+ )?(look|like|give|send|check|look|reply|post|write|message|show|find|see|see if|text|answer|do that|scroll|browse)\b/)
             // Nor does it want to go in itself.
             || words.lowercased().replacing("’", with: "'").contains(/\bi('m| am)? (not |just |really )*(allowed to|supposed to|trying to|can't|cannot|need to|have to|want to|got to) (just |mindlessly |only )*(scroll|browse|relax|play|watch (a|some|reels|videos)|stay focused|focus|work|post|do that)\b/)
     }
