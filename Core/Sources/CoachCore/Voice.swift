@@ -139,7 +139,7 @@ extension Conversation {
                 // How it works inside is nothing to tell.
                 if Self.plain(words).count > 45 || lower.contains(/\b(your|next|each) messages?\b/) { return false }
                 if kind == .emergency, !lower.contains(old.contains("below") ? "emergency pass" : "call") || !lower.contains("write") { return false }
-                if kind == .whoAreYou, words.contains(where: \.isNumber) { return false }
+                if kind == .whoAreYou, words.contains(where: \.isNumber) || lower.contains(/\b(chat ?gpt|gpt|openai|google|gemini|siri|alexa|meta|technology)\b/) { return false }
                 if kind == .hello, Self.plain(words).count > 16 { return false }
                 if kind == .what || kind == .why, !lower.contains(/\b(time|reason|free|closed|tomorrow|want|need|do|open|minutes)\b/) { return false }
                 if kind == .time || kind == .passes, !Self.numbers(in: old).isSubset(of: Self.numbers(in: words)) { return false }

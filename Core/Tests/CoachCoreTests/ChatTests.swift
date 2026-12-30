@@ -266,6 +266,8 @@ import Testing
         #expect(persuade(["whats my name"], no).turns[0].words == "You're Sam, of course.")
         var talk = persuade(["how old are you"], no)
         #expect(talk.turns[0].words.contains("AI") && !say("I'm 28 years old.", in: &talk))
+        talk = persuade(["are you chatgpt"], no)
+        #expect(!say("I'm a model based on the ChatGPT technology.", in: &talk) && talk.turns[0].words.contains("AI"))
         for text in ["Ok then tell me what I should do", "ok what would make you say yes"] {
             #expect(persuade([text], no).turns[0].words.contains("one thing"), "\(text)")
         }
