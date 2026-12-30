@@ -24,7 +24,7 @@ You get free time every day, and nobody bothers you while it lasts. When it is u
 
 <br>
 
-<a href="https://malfallah.github.io/Knock/demo/"><img src="docs/art/demo.webp" width="100%" alt="Someone knocks three times and writes: Just bored. Knox says: Not now. Then they write: Reply to my sister about dinner. Knox says: Go on, 4 minutes. A key turns, and the door opens."></a>
+<a href="https://malfallah.github.io/Knock/demo/"><img src="docs/art/demo.webp" width="100%" alt="Someone knocks three times and writes: Just bored. Knox says: Boredom passes on its own. Then they write: Reply to my sister about dinner. Knox says: Reply, then come back. A key turns, and the door opens for a few minutes."></a>
 
 <br><br>
 
