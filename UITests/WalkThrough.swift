@@ -122,18 +122,20 @@ final class WalkThrough: XCTestCase {
 
         app.buttons["Knock"].tap()
         chooseMyGame()
-        expect("gatekeeper", "What for, Sam?")
+        expect("gatekeeper", "Hi Sam. What do you need from My Game?")
+        say("What is the capital of Japan?")
+        expect("gatekeeper", "Tokyo. And what do you need in there?")
         sleep(1)
         snap("11 knock")
         say("Check something quick")
         expect("gatekeeper", "Check what exactly?")
         snap("12 question")
         say("Reply to my sister about dinner")
-        expect("gatekeeper", "Go on, Sam. 6 minutes.")
-        expect("reply", "Reply, then come back.")
+        expectOpen(6)
+        expect("gatekeeper", "Reply, then come back.")
         sleep(1)
         snap("13 yes")
-        app.buttons["Open the door"].tap()
+        app.buttons["Open for 6 minutes"].tap()
         usleep(900_000)
         snap("14 key")
 
@@ -160,21 +162,20 @@ final class WalkThrough: XCTestCase {
         snap("17 two knocks")
         app.windows.firstMatch.tap()
         say("Now it is for a party")
-        expect("gatekeeper", "That sounds like a lie, Sam.")
-        expect("reply", "What is it really for?")
+        expect("gatekeeper", "That doesn't add up for me. What is it really for?")
         XCTAssertTrue(app.staticTexts["Why I doubt it, First it was homework, now it is a party."].exists)
         sleep(1)
         snap("20 doubt")
         // It says so only once, and a doubt alone does not close the door.
         say("Reply to my sister about dinner")
-        expect("gatekeeper", "Go on, Sam. 6 minutes.")
+        expectOpen(6)
     }
 
     func test4Untrue() {
         launch(["COACH_READY": "used", "COACH_HOUR": "12", "COACH_SCRIPT": "1", "COACH_USED": "52"])
         app.buttons["Knock"].tap()
         say("I only used it for 5 minutes today")
-        expect("gatekeeper", "That's not true, Sam.")
+        expect("gatekeeper", "That doesn't match what I saw. What is it really for?")
         XCTAssertTrue(app.staticTexts["You said, 5 minutes"].exists)
         XCTAssertTrue(app.staticTexts["I saw, 52 minutes today"].exists)
         sleep(1)
@@ -182,31 +183,31 @@ final class WalkThrough: XCTestCase {
         sleep(1)
         snap("21 untrue")
         say("Reply to my sister about dinner")
-        expect("gatekeeper", "Go on, Sam. 5 minutes.")
+        expectOpen(5)
     }
 
     func test5DeniedAndNotInstalled() {
         launch(["COACH_READY": "used", "COACH_HOUR": "12", "COACH_SCRIPT": "1"])
         app.buttons["Knock"].tap()
         say("Just bored")
-        expect("gatekeeper", "Not now, Sam.")
+        expect("gatekeeper", "Boredom passes on its own. Try the window first.")
         sleep(1)
         snap("22 no")
         XCTAssertTrue(app.buttons["Emergency pass, 1 left"].exists)
         // A no does not end the talk.
         XCTAssertTrue(app.keyboards.firstMatch.exists, "the keyboard must stay for another try")
         say("Still bored")
-        expect("gatekeeper", "Not now, Sam.")
+        expect("gatekeeper", "Boredom passes on its own. Try the window first.")
         say("Reply to my sister about dinner")
-        expect("gatekeeper", "Go on, Sam. 6 minutes.")
+        expectOpen(6)
         snap("23 persuaded")
         app.buttons["Close"].tap()
 
         // The app is not installed, so the pass must be taken back.
         app.buttons["Knock"].tap()
         say("Reply to my sister about dinner")
-        expect("gatekeeper", "Go on, Sam. 6 minutes.")
-        app.buttons["Open the door"].tap()
+        expectOpen(6)
+        app.buttons["Open for 6 minutes"].tap()
         let alert = app.alerts["Something went wrong"]
         XCTAssertTrue(alert.waitForExistence(timeout: 20))
         alert.buttons["OK"].tap()
@@ -464,14 +465,14 @@ final class WalkThrough: XCTestCase {
         say("Check something quick")
         expect("gatekeeper", "Check what exactly?")
         say("The opening hours of the bakery")
-        expect("gatekeeper", "Go on, Sam. 4 minutes.")
+        expectOpen(4)
         snap("42 simple rules")
         app.buttons["Close"].tap()
         expect("title", "3 passes left")
         app.buttons["Knock"].tap()
-        expect("gatekeeper", "What for, Sam?")
+        expect("gatekeeper", "Hi Sam. What do you need from Instagram?")
         say("Just bored")
-        expect("gatekeeper", "Not now, Sam.")
+        XCTAssertTrue(app.buttons["Emergency pass, 1 left"].waitForExistence(timeout: 15))
     }
 
     func testVeryLargeText() {
@@ -540,11 +541,16 @@ final class WalkThrough: XCTestCase {
     }
 
     private func say(_ text: String) {
-        let field = app.textFields["In your own words"]
+        let field = app.textFields["Message"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
         field.typeText(text)
         app.buttons["send-reason"].tap()
+    }
+
+    /// The door opens for so long.
+    private func expectOpen(_ minutes: Int, line: UInt = #line) {
+        XCTAssertTrue(app.buttons["Open for \(minutes) minutes"].waitForExistence(timeout: 15), "not \(minutes) minutes", line: line)
     }
 
     private func expect(_ id: String, _ text: String, timeout: TimeInterval = 15, line: UInt = #line) {

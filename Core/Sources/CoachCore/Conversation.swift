@@ -58,12 +58,17 @@ public struct Conversation: Sendable {
         public let finding: Finding?
         /// Nothing was asked for, they only talked.
         var isTalk = false
+
+        /// What the gatekeeper said.
+        public var words: String {
+            switch outcome { case .ask(let words), .deny(let words), .allow(_, let words): words }
+        }
     }
 
     /// Longer text is cut. It keeps the memory small enough for the model.
-    static let reasonLimit = 140
+    static let reasonLimit = 280
     /// One letter can carry thousands of accents, so its parts count too.
-    static let scalarLimit = 300
+    static let scalarLimit = 600
     /// How much of what two reasons name must be the same to call them the same.
     static let sameShare = 0.75
 
@@ -114,7 +119,8 @@ public struct Conversation: Sendable {
         // Something untrue never opens the door, but there is a second chance.
         case _ where finding != nil:
             outcome = asked < Rules.questions
-                ? .ask("What is it really for?") : .deny("Tell me plainly what you will do.")
+                ? .ask(finding?.kind == .untrue ? "That doesn't match what I saw. What is it really for?" : "That doesn't add up for me. What is it really for?")
+                : .deny("That doesn't add up. Tell me plainly what you will do.")
         // The reason of an earlier pass is challenged once before it can get a pass.
         case .allow where turns.isEmpty && earlier != nil:
             let time = earlier?.date.formatted(date: .omitted, time: .shortened) ?? ""
@@ -225,16 +231,16 @@ public struct Conversation: Sendable {
         reply.replacing(/[^.!?]*\?+/, with: "").trimmingCharacters(in: .whitespaces)
     }
 
-    /// At most two sentences, on one line.
-    static func short(_ reply: String) -> String {
+    /// A few sentences, on one line.
+    static func short(_ reply: String, sentences: Int = 2, letters: Int = 200) -> String {
         let text = reply.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         var ends = 0
         for i in text.indices where ".!?".contains(text[i]) {
             let next = text.index(after: i)
             guard next == text.endIndex || text[next] == " " else { continue }
             ends += 1
-            if ends == 2 { return String(text[..<next]) }
+            if ends == sentences { return String(text[..<next]) }
         }
-        return String(text.prefix(200))
+        return String(text.prefix(letters))
     }
 }

@@ -67,7 +67,7 @@ public enum Briefing {
     }
 
     private static func line(_ record: CheckInRecord, pass: Pass?) -> String {
-        let reasons = record.reasons.suffix(3).joined(separator: " / ")
+        let reasons = record.reasons.suffix(3).map { $0.prefix(140) }.joined(separator: " / ")
         let result = pass.map { $0.over > Rules.grace ? ", stayed too long" : ", left on time" } ?? ""
         return "- \(clock(record.date)), \(record.app), \(record.minutes) minutes\(result). Reason: \(reasons)."
     }

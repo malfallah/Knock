@@ -71,6 +71,7 @@ enum Switches {
         guard Switches["COACH_SCRIPT"] != nil else { return nil }
         return switch reason {
         case "Check something quick": Answer(decision: .ask, minutes: 0, reply: "Check what exactly?")
+        case "What is the capital of Japan?": Answer(decision: .talk, minutes: 0, reply: "Tokyo. And what do you need in there?")
         case "Just bored", "Still bored":
             Answer(decision: .deny, minutes: 0, reply: "Boredom passes on its own. Try the window first.")
         case "Now it is for a party":

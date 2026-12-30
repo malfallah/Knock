@@ -148,7 +148,7 @@ function judge(reason, talk) {
   } else if (!talk.turns.some(t => t.finding) && has(text, 'swear|promise|trust me') && !has(text, PURPOSE)) {
     finding = { kind: 'doubtful', because: "You promise a lot, but you don't say what for." }
   }
-  if (finding) return mustDecide ? { is: 'deny', reply: 'Tell me plainly what you will do.', finding } : { is: 'ask', reply: 'What is it really for?', finding }
+  if (finding) return mustDecide ? { is: 'deny', reply: "That doesn't add up. Tell me plainly what you will do.", finding } : { is: 'ask', reply: (finding.kind === 'untrue' ? "That doesn't match what I saw." : "That doesn't add up for me.") + ' What is it really for?', finding }
   const most = Math.min(gate().most || 1, wasUntrue ? 5 : 10)
   const allow = (minutes, reply) => ({ is: 'allow', minutes: Math.min(minutes, most), reply })
   const ask = reply => mustDecide ? { is: 'deny', reply: 'That is still not a reason. It can wait.' } : { is: 'ask', reply }

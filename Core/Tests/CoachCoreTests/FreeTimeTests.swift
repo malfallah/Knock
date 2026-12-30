@@ -432,7 +432,7 @@ private func visit(_ state: inout CoachState, _ app: String, _ now: Moment) -> B
         // The words are enough, whatever the model says.
         var talk = Conversation(app: instagram)
         talk.add(words, answer: allow(5), state: day(), maxMinutes: 10, now: at(10, 14).date)
-        #expect(talk.outcome == .ask("What is it really for?"))
+        #expect(talk.outcome == .ask("That doesn't match what I saw. What is it really for?"))
         #expect(check(.firstVisit, words, reddit) == nil)
         #expect(check(.firstVisit, words, instagram, freshState()) == nil, "true on a new day")
     }
@@ -492,7 +492,7 @@ private func visit(_ state: inout CoachState, _ app: String, _ now: Moment) -> B
     @Test func aLieNeverOpensTheDoorButThereIsASecondChance() {
         let lie = ("It's my first time today", answer(.allow, claim: .firstVisit))
         let first = talk([lie])
-        #expect(first.outcome == .ask("What is it really for?"))
+        #expect(first.outcome == .ask("That doesn't match what I saw. What is it really for?"))
         #expect(first.turns.last?.finding?.kind == .untrue)
         guard case .allow(5, _) = talk([lie, ("Reply to Sam", answer(.allow))]).outcome else { Issue.record("wrong"); return }
         guard case .deny = talk([lie, lie, lie]).outcome else { Issue.record("wrong"); return }
@@ -501,7 +501,7 @@ private func visit(_ state: inout CoachState, _ app: String, _ now: Moment) -> B
     @Test func aDoubtIsSaidOnceAndNeverDecidesAlone() {
         let why = "First you said homework, now a party."
         let first = talk([("A party", answer(.deny, doubt: why))])
-        #expect(first.outcome == .ask("What is it really for?"))
+        #expect(first.outcome == .ask("That doesn't add up for me. What is it really for?"))
         #expect(first.turns.last?.finding == Finding(kind: .doubtful, said: "A party", because: why))
         let second = talk([("A party", answer(.deny, doubt: why)), ("Yes", answer(.allow, doubt: why))])
         #expect(second.outcome == .allow(minutes: 9, "Fine."))

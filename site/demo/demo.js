@@ -219,20 +219,16 @@ function running(g) {
 function talkScreen() {
   const last = talk.turns.at(-1), now = talk.pending ? null : last, finding = now?.finding
   const mood = talk.pending ? (talk.isReading ? 'reading' : 'thinking') : finding ? 'doubt' : { allow: 'yes', deny: 'no' }[now?.is] || 'listening'
-  let title = you('What for', '?'), sub = ''
-  if (talk.pending) title = 'Hmm…'
-  else if (finding && now.is === 'ask') { title = you(finding.kind === 'untrue' ? "That's not true" : 'That sounds like a lie', '.'); sub = now.reply }
-  else if (now?.is === 'ask') title = now.reply
-  else if (now?.is === 'deny') { title = you('Not now', '.'); sub = now.reply }
-  else if (now?.is === 'allow') { title = `${you('Go on', '.')} ${plural(now.minutes, 'minute')}.`; sub = now.reply }
-  const old = talk.turns.map((t, i) => `<div class="mine">${safe(t.reason)}</div>${t.is !== 'allow' && (i < talk.turns.length - 1 || talk.pending) ? `<div class="old">${t.is === 'deny' ? 'Not now. ' : ''}${safe(t.reply)}</div>` : ''}`).join('')
+  const hello = `Hi${state.user ? ' ' + state.user : ''}. What do you need from ${talk.app}?`, isNew = !talk.turns.length && !talk.pending
+  const title = now ? now.reply : isNew ? hello : ''
+  const old = (isNew ? '' : `<div class="old">${safe(hello)}</div>`) + talk.turns.map((t, i) => `<div class="mine">${safe(t.reason)}</div>${i < talk.turns.length - 1 || talk.pending ? `<div class="old">${safe(t.reply)}</div>` : ''}`).join('')
   const cards = finding ? `<div class="cards ${finding.said ? '' : 'one'}">${finding.said ? `<div><small>You said</small>${safe(finding.said)}</div>` : ''}<div><small>${finding.said ? 'I saw' : 'Why I doubt it'}</small>${safe(finding.because)}</div></div>` : ''
   return page({
     top: link('Close', 'go:home') + `<button type="button" ${talk.turns.length || talk.pending ? 'disabled' : ''} data-act="other">${safe(talk.app)}${talk.turns.length || talk.pending ? '' : ' ⌄'}</button>`,
     body: `<div class="body talk" style="padding:0" id="lines"><div class="face">${me(mood, { badge: finding && (finding.kind === 'untrue' ? 'wrong' : 'unsure') })}</div>${old}
       ${talk.pending ? `<div class="mine ${talk.isReading ? 'read' : ''}">${safe(talk.pending)}</div>` : ''}${cards}
-      <div class="says" role="heading" aria-level="1" aria-label="${safe(title)}">${title.split(' ').map((w, i) => `<span style="animation-delay:${i * .09}s">${safe(w)} </span>`).join('')}</div>${sub ? `<p class="sub">${safe(sub)}</p>` : ''}</div>`,
-    feet: now?.is === 'allow' ? button('Open the door', 'open') : (now?.is === 'deny' ? emergency() : '') + `<form class="field" data-form="say"><input id="say" maxlength="140" autocomplete="off" enterkeyhint="send" placeholder="In your own words" aria-label="In your own words" ${talk.pending ? 'disabled' : ''}><button type="submit" aria-label="Send" ${talk.pending ? 'disabled' : ''}>↑</button></form>`,
+      ${talk.pending ? '<div class="typing" role="img" aria-label="Writing"><i></i><i></i><i></i></div>' : `<div class="says" role="heading" aria-level="1" aria-label="${safe(title)}">${title.split(' ').map((w, i) => `<span style="animation-delay:${i * .045}s">${safe(w)} </span>`).join('')}</div>`}</div>`,
+    feet: now?.is === 'allow' ? button(`Open for ${plural(now.minutes, 'minute')}`, 'open') : (now?.is === 'deny' ? emergency() : '') + `<form class="field" data-form="say"><input id="say" maxlength="280" autocomplete="off" enterkeyhint="send" placeholder="Message" aria-label="Message" ${talk.pending ? 'disabled' : ''}><button type="submit" aria-label="Send" ${talk.pending ? 'disabled' : ''}>↑</button></form>`,
   })
 }
 

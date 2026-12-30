@@ -92,6 +92,7 @@ final class ChatTest {
         ["Hey", "Can i get time on instagram a bit", "Just browse a bit", "What", "Why not", "How many passes do I have left?"],
         ["I'm bored", "But I had a long day", "Reply to Lina about dinner on Friday"],
         ["First time today", "I promise", "Who are you?"],
+        ["What's the capital of Japan?", "Tell me a joke", "Do you think I use my phone too much?", "Ok so can I go in?"],
     ]
 
     private(set) var lines: [String] = []

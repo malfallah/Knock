@@ -50,13 +50,15 @@ The model reads the reason and suggests an answer. The rules have the last word:
 - A pass is never longer than the rules allow. It is 5 minutes at most if a pass
   was used today for nearly the same reason, if someone stayed too long, or if something was
   untrue.
-- The rules decide first, and then the model says it in its own words. Words that do not fit the
-  decision are not used: `Voice.swift` checks them. The plain sentences are only for without a model.
-- Only talking, like a hello or "What?", is answered. It is not one of the two questions and never
+- It is a real chat. The model gets every message on its own side, the facts it cannot know by
+  itself (time, date, app, passes left) and what the rules decided, and answers freely. It may talk
+  about anything, and leads back to what the person needs. `Voice.swift` makes sure that its words
+  never promise what was not decided. The plain sentences are only for without a model.
+- Only talking, like a hello or a question about anything, is answered. It is not one of the two questions and never
   gets a no. Who names nothing, or admits to be bored, is never doubted.
 - Only the records say what was asked before, not the model. A no does not count.
 - If the model claims a repeat, simple rules decide. Only an idle
-  wish gets a no before all questions were asked, and a no never has a question.
+  wish gets a no before all questions were asked.
 - Only a yes ends the talk. After a no, the person can try to persuade Knox.
 - Without the model, or when it cannot answer, simple rules decide.
 

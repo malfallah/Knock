@@ -1,7 +1,7 @@
 import CoachCore
 import SwiftUI
 
-/// The talk with the gatekeeper. Its last words are large, the rest is small above.
+/// The chat with the gatekeeper.
 struct CheckInScreen: View {
     @State private var app: GatedApp
     let go: (RootScreen.Place) -> Void
@@ -45,11 +45,11 @@ struct CheckInScreen: View {
             if isTyping { knox.frame(width: 70, height: 82) }
             appMenu.lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity, alignment: .trailing)
         } content: {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 14) {
                 if !isTyping { knox.frame(height: 176).frame(maxWidth: .infinity).padding(.bottom, 6) }
-                ForEach(small) { line in bubble(line) }
+                ForEach(lines) { line in bubble(line) }
                 if let finding { evidence(finding).transition(.offset(y: 14).combined(with: .opacity)) }
-                large
+                last
                     .id(talk.turns.count * 2 + (pending == nil ? 0 : 1))
                     .transition(.offset(y: 14).combined(with: .opacity))
                 Spacer(minLength: 0)
@@ -89,13 +89,6 @@ struct CheckInScreen: View {
 
     private var knox: some View {
         Knox(mood: mood, badge: finding.map { $0.kind == .untrue ? .wrong : .unsure })
-    }
-
-    private var name: String { store.state.settings.userName }
-
-    /// "Not now, Sam."
-    private func toYou(_ words: String, _ end: String) -> String {
-        name.isEmpty ? words + end : "\(words), \(name)\(end)"
     }
 
     /// What was wrong with the last reason. Shown only then.
@@ -148,20 +141,17 @@ struct CheckInScreen: View {
     }
 
     /// Everything but the last words of the gatekeeper.
-    private var small: [Line] {
-        var lines: [Line] = []
+    private var lines: [Line] {
+        var lines = talk.turns.isEmpty && pending == nil ? [] : [Line(id: 0, text: opening, isMine: false)]
         for (i, turn) in talk.turns.enumerated() {
             lines.append(Line(id: lines.count, text: turn.reason, isMine: true))
-            guard i < talk.turns.count - 1 || pending != nil else { continue }
-            switch turn.outcome {
-            case .ask(let question): lines.append(Line(id: lines.count, text: question, isMine: false))
-            case .deny(let reply): lines.append(Line(id: lines.count, text: "Not now. \(reply)", isMine: false))
-            case .allow: break
-            }
+            if i < talk.turns.count - 1 || pending != nil { lines.append(Line(id: lines.count, text: turn.words, isMine: false)) }
         }
         if let pending { lines.append(Line(id: lines.count, text: pending, isMine: true, isRead: true)) }
         return lines
     }
+
+    private var opening: String { Briefing.opening(app: app, state: store.state) }
 
     @ViewBuilder
     private func bubble(_ line: Line) -> some View {
@@ -177,9 +167,9 @@ struct CheckInScreen: View {
                 .accessibilityLabel("You: \(line.text)")
         } else {
             Text(line.text)
-                .foregroundStyle(Color.muted)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.trailing, 40)
+                .padding(.trailing, 32)
+                .accessibilityLabel("\(store.state.settings.keeperName): \(line.text)")
         }
     }
 
@@ -208,41 +198,24 @@ struct CheckInScreen: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// The newest words of the gatekeeper, or that it is about to answer.
     @ViewBuilder
-    private var large: some View {
+    private var last: some View {
         if pending != nil {
-            heading("Hmm…", nil)
-        } else if let finding, case .ask(let question)? = talk.outcome {
-            heading(toYou(finding.kind == .untrue ? "That's not true" : "That sounds like a lie", "."), question)
+            Dots()
         } else {
-            switch talk.outcome {
-            case nil: heading(toYou("What for", "?"), nil)
-            case .ask(let question): heading(question, nil)
-            case .deny(let reply): heading(toYou("Not now", "."), reply)
-            case .allow(let minutes, let reply): heading("\(toYou("Go on", ".")) \(count(minutes, "minute")).", reply)
-            }
-        }
-    }
-
-    private func heading(_ title: String, _ detail: String?) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Typed(text: title)
-                .font(title.count > 70 ? .number(23) : .number(29))
-                .accessibilityAddTraits(.isHeader)
+            Typed(text: talk.turns.last?.words ?? opening)
                 .accessibilityIdentifier("gatekeeper")
-            if let detail {
-                Text(detail).font(.lead).foregroundStyle(Color.muted).accessibilityIdentifier("reply")
-            }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.trailing, 32)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, 8)
     }
 
     @ViewBuilder
     private var bottom: some View {
         switch talk.outcome {
         case .allow(let minutes, _):
-            Button("Open the door") {
+            Button("Open for \(count(minutes, "minute"))") {
                 if let decidedAt, Clock.now.date.timeIntervalSince(decidedAt) > 300 {
                     go(.home)
                     door.problem = "That answer is a while ago. Knock again."
@@ -261,14 +234,14 @@ struct CheckInScreen: View {
 
     private var field: some View {
         HStack(spacing: 8) {
-            TextField("", text: $text, prompt: Text("In your own words").foregroundStyle(Color.muted))
+            TextField("", text: $text, prompt: Text("Message").foregroundStyle(Color.muted))
                 .focused($isTyping)
                 .submitLabel(.send)
                 .onSubmit(send)
-                .onChange(of: text) { if text.count > 140 { text = String(text.prefix(140)) } }
+                .onChange(of: text) { if text.count > 280 { text = String(text.prefix(280)) } }
                 .padding(.leading, 22)
                 .frame(minHeight: 58)
-                .accessibilityLabel("In your own words")
+                .accessibilityLabel("Message")
             Button(action: send) {
                 Image(systemName: "arrow.up")
                     .font(.system(size: 19, weight: .bold))
@@ -311,9 +284,9 @@ struct CheckInScreen: View {
         let now = Clock.now
         guard case .open(let most) = store.state.gate(at: now) else { return go(.home) }
         // Long enough to see that every word is read.
-        async let pause: Void? = try? Task.sleep(for: .seconds(1.3))
+        async let pause: Void? = try? Task.sleep(for: .seconds(0.7))
         let turning = Task {
-            try? await Task.sleep(for: .seconds(1.5))
+            try? await Task.sleep(for: .seconds(0.9))
             if !Task.isCancelled { move { isReading = false } }
         }
         defer { turning.cancel() }
@@ -363,7 +336,7 @@ struct Typed: View {
                 shown = 0
                 while !reduceMotion, let space = text.dropFirst(shown + 1).firstIndex(of: " ") {
                     withAnimation(.easeOut(duration: 0.15)) { shown = text.distance(from: text.startIndex, to: space) }
-                    do { try await Task.sleep(for: .milliseconds(90)) } catch { return }
+                    do { try await Task.sleep(for: .milliseconds(45)) } catch { return }
                 }
                 shown = text.count
             }
@@ -373,6 +346,28 @@ struct Typed: View {
         var hidden = AttributedString(String(text.dropFirst(shown)))
         hidden.foregroundColor = .clear
         return AttributedString(String(text.prefix(shown))) + hidden
+    }
+}
+
+/// Three dots, as in every chat, while the other side writes.
+private struct Dots: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isUp = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(0..<3, id: \.self) { i in
+                Circle()
+                    .fill(Color.muted)
+                    .frame(width: 8, height: 8)
+                    .opacity(isUp ? 1 : 0.3)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.5).repeatForever().delay(Double(i) * 0.16), value: isUp)
+            }
+        }
+        .frame(height: 24)
+        .onAppear { isUp = true }
+        .accessibilityElement()
+        .accessibilityLabel("Writing")
     }
 }
 

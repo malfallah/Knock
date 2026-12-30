@@ -53,6 +53,10 @@ public enum SimpleGatekeeper {
         if let hello = SmallTalk.answer(to: reason, in: talk, state: state) { return hello }
         guard !answer.isAllowed else { return answer }
         let own = judge(reason, in: talk, state: state)
+        // A question to Knox itself, about anything, is part of a chat and no bad reason.
+        if own.decision != .deny, isQuestion(reason, app: talk.app) {
+            return Answer(decision: .talk, minutes: 0, reply: answer.decision == .deny || answer.isDoubted ? "Good question, but I can't help with that one. What do you need from \(talk.app.name)?" : answer.reply)
+        }
         if answer.decision == .talk {
             // Just chatting, unless the words say what it is for, or that it is for nothing.
             guard own.decision != .ask else { return answer }
@@ -81,6 +85,14 @@ public enum SimpleGatekeeper {
             return Answer(decision: .ask, minutes: 0, reply: question ?? "What exactly will you do, and when are you done?")
         case .allow, .deny, .talk: return answer
         }
+    }
+
+    /// "What is the capital of Japan?", but not "Can I get five minutes?".
+    static func isQuestion(_ text: String, app: GatedApp) -> Bool {
+        let text = text.lowercased().replacing("’", with: "'")
+        return !text.contains(/\b(can|could|may|let) (i|me|you (let|give|open))\b|\bi (want|need|just|have to|must)\b/)
+            && !text.contains(app.name.lowercased())
+            && text.contains(/^(and |but |so |hey |ok |okay )?(what|what's|whats|who|who's|when|where|why|how|which|do you|are you|is it|did you|does|tell me (a|an|about)|do u)\b/)
     }
 
     /// The last question of the model, if it asks for the purpose and not about

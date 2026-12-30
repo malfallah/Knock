@@ -219,7 +219,8 @@ private func usedDay() -> CoachState {
         for words in ["", "...", "Go ahead, the door is open. Happy?", "A post, sure.", "You asked that before. Whose post?", "You were in there 45 minutes. Whose post?"] {
             #expect(!said(words, ask), "\(words)")
         }
-        #expect(!said("Fine, go ahead.", no) && !said("Why not read a book?", no))
+        #expect(!said("Fine, go ahead.", no))
+        #expect(said("Why not read a book?", no))
         #expect(!said("Sorry, not now.", yes) && !said("Take 9 minutes.", yes) && !said("What for?", yes))
         // It does not ask the same again.
         var again = talk("Check a post")
@@ -227,10 +228,10 @@ private func usedDay() -> CoachState {
         again.add("a friend", answer: Answer(decision: .ask, minutes: 0, reply: "Which friend?"), state: state, maxMinutes: 10, now: at(10, 12).date)
         #expect(!said("Whose post is it?", again) && said("Nice. What did they share that you want to see?", again))
 
-        let prompt = Briefing.voice(for: ask, state: state, now: at(10, 12).date) ?? ""
-        #expect(prompt.contains("Sam") && prompt.contains("Them: Check a post") && prompt.contains("cannot open"))
-        #expect(Briefing.voice(for: yes, state: state, now: at(10, 12).date)?.contains("You open the door") == true)
-        #expect(Briefing.voice(for: Conversation(app: instagram), state: state, now: at(10, 12).date) == nil)
+        let prompt = Briefing.chat(for: ask, state: state, now: at(10, 12).date)?.instructions ?? ""
+        #expect(prompt.contains("Sam") && prompt.contains("stays closed for now"))
+        #expect(Briefing.chat(for: yes, state: state, now: at(10, 12).date)?.instructions.contains("You open the door") == true)
+        #expect(Briefing.chat(for: Conversation(app: instagram), state: state, now: at(10, 12).date) == nil)
     }
 
     /// Seen on a real iPhone, word for word.
@@ -241,7 +242,7 @@ private func usedDay() -> CoachState {
         func say(_ reason: String, _ model: Answer) {
             talk.add(reason, answer: SimpleGatekeeper.check(model, to: reason, in: talk, state: state), state: state, maxMinutes: 10, now: at(10, 7, 30).date)
         }
-        func voice(_ words: String) -> Bool { talk.say(words, facts: Briefing.voice(for: talk, state: state, now: at(10, 7, 30).date) ?? "") }
+        func voice(_ words: String) -> Bool { talk.say(words, facts: Briefing.chat(for: talk, state: state, now: at(10, 7, 30).date)?.instructions ?? "") }
         let lie = Answer(decision: .deny, minutes: 0, reply: "You're stretching the truth.", doubt: "You're stretching the truth, buddy.")
 
         say("Whats the time", lie)
@@ -260,7 +261,7 @@ private func usedDay() -> CoachState {
         #expect(talk.turns.last?.finding == nil)
         #expect(!voice("You're stretching the truth."))
         #expect(voice("No. Browsing has no end. Take a short walk first."))
-        #expect(talk.outcome == .deny("Browsing has no end. Take a short walk first."))
+        #expect(talk.outcome == .deny("No. Browsing has no end. Take a short walk first."))
         // Not understood, and that is no reason for another no.
         say("What", lie)
         guard case .ask = talk.outcome else { Issue.record("a no for a question"); return }
