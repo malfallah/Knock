@@ -148,7 +148,7 @@ extension Conversation {
                 if kind == .time || kind == .passes, !Self.numbers(in: old).isSubset(of: Self.numbers(in: words)) { return false }
             }
             // A bare "Yes" is one, and an earlier pass is worth a word.
-            guard isTalk || !lower.contains(/^(yes|yeah|yep)\b/) else { return false }
+            guard !lower.contains(isTalk ? /^(yes|yeah|yep|sure|ok|okay)[.! ]*$/ : /^(yes|yeah|yep)\b.*/) else { return false }
             guard !old.hasPrefix("You had a pass") || lower.contains(/\b(pass|already|earlier|before|again|\d+:\d+)\b/) else { return false }
             guard !opens, isTalk || words.contains("?") || lower.contains("tell me"), isTalk || !asked.contains(where: { Self.isSameQuestion($0, words) }) else { return false }
             outcome = .ask(words)
@@ -162,7 +162,7 @@ extension Conversation {
             }
             outcome = .deny(words)
         case .allow(let minutes, _):
-            guard !words.contains("?"), !lower.contains(/^(no|nope|not)\b|\b(not|never|n't) (\w+ )?(open|opening|let|letting|allow|allowed|unlock)\b|n't (open|let|allow|unlock)/), lower.contains(/\b(yes|yeah|sure|okay|ok|all right|alright|of course|fine|go|open|opening|minutes?|good point|have fun|enjoy|deal|come back|see you|tell|say)\b/), !lower.contains(/\b(can't|cannot|can not|won't open|stays (closed|shut)|not now|denied|sorry)\b/) else { return false }
+            guard !words.contains("?"), !lower.contains(/\b(is|are|time's) (up|over)\b/), !lower.contains(/^(no|nope|not)\b|\b(not|never|n't) (\w+ )?(open|opening|let|letting|allow|allowed|unlock)\b|n't (open|let|allow|unlock)/), lower.contains(/\b(yes|yeah|sure|okay|ok|all right|alright|of course|fine|go|open|opening|minutes?|good point|have fun|enjoy|deal|come back|see you|tell|say)\b/), !lower.contains(/\b(can't|cannot|can not|won't open|stays (closed|shut)|not now|denied|sorry)\b/) else { return false }
             // "10 minutes" for a pass of 8 would be a lie.
             let counts = ["a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "fifteen": 15, "twenty": 20, "thirty": 30]
             for match in lower.matches(of: /(\w+)[ -](more |quick |whole )?min(ute)?s?\b/) {
