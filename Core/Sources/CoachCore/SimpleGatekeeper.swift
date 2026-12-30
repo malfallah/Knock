@@ -128,8 +128,9 @@ public enum SimpleGatekeeper {
         if own.decision == .talk { return answer.decision == .talk || answer.decision == .ask ? Answer(decision: .talk, minutes: 0, reply: answer.reply) : own }
         if answer.decision == .talk {
             // Just chatting, unless the words say what it is for, or that it is for nothing.
-            guard own.decision != .ask || said.kind != nil || talk.wantsPersuading(with: reason) && point.strength > 0 else { return answer }
-            return own.isAllowed && talk.asked == 0 && !said.isLike
+            guard own.decision != .ask || said.kind != nil || said.wantsIn || talk.wantsPersuading(with: reason) && point.strength > 0 else { return answer }
+            // "Send Omar the address" says it all.
+            return own.isAllowed && talk.asked == 0 && !said.isLike && (said.kind == nil || said.kind == .find || said.kind == .watch)
                 ? Answer(decision: .ask, minutes: 0, reply: "What is the one thing you want to do there?") : own
         }
         // A contradiction needs something said before. Who names nothing, or admits to be
@@ -249,6 +250,8 @@ struct Reading {
     let isLike: Bool
     /// A friend or someone of the family. A name counts as a thing.
     let namesSomeone: Bool
+    /// "Can I open it a bit?"
+    let wantsIn: Bool
     /// "I don't know", or anybody's.
     let isVague: Bool
     /// "The 5 minute video"
@@ -256,6 +259,7 @@ struct Reading {
 
     init(_ text: String) {
         let text = text.lowercased().replacing("’", with: "'")
+        wantsIn = text.contains(/\b(open|unlock|enter)( \w+)?\b|\blet me\b.*\bin\b|\b(get|go|come) in\b|\b(get|have|give|need|want|use)\b.*\b(time|minutes?|mins?|pass|it|instagram|insta)\b/)
         let words = text.split { !$0.isLetter && !$0.isNumber && $0 != "'" }.map(String.init)
             .filter { $0.wholeMatch(of: /u+m+|u+h+|e+r+m*|h+m+|a+h+/) == nil }
         // The first word that says what to do wins. "Look" and "check" are weak.

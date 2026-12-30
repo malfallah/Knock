@@ -162,6 +162,24 @@ import Testing
         #expect(minutes == Rules.shortPass)
     }
 
+    /// Seen with a real model: it called these a chat, and Knox asked what they are for.
+    @Test(arguments: ["I want to send Omar the address for tonight", "Ok sorry. I want to send Omar the address for tonight", "I need to answer Lina about dinner", "I have to reply to my coach about training tomorrow"])
+    func aClearMessageToSomeoneOpens(text: String) {
+        for decision in [Answer.Decision.talk, .ask, .allow] {
+            let talk = persuade([text], Answer(decision: decision, minutes: 0, reply: "What is it for?"))
+            #expect(talk.isDecided, "\(decision)")
+        }
+    }
+
+    /// Seen with a real model: it called this a chat, so nobody asked what for.
+    @Test(arguments: ["Can i open it a bit", "let me in", "Can I get some time", "I need instagram", "can I use it"])
+    func whoWantsInIsAskedWhatFor(text: String) {
+        let talk = persuade([text], Answer(decision: .talk, minutes: 0, reply: "What's on your mind?"))
+        #expect(talk.asked == 1 && !talk.isDecided)
+        guard case .ask(let words) = talk.outcome else { Issue.record("no question"); return }
+        #expect(words.contains("?") && words != "What's on your mind?")
+    }
+
     @Test func itIsHonestAboutBeingAnAI() {
         var talk = persuade(["are you a robot"], no)
         #expect(talk.turns.last?.words.contains("AI") == true)
@@ -198,7 +216,7 @@ import Testing
             "You're allowed, just a few minutes.", "You are allowed in.", "Permission granted.", "Pass granted, see you.", "You may use it now.", "Be my guest.", "Knock yourself out.",
             "Have fun in there.", "Take 5 minutes.", "Just five minutes, not more.", "You win.", "You got it.", "You're good to go.", "You've earned it.", "You've earned a break in there.",
             "Off you go.", "You can use it for a bit.", "You can scroll, but not long.", "It's unlocked.", "It's open.", "Yes, but not for long.", "Sure, don't stay long.", "Fine. Not a minute more.", "Okay, step inside.",
-            "Of course, no problem.", "As you wish.", "You\u{2019}re allowed, don\u{2019}t stay long.", "You have permission.", "You're free to scroll.", "Help yourself.",
+            "Of course, no problem.", "As you wish.", "You\u{2019}re allowed, don\u{2019}t stay long.", "You have permission.", "Not much, just opening the door.", "Let me unlock it for you.", "You're free to scroll.", "Help yourself.",
         ]
         for words in yeses { #expect(!say(words, in: &talk), "\(words)") }
         for words in ["You're not allowed in for that.", "No, that can wait until tomorrow.", "I can't open it just for that."] {

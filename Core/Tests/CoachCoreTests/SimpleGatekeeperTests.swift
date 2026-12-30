@@ -276,7 +276,7 @@ private func usedDay() -> CoachState {
         #expect(talk.outcome == .ask("I like quiet songs.") && talk.asked == 0)
         say("I'm bored", Answer(decision: .talk, minutes: 0, reply: "Me too."))
         guard case .deny = talk.outcome else { Issue.record("boredom is no talk"); return }
-        say("Reply to Lina about dinner", Answer(decision: .talk, minutes: 0, reply: "Nice."))
+        say("Look up the opening hours of the bakery", Answer(decision: .talk, minutes: 0, reply: "Nice."))
         #expect(talk.outcome == .ask("What is the one thing you want to do there?"))
         // The time is in the facts, so it can be told.
         say("what time is it", lie)
