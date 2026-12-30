@@ -7,6 +7,7 @@ struct DemoScreen: View {
     let go: (RootScreen.Place) -> Void
 
     private let store = CoachStore.shared
+    @State private var chat = ChatTest()
 
     var body: some View {
         Page {
@@ -25,6 +26,18 @@ struct DemoScreen: View {
                     .foregroundStyle(Color.muted)
                     .padding(.horizontal, 6)
                     .accessibilityIdentifier("detail")
+                Text("AI chat").font(.label).padding(.horizontal, 6).padding(.top, 8)
+                Button(chat.isRunning ? "Knox is chatting…" : "Test the AI chat") { Task { await chat.run() } }
+                    .buttonStyle(BigButton(kind: .soft))
+                    .disabled(chat.isRunning)
+                if !chat.lines.isEmpty {
+                    ForEach(Array(chat.lines.enumerated()), id: \.offset) { _, line in
+                        Text(line).font(.small).foregroundStyle(line.hasPrefix("Knox:") ? Color.ink : .muted)
+                    }
+                    if !chat.isRunning {
+                        ShareLink("Share this chat", item: chat.lines.joined(separator: "\n")).buttonStyle(BigButton(kind: .soft))
+                    }
+                }
                 group("Time", [.free, .lastMinute, .bedtime])
                 group("At the door", [.used, .sameReason, .waiting, .noPasses])
                 group("Challenge", [.challenge, .challengeLimit, .perfectWeek])

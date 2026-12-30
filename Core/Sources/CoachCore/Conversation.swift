@@ -2,7 +2,11 @@ import Foundation
 
 /// What the model said, before the rules had their say.
 public struct Answer: Equatable, Sendable {
-    public enum Decision: Sendable { case ask, deny, allow }
+    public enum Decision: Sendable {
+        /// Only talking, like a hello or "What?". Not a question for a purpose, and never a no.
+        case talk
+        case ask, deny, allow
+    }
 
     let decision: Decision
     let minutes: Int
@@ -52,6 +56,8 @@ public struct Conversation: Sendable {
         public let outcome: Outcome
         /// Set only when something about the reason was wrong.
         public let finding: Finding?
+        /// Nothing was asked for, they only talked.
+        var isTalk = false
     }
 
     /// Longer text is cut. It keeps the memory small enough for the model.
@@ -80,8 +86,8 @@ public struct Conversation: Sendable {
     }
 
     /// The questions since the last no.
-    /// A hello is not one of them.
-    var asked: Int { sinceLastNo.count { $0.finding != nil || SmallTalk.kind(of: $0.reason) == nil } }
+    /// Only talking does not count.
+    var asked: Int { sinceLastNo.count { !$0.isTalk } }
 
     /// What was said after the last no. A new try starts without the old words.
     var sinceLastNo: ArraySlice<Turn> {
@@ -121,7 +127,10 @@ public struct Conversation: Sendable {
             let reply = answer.claimsRepeat ? "" : Self.short(answer.reply)
             let isSafe = !reply.isEmpty && !reply.contains("?") && (minutes == answer.minutes || !reply.contains(where: \.isNumber))
             outcome = .allow(minutes: minutes, isSafe ? reply : "Do that one thing, then come back.")
-        case .ask where asked < Rules.questions || SmallTalk.kind(of: reason) != nil:
+        case .talk:
+            let reply = Self.short(answer.reply)
+            outcome = .ask(reply.isEmpty ? "I'm here. When you want in, tell me what for." : reply)
+        case .ask where asked < Rules.questions:
             outcome = .ask(fresh(Self.short(answer.reply), to: reason))
         case .ask:
             outcome = .deny("That is still not a clear reason.")
@@ -130,7 +139,7 @@ public struct Conversation: Sendable {
             let reply = Self.withoutQuestions(Self.short(answer.reply))
             outcome = .deny(reply.isEmpty ? "That can wait." : reply)
         }
-        turns.append(Turn(reason: reason, outcome: outcome, finding: finding))
+        turns.append(Turn(reason: reason, outcome: outcome, finding: finding, isTalk: answer.decision == .talk && finding == nil))
     }
 
     /// What to remember for today. Nil if nothing was said.
@@ -149,7 +158,6 @@ public struct Conversation: Sendable {
 
     /// Nobody likes to be asked the same thing twice.
     private func fresh(_ reply: String, to reason: String) -> String {
-        guard SmallTalk.kind(of: reason) == nil else { return reply }
         let asked = turns.compactMap { if case .ask(let question) = $0.outcome { question } else { nil } }
         let said = Reading(reason)
         let others = [
@@ -209,7 +217,7 @@ public struct Conversation: Sendable {
         return first.kind == second.kind && shared >= sameShare * Double(first.things.union(second.things).count)
     }
 
-    private static func plain(_ text: String) -> [String] {
+    static func plain(_ text: String) -> [String] {
         text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
     }
 

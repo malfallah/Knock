@@ -171,10 +171,10 @@ private func usedDay() -> CoachState {
     }
 
     @Test func onlyPureSmallTalkGetsAHello() {
-        for text in ["Hi", "hey there!", "Hello Knox", "heyyy", "Good morning", "hi, how are you?", "What's up", "salam", "thanks", "who are you?", "Good night"] {
+        for text in ["Hi", "hey there!", "Hello Knox", "heyyy", "Good morning", "hi, how are you?", "What's up", "salam", "thanks", "who are you?", "Good night", "What", "Whats the time", "why?", "lol", "ok", "what do you mean"] {
             #expect(SmallTalk.kind(of: text) != nil, "\(text)")
         }
-        for text in ["", "?", "hi, let me in", "Say hi to Sam", "hello world video", "thank Sam for the gift", "morning news", "how are you going to stop me", "yes"] {
+        for text in ["", "?", "hi, let me in", "Say hi to Sam", "hello world video", "thank Sam for the gift", "morning news", "how are you going to stop me", "yes", "what my friend posted", "time to reply to Sam", "why Sam is angry"] {
             #expect(SmallTalk.kind(of: text) == nil, "\(text)")
         }
         // However often it is said, it opens nothing.
@@ -228,9 +228,56 @@ private func usedDay() -> CoachState {
         #expect(!said("Whose post is it?", again) && said("Nice. What did they share that you want to see?", again))
 
         let prompt = Briefing.voice(for: ask, state: state, now: at(10, 12).date) ?? ""
-        #expect(prompt.contains("Knox") && prompt.contains("Sam") && prompt.contains("Person: Check a post") && prompt.contains("stays closed"))
+        #expect(prompt.contains("Sam") && prompt.contains("Them: Check a post") && prompt.contains("cannot open"))
         #expect(Briefing.voice(for: yes, state: state, now: at(10, 12).date)?.contains("You open the door") == true)
         #expect(Briefing.voice(for: Conversation(app: instagram), state: state, now: at(10, 12).date) == nil)
+    }
+
+    /// Seen on a real iPhone, word for word.
+    @Test func itDoesNotAccuseRepeatOrRiddle() {
+        var state = newState()
+        state.setUserName("Sam")
+        var talk = Conversation(app: instagram)
+        func say(_ reason: String, _ model: Answer) {
+            talk.add(reason, answer: SimpleGatekeeper.check(model, to: reason, in: talk, state: state), state: state, maxMinutes: 10, now: at(10, 7, 30).date)
+        }
+        func voice(_ words: String) -> Bool { talk.say(words, facts: Briefing.voice(for: talk, state: state, now: at(10, 7, 30).date) ?? "") }
+        let lie = Answer(decision: .deny, minutes: 0, reply: "You're stretching the truth.", doubt: "You're stretching the truth, buddy.")
+
+        say("Whats the time", lie)
+        #expect(talk.turns.last?.finding == nil && talk.asked == 0)
+        #expect(!voice("Morning, huh? Looks like you're chasing something urgent."))
+        #expect(!voice("It is 9:15."))
+        say("Hey", lie)
+        #expect(!voice("So, what's the story you're weaving this morning?"))
+        #expect(voice("Hey Sam. What do you need today?"))
+        say("Can i get time on instagram a bit", lie)
+        #expect(talk.turns.last?.finding == nil)
+        #expect(voice("Morning, sure, what do you want to do there?"))
+        #expect(talk.outcome == .ask("Sure, what do you want to do there?"))
+        say("Just browse a bit", lie)
+        guard case .deny = talk.outcome else { Issue.record("browsing got in"); return }
+        #expect(talk.turns.last?.finding == nil)
+        #expect(!voice("You're stretching the truth."))
+        #expect(voice("No. Browsing has no end. Take a short walk first."))
+        #expect(talk.outcome == .deny("Browsing has no end. Take a short walk first."))
+        // Not understood, and that is no reason for another no.
+        say("What", lie)
+        guard case .ask = talk.outcome else { Issue.record("a no for a question"); return }
+        #expect(!voice("Browsing has no end."))
+        #expect(voice("I meant that browsing can go on forever. Tell me one thing you want to do there."))
+        // A free chat of the model stays one, but it never hides a wish.
+        say("Do you like music", Answer(decision: .talk, minutes: 0, reply: "I like quiet songs."))
+        #expect(talk.outcome == .ask("I like quiet songs.") && talk.asked == 0)
+        say("I'm bored", Answer(decision: .talk, minutes: 0, reply: "Me too."))
+        guard case .deny = talk.outcome else { Issue.record("boredom is no talk"); return }
+        say("Reply to Lina about dinner", Answer(decision: .talk, minutes: 0, reply: "Nice."))
+        #expect(talk.outcome == .ask("What exactly will you do, and when are you done?"))
+        // The time is in the facts, so it can be told.
+        say("what time is it", lie)
+        let clock = at(10, 7, 30).date.formatted(date: .omitted, time: .shortened)
+        #expect(!voice("It's 3:47."))
+        #expect(voice("It's \(clock)."))
     }
 
     @Test func beggingNeverOpens() {

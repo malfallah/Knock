@@ -53,6 +53,18 @@ public enum SimpleGatekeeper {
         if let hello = SmallTalk.answer(to: reason, in: talk, state: state) { return hello }
         guard !answer.isAllowed else { return answer }
         let own = judge(reason, in: talk, state: state)
+        if answer.decision == .talk {
+            // Just chatting, unless the words say what it is for, or that it is for nothing.
+            guard own.decision != .ask else { return answer }
+            return own.isAllowed && talk.asked == 0
+                ? Answer(decision: .ask, minutes: 0, reply: "What exactly will you do, and when are you done?") : own
+        }
+        // Who names nothing, or admits to be bored, cannot contradict anything. And one
+        // doubt in a talk is enough.
+        let said = Reading(reason), isOpenlyIdle = said.isIdle && !own.isDoubted
+        if answer.isDoubted, said.things.isEmpty || isOpenlyIdle || talk.turns.contains(where: { $0.finding != nil }) {
+            return own.isAllowed ? Answer(decision: .ask, minutes: 0, reply: "What exactly will you do, and when are you done?") : own
+        }
         // It likes to take a new reason for an old one. The records know better.
         if answer.claimsRepeat { return own }
         guard answer.decision == .deny, !answer.isDoubted else { return answer }
@@ -67,7 +79,7 @@ public enum SimpleGatekeeper {
         case .ask: return Answer(decision: .ask, minutes: 0, reply: question ?? own.reply)
         case .allow where talk.asked == 0 || question != nil:
             return Answer(decision: .ask, minutes: 0, reply: question ?? "What exactly will you do, and when are you done?")
-        case .allow, .deny: return answer
+        case .allow, .deny, .talk: return answer
         }
     }
 

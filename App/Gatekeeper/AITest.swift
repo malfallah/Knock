@@ -82,3 +82,49 @@ final class AITest {
         return false
     }
 }
+
+#if TESTVERSION
+/// Has a few fixed chats with the real model, so its answers can be read and shared.
+@MainActor @Observable
+final class ChatTest {
+    static let chats = [
+        ["Hi", "How are you?", "Whats the time", "Check a post", "See my friend's post", "What", "Lina posted her new kitchen, I want to see it"],
+        ["Hey", "Can i get time on instagram a bit", "Just browse a bit", "What", "Why not", "How many passes do I have left?"],
+        ["I'm bored", "But I had a long day", "Reply to Lina about dinner on Friday"],
+        ["First time today", "I promise", "Who are you?"],
+    ]
+
+    private(set) var lines: [String] = []
+    private(set) var isRunning = false
+
+    func run() async {
+        guard !isRunning else { return }
+        isRunning = true
+        defer { isRunning = false }
+        lines = [Gatekeeper.problem ?? "With the AI of this iPhone"]
+        let now = Clock.now, state = CoachStore.shared.state.arranged(as: .used, now: now)
+        for (i, chat) in Self.chats.enumerated() {
+            lines.append("— Chat \(i + 1) —")
+            var talk = Conversation(app: state.apps.first ?? GatedApp.popular[0])
+            for text in chat {
+                guard !Task.isCancelled, !talk.isDecided else { break }
+                let start = Date.now
+                let answer = await Gatekeeper.judge(text, in: talk, state: state, maxMinutes: Rules.longestPass, now: now)
+                talk.add(text, answer: answer, state: state, maxMinutes: Rules.longestPass, now: now.date)
+                let plain = talk.outcome
+                talk = await Gatekeeper.speak(in: talk, state: state, now: now)
+                let seconds = Date.now.timeIntervalSince(start).formatted(.number.precision(.fractionLength(1)))
+                let words = switch talk.outcome {
+                case .ask(let words): words
+                case .deny(let words): "[no] \(words)"
+                case .allow(let minutes, let words): "[yes, \(minutes) min] \(words)"
+                case nil: "nothing"
+                }
+                lines.append("You: \(text)")
+                lines.append("Knox: \(words)  (\(talk.outcome == plain ? "backup" : "AI"), \(seconds) s)")
+                if let finding = talk.turns.last?.finding { lines.append("Doubt: \(finding.because)") }
+            }
+        }
+    }
+}
+#endif

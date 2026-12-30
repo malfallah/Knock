@@ -421,13 +421,17 @@ final class WalkThrough: XCTestCase {
             app.buttons["demo"].tap()
             expect("title", "Demo controls")
             let button = app.buttons[name]
-            for _ in 0..<8 where !button.isHittable { app.swipeUp() }
+            for _ in 0..<12 where !button.isHittable { app.swipeUp() }
             button.tap()
         }
         app.buttons["demo"].tap()
         expect("title", "Demo controls")
         sleep(1)
         snap("60 demo")
+        app.buttons["Test the AI chat"].tap()
+        XCTAssertTrue(app.buttons["Share this chat"].waitForExistence(timeout: 90))
+        snap("60b chat test")
+        for _ in 0..<12 where !app.buttons["Bedtime"].isHittable { app.swipeUp() }
         app.buttons["Bedtime"].tap()
         expectStart("title", "Closed until 7:0")
         jump("In a challenge")
