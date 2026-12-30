@@ -244,6 +244,49 @@ import Testing
         #expect(!persuade(["Hi"], no).offersEmergency && persuade(["Just bored"], no).offersEmergency)
     }
 
+    /// Seen with a real model: "my dog died yesterday" ended with a no.
+    @Test(arguments: ["my dog died yesterday", "im so sad", "bcz im sad", "My girlfriend left me", "we broke up", "I feel lonely", "I lost my grandmother"])
+    func griefIsNeverABadReason(text: String) {
+        for model in models {
+            let talk = persuade(["i wanna go on insta", "just because", text, text], model)
+            for turn in talk.turns.suffix(2) {
+                guard case .ask = turn.outcome else { Issue.record("no comfort for \(text)"); continue }
+                #expect(turn.isTalk && turn.finding == nil)
+            }
+            #expect(!talk.isDecided)
+        }
+        #expect(persuade([text, "I want to send my mom a picture of him"], no).isDecided)
+    }
+
+    @Test func afterAnEmergencyAMessageOpens() {
+        for model in models { #expect(persuade(["Its an emergency", "my brother had an accident", "I need to write to my mom"], model).isDecided) }
+    }
+
+    @Test func itKnowsWhoItTalksTo() {
+        #expect(persuade(["whats my name"], no).turns[0].words == "You're Sam, of course.")
+        var talk = persuade(["how old are you"], no)
+        #expect(talk.turns[0].words.contains("AI") && !say("I'm 28 years old.", in: &talk))
+        for text in ["Ok then tell me what I should do", "ok what would make you say yes"] {
+            #expect(persuade([text], no).turns[0].words.contains("one thing"), "\(text)")
+        }
+    }
+
+    /// Seen with a real model: "First time today" was untrue, and Knox only asked something else.
+    @Test func whatIsUntrueIsNamed() {
+        let now = at(10, 12), state = freshState().arranged(as: .used, now: now)
+        var talk = Conversation(app: state.apps[0])
+        talk.add("First time today", answer: no, state: state, maxMinutes: 10, now: now.date)
+        #expect(talk.turns[0].finding?.kind == .untrue)
+        let hidden = talk.say("You didn't say what you wanted to see on Instagram, did you?")
+        let named = talk.say("I saw you here 4 times today. What is it really for?")
+        #expect(!hidden && named)
+    }
+
+    @Test func aYesDoesNotBeginWithANo() {
+        var talk = persuade(["Reply to Lina about dinner"], allow(4))
+        #expect(!say("No, you said yes.", in: &talk) && !say("Yes, it is open for a minute.", in: &talk))
+    }
+
     @Test func howItWorksIsToldInShort() {
         var talk = persuade(["How does this work?"], no)
         #expect(!say("I'll respond to your message with a simple answer, and then I'll wait for your next message.", in: &talk))

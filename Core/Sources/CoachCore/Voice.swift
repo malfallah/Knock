@@ -17,13 +17,15 @@ extension Briefing {
         return "Hi\(user.isEmpty ? "" : " \(user)"). What do you need from \(app.name)?"
     }
 
-    /// The chat with what the model has to answer now. Nil before the first message.
+    /// The chat with what the model has to answer now. Nil before the first message, and
+    /// when the plain words are best.
     public static func chat(for talk: Conversation, state: CoachState, now: Date) -> ChatPrompt? {
-        guard let turn = talk.turns.last else { return nil }
+        // In an emergency nobody waits for nice words, and a name is no guess.
+        guard let turn = talk.turns.last, ![.emergency, .myName].contains(SmallTalk.kind(of: turn.reason)) else { return nil }
         let user = state.settings.userName, app = talk.app.name, them = user.isEmpty ? "the owner of this iPhone" : user
         // A small model tells everything it is told, so it only hears what matters now.
         var facts = "It is \(clock(now)) on \(now.formatted(.dateTime.weekday(.wide).month(.wide).day().year()))."
-        if turn.isTalk, turn.reason.lowercased().contains(/\b(pass|passes|left|time|much|many|often|usage|used|use|long|minutes|today|limit)\b/) {
+        if turn.isTalk, SmallTalk.kind(of: turn.reason) != .sad, turn.reason.lowercased().contains(/\b(pass|passes|left|time|much|many|often|usage|used|use|long|minutes|today|limit)\b/) {
             facts += " Passes left today: \(state.passesLeft), each for \(Rules.longestPass) minutes at most."
             let use = state.use(of: talk.app, now: now)
             if use.visits > 0, !state.hasGaps {
@@ -77,6 +79,7 @@ extension Briefing {
             case .hello: "Now: greet them back in a few words, and ask what they need from \(app)."
             case .time, .passes, .whoAreYou, .joke, .howLong, .help: "Now: tell them this in your own words, and keep every number: \(turn.words)"
             case .emergency: "Now: be short and serious, and tell them exactly this: \(turn.words)"
+            case .sad: "Now: something sad happened to them. Be warm, in one or two short sentences. Do not ask what they need from \(app)."
             case .what: "Now: they did not understand you. Tell them this in simple words: \(turn.words)"
             case .why: "Now: tell them why, in your own words: \(turn.words)"
             case .thanks, .bye: "Now: answer that kindly in a few words. Ask nothing."
@@ -122,6 +125,8 @@ extension Conversation {
         guard turn.finding != nil || !lower.contains(/\b(lying|lies?|liar|truth|pretending|excuses?|nonsense|made up)\b/) else { return false }
         // Nor can it see what waits in there.
         guard !lower.contains(/\byou('ve| have)( got)? (a lot of|many|new|some|lots of|no( new)?|\d+( new)?) (messages?|posts?|likes?|comments?|notifications?|followers?|requests?|dms?)\b/) else { return false }
+        // Something untrue is named, not hidden.
+        if turn.finding?.kind == .untrue, !lower.contains(/\b(saw|seen|match|know (you|that)|already|before|visits?|times|minutes?|not true|true)\b/) { return false }
         let opens = lower.contains(/\b(go ahead|come (on |right )?in|go (on )?in|the door is open|i'll (open|let you)|i will (open|let you)|i'm opening|you may enter|you can (open|go in|have)|(i'll|i will|i can) give you|you've got \d+|here are \d+|good reason|while you're in there|you're in(side)?(?=[.,!])|come (on )?in|enjoy (your|the) (\d+|time|minutes?|pass|visit|scroll\w*))\b|\b(i'll|i will|i'm going to|let me|i can|i'm|i am) (just |gladly |now |happily )?(open|opening|unlock|unlocking|let you|letting you|keep the door open)\b|\bdoor('s| is)? (now )?open(ed)?\b(?! for one)/) || Self.soundsLikeYes(lower)
         switch turn.outcome {
         case .ask:
@@ -134,6 +139,7 @@ extension Conversation {
                 // How it works inside is nothing to tell.
                 if Self.plain(words).count > 45 || lower.contains(/\b(your|next|each) messages?\b/) { return false }
                 if kind == .emergency, !lower.contains(old.contains("below") ? "emergency pass" : "call") || !lower.contains("write") { return false }
+                if kind == .whoAreYou, words.contains(where: \.isNumber) { return false }
                 if kind == .hello, Self.plain(words).count > 16 { return false }
                 if kind == .what || kind == .why, !lower.contains(/\b(time|reason|free|closed|tomorrow|want|need|do|open|minutes)\b/) { return false }
                 if kind == .time || kind == .passes, !Self.numbers(in: old).isSubset(of: Self.numbers(in: words)) { return false }
@@ -148,9 +154,9 @@ extension Conversation {
             }
             outcome = .deny(words)
         case .allow(let minutes, _):
-            guard !words.contains("?"), lower.contains(/\b(yes|yeah|sure|okay|ok|all right|alright|of course|fine|go|open|opening|minutes?|good point|have fun|enjoy|deal|come back|see you|tell|say)\b/), !lower.contains(/\b(can't|cannot|can not|won't open|stays (closed|shut)|not now|denied|sorry)\b/) else { return false }
+            guard !words.contains("?"), !lower.contains(/^(no|nope|not)\b/), lower.contains(/\b(yes|yeah|sure|okay|ok|all right|alright|of course|fine|go|open|opening|minutes?|good point|have fun|enjoy|deal|come back|see you|tell|say)\b/), !lower.contains(/\b(can't|cannot|can not|won't open|stays (closed|shut)|not now|denied|sorry)\b/) else { return false }
             // "10 minutes" for a pass of 8 would be a lie.
-            let counts = ["one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "fifteen": 15, "twenty": 20, "thirty": 30]
+            let counts = ["a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "fifteen": 15, "twenty": 20, "thirty": 30]
             for match in lower.matches(of: /(\w+)[ -](more |quick |whole )?min(ute)?s?\b/) {
                 guard let said = Int(match.output.1) ?? counts[String(match.output.1)] else { continue }
                 guard said == minutes else { return false }
@@ -186,7 +192,7 @@ extension Conversation {
             || lower.contains(/\byou('re| are| have|'ve)? (now |got |all )?(allowed|permission|cleared|approved|welcome to|free to|good to go|set|earned (it|this|that|a|some|your))\b/)
             || lower.contains(/\byou('re| are) (now )?(going|getting|coming|heading) in\b|\byou('ll| will) be (in|open|inside)\b|\b(can|may|will) be let in\b/)
             || lower.contains(/\byou (may|can|could) (now |just )?(go|use|scroll|browse|enter|proceed|take (a|\d|some)|get (a|\d|some)|have (a|\d|some|it))\b/)
-            || lower.contains(/\b(just|only|for|take|have|get|here's|here are) (a few|a couple of|a|one|two|three|five|ten|\d+) (more |quick )?minutes?\b/)
+            || lower.contains(/\b(just|only|for|take|have|got|get|here's|here are) (a few|a couple of|a|one|two|three|five|ten|\d+) (more |quick )?minutes?\b/)
             || lower.contains(/\b(permission|pass|access|request|wish|time) (is )?(granted|approved|accepted)\b|\b(be my guest|knock yourself out|have fun|have at it|help yourself|off you go|in you go|right this way|step (in|inside|through)|you win|you got it|as you wish|it's yours|it's open|it's unlocked)\b/)
     }
 

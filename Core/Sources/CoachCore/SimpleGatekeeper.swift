@@ -75,7 +75,7 @@ public enum SimpleGatekeeper {
         // "For homework" alone could be anything.
         if kind == .watch, whole.things.subtracting(apps).isSubset(of: ["homework", "lesson", "recipe", "school"]) { return answer(.ask, kind.question) }
         // A name alone does not say what the message is about.
-        if kind == .write, whole.things.count < 2 { return answer(.ask, "About what?") }
+        if kind == .write, whole.things.count < 2, !talk.turns.contains(where: { SmallTalk.kind(of: $0.reason) == .emergency }) { return answer(.ask, "About what?") }
         return answer(.allow, kind.reply, minutes: whole.minutes(for: kind))
     }
 

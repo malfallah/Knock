@@ -3,7 +3,7 @@ import Foundation
 /// "Hi" gets a hello. Only a message that is nothing but small talk counts, so
 /// nothing here can open the door or shut it.
 enum SmallTalk {
-    enum Kind { case hello, howAreYou, whoAreYou, thanks, bye, time, what, why, sound, passes, howLong, help, upset, emergency, joke, question }
+    enum Kind { case hello, howAreYou, whoAreYou, thanks, bye, time, what, why, sound, passes, howLong, help, upset, emergency, sad, myName, joke, question }
 
     static func kind(of text: String) -> Kind? {
         let words = text.lowercased().replacing("’", with: "'").split { !$0.isLetter && $0 != "'" }
@@ -11,6 +11,7 @@ enum SmallTalk {
         let text = words.joined(separator: " ")
         // "I need to write to my mom" is a reason of its own.
         if text.contains(/\b(emergency|accident|ambulance|hospital|911|heart attack|dying)\b/), Reading(text).kind == nil { return .emergency }
+        if text.contains(/\b(died|passed away|funeral|broke up|dumped me|(girlfriend|boyfriend|wife|husband) left( me)?|lost my (\w+ )?(mom|mum|dad|father|mother|brother|sister|friend|job|dog|cat|baby|grandma|grandpa|\w*father|\w*mother)|(i'?m|i am|i feel|feeling)( \w+)? (sad|depressed|lonely|heartbroken|down|alone)|(i'?m|i am|i feel|feeling) (sad|depressed|lonely|heartbroken|alone))\b/), Reading(text).kind == nil { return .sad }
         let hello = /(h[iu]+|he+y+|hello+|helo|hallo|hola|yo|hiya|howdy|sup|greetings|salam|salaam|assalamu? ?alaikum|marhaba|good (morning|afternoon|evening)|morning|evening)( (hi+|he+y+|hello+))?/
         let how = /(how are (you|u)|how r u|how're you|how is it going|how's it going|how do you do|what's up|whats up|wassup|how are you doing|how have you been|you ok|are you ok)( today)?/
         guard !text.isEmpty else { return nil }
@@ -24,8 +25,9 @@ enum SmallTalk {
             rest = rest[start.range.upperBound...]
         }
         if rest.wholeMatch(of: /and you/) != nil || rest.wholeMatch(of: how) != nil { return .howAreYou }
-        if rest.wholeMatch(of: /(who are you|who r u|what are you|what's your name|what is your name|are you (an? )?(ai|bot|robot|real|human))/) != nil { return .whoAreYou }
+        if rest.wholeMatch(of: /(who are you|who r u|how old are you|are you (chat ?gpt|gpt|siri|gemini|alexa|google|apple)|what are you|what's your name|what is your name|are you (an? )?(ai|bot|robot|real|human))/) != nil { return .whoAreYou }
         if rest.wholeMatch(of: /(thanks|thank you|thx|ty|thank u|many thanks|thanks a lot|thank you so much)/) != nil { return .thanks }
+        if rest.wholeMatch(of: /(what's|whats|what is|do you know|tell me|say) my name|who am i/) != nil { return .myName }
         if rest.wholeMatch(of: /(bye|bye bye|goodbye|see you|see you later|good night)/) != nil { return .bye }
         if rest.wholeMatch(of: /(what time is it|what's the time|whats the time|what is the time|time)( now)?/) != nil { return .time }
         if rest.wholeMatch(of: /(what|huh|sorry|pardon|what do you mean|wdym|i don't understand|i don't get it|what does that mean|i didn't (understand|get it))/) != nil { return .what }
@@ -34,7 +36,7 @@ enum SmallTalk {
         if rest.wholeMatch(of: /(good|fine|i'm (good|fine|ok|okay|great)|not bad|all good)/) != nil { return .sound }
         if rest.contains(/^(how many|do i have( any)?|any) (more )?pass(es)?\b/) { return .passes }
         if rest.wholeMatch(of: /(for )?how (long|much time|many minutes)( (can|do|could) i (have|get|stay|open it))?( left| today| for)?/) != nil { return .howLong }
-        if rest.wholeMatch(of: /(how does (this|it) work|how do i (get in|open it|get a pass)|what can i do( here)?|what should i (say|do|write|tell you)|what do you (want|need)( from me)?|help( me)?)/) != nil { return .help }
+        if rest.wholeMatch(of: /(ok |okay )?(then |so )?(tell me )?(what (should|can|do) i do|what i (should|can) (do|say))( here| now| then)?|(ok |okay )?(so |and )?what (would|will|can) make you (say yes|open( it)?|change your mind)|(how does (this|it) work|how do i (get in|open it|get a pass)|what can i do( here)?|what should i (say|do|write|tell you)|what do you (want|need)( from me)?|help( me)?)/) != nil { return .help }
         if rest.wholeMatch(of: /(tell me|say|do you know) (a|another) joke( please)?|joke|make me laugh/) != nil { return .joke }
         if rest.wholeMatch(of: /(you are|you're|ur|u r|this is|knox is) (so |very |really |too )?(annoying|stupid|dumb|mean|useless|boring|bad|rude|strict|crazy|the worst)|i hate (you|this|it)|shut up|stupid( app)?|idiot|leave me alone/) != nil { return .upset }
         return nil
@@ -75,6 +77,11 @@ enum SmallTalk {
         case .emergency: [state.hasEmergencyPass
             ? "Then don't wait for me: the emergency pass is right below. Or tell me who you need to write to."
             : "Then call them, that is faster than any app. Or tell me who you need to write to."]
+        case .sad: [
+            "I'm sorry\(name). That is hard. Is there someone you want to write to?",
+            "That sounds really hard. Take your time. I'm here, and so are the people who love you.",
+        ]
+        case .myName: [user.isEmpty ? "You never told me. There is a place for it in the settings." : "You're \(user), of course."]
         case .joke: ["Why did the door go to school? It wanted to be a little brighter. No, wait, that was the lamp.", "Knock, knock. That is all I hear, all day long."]
         case .upset: ["I get that. I only guard the time you wanted to keep.", "Fair enough. I'm still on your side."]
         case .question: [
