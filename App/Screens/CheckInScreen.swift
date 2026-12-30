@@ -142,7 +142,7 @@ struct CheckInScreen: View {
 
     /// Everything but the last words of the gatekeeper.
     private var lines: [Line] {
-        var lines = talk.turns.isEmpty && pending == nil ? [] : [Line(id: 0, text: opening, isMine: false)]
+        var lines = talk.turns.isEmpty && pending == nil ? [] : [Line(id: 0, text: greeting, isMine: false)]
         for (i, turn) in talk.turns.enumerated() {
             lines.append(Line(id: lines.count, text: turn.reason, isMine: true))
             if i < talk.turns.count - 1 || pending != nil { lines.append(Line(id: lines.count, text: turn.words, isMine: false)) }
@@ -151,7 +151,7 @@ struct CheckInScreen: View {
         return lines
     }
 
-    private var opening: String { Briefing.opening(app: app, state: store.state) }
+    private var greeting: String { Briefing.opening(app: app, state: store.state) }
 
     @ViewBuilder
     private func bubble(_ line: Line) -> some View {
@@ -204,7 +204,7 @@ struct CheckInScreen: View {
         if pending != nil {
             Dots()
         } else {
-            Typed(text: talk.turns.last?.words ?? opening)
+            Typed(text: talk.turns.last?.words ?? greeting)
                 .accessibilityIdentifier("gatekeeper")
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.trailing, 32)
