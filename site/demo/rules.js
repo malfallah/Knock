@@ -151,7 +151,7 @@ function judge(reason, talk) {
   if (finding) return mustDecide ? { is: 'deny', reply: "That doesn't add up. Tell me plainly what you will do.", finding } : { is: 'ask', reply: (finding.kind === 'untrue' ? "That doesn't match what I saw." : "That doesn't add up for me.") + ' What is it really for?', finding }
   const most = Math.min(gate().most || 1, wasUntrue ? 5 : 10)
   const allow = (minutes, reply) => ({ is: 'allow', minutes: Math.min(minutes, most), reply })
-  const ask = reply => mustDecide ? { is: 'deny', reply: 'That is still not a reason. It can wait.' } : { is: 'ask', reply }
+  const ask = reply => mustDecide ? { is: 'deny', reply: 'I still don\'t know what you want to do there.' } : { is: 'ask', reply }
 
   const words = keywords(text)
   const same = state.reasons.find(r => { const both = [...keywords(r.toLowerCase())].filter(w => words.has(w)).length; return both >= 2 || (both && both === words.size) })
@@ -160,7 +160,7 @@ function judge(reason, talk) {
   // A post to look at, not one to publish.
   if (/\b(see|check|look at|view|read)\b.*\bposts?\b/.test(text)) {
     const names = [...words].filter(w => !has(w, 'posts?|check|look|view|read|friends?|freinds?|what'))
-    return names.length ? allow(4, 'Have a look, then come back.') : ask('Whose post, and what do you want to see?')
+    return names.length ? allow(4, 'Have a look, then come back.') : ask('Whose post is it?')
   }
   if (has(text, PURPOSE) && text.trim().split(/\s+/).length >= 3) {
     if (has(text, 'watch|learn|tutorial|lesson|recipe|class|lecture|homework')) return allow(9, 'Watch that one thing, then come back.')

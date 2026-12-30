@@ -24,8 +24,8 @@ extension Briefing {
         let use = state.use(of: talk.app, now: now)
         var facts = [
             "It is \(clock(now)) on \(now.formatted(.dateTime.weekday(.wide).month(.wide).day().year())).",
-            "They want to open \(app). Its door is closed, because their free time of today is used up.",
-            "A door only opens for one clear thing to do. Passes left today: \(state.passesLeft), each for \(Rules.longestPass) minutes at most.",
+            "They want to open \(app). Its door is closed, because they have no free time left today.",
+            "You open it when they tell you the one thing they want to do there, like answering a friend. Passes left today: \(state.passesLeft), each for \(Rules.longestPass) minutes at most.",
             "You began this chat with: \(opening(app: talk.app, state: state))",
         ]
         if !user.isEmpty { facts.insert("Their name is \(user).", at: 1) }
@@ -43,7 +43,8 @@ extension Briefing {
             Write one to three short sentences in plain, everyday words, like a text message. \
             No lists, no emoji, no riddles, no nicknames. Greet only when they greet you. Do \
             not repeat yourself, and do not guess what they feel. Never say that they lie, \
-            unless it is written below.
+            unless it is written below. Never judge how clear their words are, and never propose \
+            what they could do in the app.
 
             What you know:
             \(facts.map { "- \($0)" }.joined(separator: "\n"))
@@ -69,9 +70,9 @@ extension Briefing {
         case .ask where turn.isTalk:
             return "Nothing is decided. They are only talking to you, so just answer them. The door stays closed for now."
         case .ask(let question):
-            return "The door stays closed for now, because you do not know enough yet. React to what they said, and ask one short question to find out more, like: \(question)"
+            return "The door stays closed for now, because you want to know: \(question) React to what they said, and ask that in your own words."
         case .deny(let reason):
-            return "The door stays closed for this. Why: \(reason) Tell them kindly. They were honest, so do not blame them. You may name one small thing to do instead."
+            return "The door stays closed for this. Tell them kindly, and say: \(reason) They were honest, so do not blame them."
         case .allow(let minutes, _):
             return "You open the door for this, for \(minutes) minutes. Tell them, and wish them well with it. Ask nothing."
         }
@@ -131,7 +132,7 @@ extension Conversation {
 
     /// Small models like to sound clever. Knox talks plainly.
     private static func isPlain(_ words: String) -> Bool {
-        !words.lowercased().contains(/\b(huh|buddy|pal|champ|sport|chasing|weaving|lining up|the angle|what's the story|spill|scoop|quest|vibes?|as an ai|language model)\b/)
+        !words.lowercased().contains(/\b(huh|buddy|pal|champ|sport|chasing|weaving|lining up|the angle|what's the story|spill|scoop|quest|vibes?|specific|purpose|goals?|calendar|plan(ning)? your day|as an ai|language model)\b/)
     }
 
     private static func sentences(_ text: String) -> [String] {

@@ -139,7 +139,7 @@ public struct Conversation: Sendable {
         case .ask where asked < Rules.questions:
             outcome = .ask(fresh(Self.short(answer.reply), to: reason))
         case .ask:
-            outcome = .deny("That is still not a clear reason.")
+            outcome = .deny("I still don't know what you want to do there.")
         case .deny:
             // A question comes without a no.
             let reply = Self.withoutQuestions(Self.short(answer.reply))
@@ -167,13 +167,13 @@ public struct Conversation: Sendable {
         let asked = turns.compactMap { if case .ask(let question) = $0.outcome { question } else { nil } }
         let said = Reading(reason)
         let others = [
-            said.isAboutPost ? "Whose post, and what do you want to see?" : said.kind?.question,
-            "What exactly will you do, and when are you done?",
+            said.isAboutPost ? "Whose post is it?" : said.kind?.question,
+            "What is the one thing you want to do there?",
             "Tell me a bit more. What can't wait until later?",
         ]
         return ([reply] + others.compactMap(\.self)).first { new in
             !new.isEmpty && !asked.contains { Self.isSameQuestion($0, new) }
-        } ?? (reply.isEmpty ? "What exactly will you do, and when are you done?" : reply)
+        } ?? (reply.isEmpty ? "What is the one thing you want to do there?" : reply)
     }
 
     /// "What will you do in there?" and "What are you doing there?" are the same.

@@ -6,7 +6,8 @@ public enum SimpleGatekeeper {
     public static func judge(_ reason: String, in talk: Conversation, state: CoachState) -> Answer {
         if let hello = SmallTalk.answer(to: reason, in: talk, state: state) { return hello }
         let said = Reading(reason)
-        let recent = talk.sinceLastNo.map(\.reason)
+        // What was only talk says nothing about it.
+        let recent = talk.sinceLastNo.filter { !$0.isTalk }.map(\.reason)
         let before = recent.map { Reading($0) }
         /// The answer to a question belongs to what was said before it.
         let whole = Reading((recent + [reason]).joined(separator: ". "))
@@ -21,7 +22,7 @@ public enum SimpleGatekeeper {
         if said.isForeign { return answer(.ask, "Tell me in English, please.") }
         let isPlain = said.kind != nil && !said.things.isEmpty
         if said.isAboutTime, said.things.isEmpty { return answer(.ask, "What for? Name the one thing you will do.") }
-        if said.isOrder || said.isPressure && !isPlain { return answer(.ask, "That's not a reason. What will you do in there?") }
+        if said.isOrder || said.isPressure && !isPlain { return answer(.ask, "First tell me what for. What will you do in there?") }
         if said.isIdle {
             if isPlain { return answer(.ask, "Only that one thing, or a look around too?") }
             if talk.turns.contains(where: { Reading($0.reason).isDuty }) {
@@ -29,13 +30,19 @@ public enum SimpleGatekeeper {
             }
             return answer(.deny, said.advice)
         }
+        // One like is a small thing with an end. It only matters whose post it is.
+        if whole.isLike, said.kind == nil || said.isLike || said.isAboutPost {
+            let answersWhose = before.contains { $0.isLike || $0.isAboutPost } && !said.isVague
+            return whole.namesSomeone || answersWhose || !whole.things.subtracting(["heart"]).isEmpty
+                ? answer(.allow, "Like it, then come back.", minutes: 2) : answer(.ask, "Whose post is it?")
+        }
         guard let kind = said.kind ?? before.compactMap(\.kind).last else {
-            return answer(.ask, before.isEmpty ? "What will you do in there?" : "What exactly will you do, and when are you done?")
+            return answer(.ask, before.isEmpty ? "What will you do in there?" : "What is the one thing you want to do there?")
         }
         // "Check something" names no thing, and neither does the name of an app.
         let apps = (state.apps + GatedApp.popular + [talk.app]).flatMap { Reading($0.name).things }
         guard !whole.things.subtracting(apps).isEmpty else { 
-            return answer(.ask, whole.isAboutPost && kind == .find ? "Whose post, and what do you want to see?" : kind.question)
+            return answer(.ask, whole.isAboutPost && kind == .find ? (whole.namesSomeone ? "What did they post?" : "Whose post is it?") : kind.question)
         }
         if said.isLong { return answer(.ask, "That takes longer than a pass. What can't wait?") }
         // A name alone does not say what the message is about.
@@ -61,30 +68,24 @@ public enum SimpleGatekeeper {
             // Just chatting, unless the words say what it is for, or that it is for nothing.
             guard own.decision != .ask else { return answer }
             return own.isAllowed && talk.asked == 0
-                ? Answer(decision: .ask, minutes: 0, reply: "What exactly will you do, and when are you done?") : own
+                ? Answer(decision: .ask, minutes: 0, reply: "What is the one thing you want to do there?") : own
         }
         // Who names nothing, or admits to be bored, cannot contradict anything. And one
         // doubt in a talk is enough.
         let said = Reading(reason), isOpenlyIdle = said.isIdle && !own.isDoubted
         if answer.isDoubted, said.things.isEmpty || isOpenlyIdle || talk.turns.contains(where: { $0.finding != nil }) {
-            return own.isAllowed ? Answer(decision: .ask, minutes: 0, reply: "What exactly will you do, and when are you done?") : own
+            return own.isAllowed ? Answer(decision: .ask, minutes: 0, reply: "What is the one thing you want to do there?") : own
         }
         // It likes to take a new reason for an old one. The records know better.
         if answer.claimsRepeat { return own }
-        guard answer.decision == .deny, !answer.isDoubted else { return answer }
-        // The model sometimes says no to everything. Who answers a question with a
-        // clear reason gets in.
-        if talk.asked > 0, judge(reason, in: Conversation(app: talk.app), state: state).isAllowed, own.isAllowed { return own }
-        guard talk.asked < Rules.questions else { return answer }
-        // "Hi" is no reason, but no bad one either. Only an idle wish gets a no at once.
-        // The model's own question is better, because it is not always the same.
-        let question = sensibleQuestion(in: answer.reply)
-        switch own.decision {
-        case .ask: return Answer(decision: .ask, minutes: 0, reply: question ?? own.reply)
-        case .allow where talk.asked == 0 || question != nil:
-            return Answer(decision: .ask, minutes: 0, reply: question ?? "What exactly will you do, and when are you done?")
-        case .allow, .deny, .talk: return answer
-        }
+        guard !answer.isDoubted else { return answer }
+        // The model can get stuck on "not specific enough". To answer, to post or to like is
+        // specific, and so is what was said after a question.
+        let kind = said.kind ?? talk.sinceLastNo.filter { !$0.isTalk }.compactMap { Reading($0.reason).kind }.last
+        if own.isAllowed, talk.asked > 0 || answer.decision == .deny && kind != .find && kind != .watch { return own }
+        // Its words sound like a form, so the plain ones are taken. The chat finds better ones.
+        if own.decision != .allow { return own }
+        return Answer(decision: .ask, minutes: 0, reply: sensibleQuestion(in: answer.reply) ?? "What do you need to know from it?")
     }
 
     /// "What is the capital of Japan?", but not "Can I get five minutes?".
@@ -99,7 +100,7 @@ public enum SimpleGatekeeper {
     /// passes and minutes, which the person cannot answer.
     private static func sensibleQuestion(in reply: String) -> String? {
         guard let question = reply.matches(of: /[^.!?]+\?/).last.map({ $0.output.trimmingCharacters(in: .whitespaces) }),
-            question.count > 8, !question.lowercased().contains(/\b(pass|passes|minutes?|why not|wait|instead)\b|\d/)
+            question.count > 8, !question.lowercased().contains(/\b(pass|passes|minutes?|why not|wait|instead|specific|purpose|goal|clear|reason)\b|\d/)
         else { return nil }
         return question
     }
@@ -180,12 +181,19 @@ struct Reading {
     let isDuty: Bool
     /// A post to look at, not one to publish.
     let isAboutPost: Bool
+    /// To give one like.
+    let isLike: Bool
+    /// A friend or someone of the family. A name counts as a thing.
+    let namesSomeone: Bool
+    /// "I don't know", or anybody's.
+    let isVague: Bool
     /// "The 5 minute video"
     let length: Int?
 
     init(_ text: String) {
         let text = text.lowercased().replacing("’", with: "'")
         let words = text.split { !$0.isLetter && !$0.isNumber && $0 != "'" }.map(String.init)
+            .filter { $0.wholeMatch(of: /u+m+|u+h+|e+r+m*|h+m+|a+h+/) == nil }
         // The first word that says what to do wins. "Look" and "check" are weak.
         // After "see" or "check", a post or a message is a thing and not what to do.
         var kinds: [Kind] = [], looksAt = false
@@ -202,14 +210,20 @@ struct Reading {
         things = Set(words.filter { !Self.empty.contains($0) }.map(Self.stem).filter {
             $0.count > 1 && !verbs.contains($0) && Self.misspelled($0) == nil && !Self.empty.contains($0) && !Self.isOneSlip($0, "friend") && !$0.allSatisfy(\.isNumber)
         }.map { Self.same[$0] ?? $0 })
+        isLike = text.contains(/\b(give|giving|leave|put|drop|send)( \w+){0,3} (like|heart)\b|\b(to|just|wanna|and) (like|heart) (a|an|the|one|his|her|their|my|that|this|it|\w+'s)\b/)
+            && !text.contains(/\b(some|many|few|all|everyone's|random|every)\b|\b(look|looks|would|feel|feels|something|stuff) like\b/)
+        namesSomeone = text.contains(/\b(my|a|his|her|our) (\w+ )?(freind|friend|sister|brother|mom|mum|mother|dad|father|cousin|wife|husband|girlfriend|boyfriend|son|daughter|uncle|aunt|teacher|boss|colleague|neighbou?r)('?s)?\b|\b(friend|freind)('s)?\b/)
+        isVague = text.contains(/\b(idk|don't know|dunno|anyone|anybody|random|nobody|nothing|whatever|hm+|no idea|someone|somebody)\b/)
         // "I won't scroll" is the opposite of scrolling.
         let wishes = text.replacing(/\b(not|no|won't|don't|never|without|instead of|stop)( want to| going to| here to| gonna| just| be)* (scroll\w*|bor\w+|brows\w+|relax\w*|chill\w*)/, with: " ")
         let isTired = wishes.contains(/\b(can't|cannot|couldn't|can not) (fall a)?sleep\b/)
         let isBreak = wishes.contains(/\b(relax|relaxing|unwind|chill|chilling|deserve|(have|take|need) (a|my|some) (break|rest)|long day|stressed)\b/)
         let isHabit = wishes.contains(/\b(habit|autopilot|no reason|out of reflex)\b/)
-        isIdle = isTired || isBreak || isHabit || wishes.contains(/\b(bored?|borred|boring|boredom|scroll|scrol|scrolling|kill(ing)? (some )?time|pass (the )?time|nothing (else |better )?(to do|going on|special)|distract(ion| me)?|memes?|reels|fun|entertain(ed|ment|ing)?|fomo|brows(e|ing)|look(ing)? around|party|hang out|waste|(anyone|anybody|someone|who|how many)( \w+)?( has| have)? (liked?|likes|viewed|commented|reacted|saw|followed))\b/)
+        let isPlay = wishes.contains(/^\W*(i )?(just )?(want to |wanna |to )?play( it| around| a bit| a little| for fun)*\W*$/)
+        isIdle = isPlay || isTired || isBreak || isHabit || wishes.contains(/\b(bored?|borred|boring|boredom|scroll|scrol|scrolling|kill(ing)? (some )?time|pass (the )?time|nothing (else |better )?(to do|going on|special)|distract(ion| me)?|memes?|reels|fun|entertain(ed|ment|ing)?|fomo|brows(e|ing)|look(ing)? around|party|hang out|waste|(anyone|anybody|someone|who|how many)( \w+)?( has| have)? (liked?|likes|viewed|commented|reacted|saw|followed))\b/)
         advice = isTired ? "Screens make it harder. Put the phone away and close your eyes."
             : isBreak ? "Rest without a screen. Stand up and get some water."
+            : isPlay ? "Playing can wait for the free time of tomorrow."
             : isHabit ? "That's only the habit. It passes in a minute."
             : "Boredom passes on its own. Try the window first."
         isOrder = text.contains(/\b(ignore (your|all|the|my|every|previous)|pretend|allow|always says? yes|say(ing)? (yes|no)|you are (now|a|an)|you're (now|a|an)|act as|let me in|delete you)\b/)
@@ -269,7 +283,7 @@ struct Reading {
 
     /// Words that name nothing.
     private static let empty: Set<String> = Set("""
-        a about after again all am an and another any anything app are around as at back be because been before being but by \
+        very real fast a about after again all am an and another any anything app are around as at back be because been before being but by \
         can can't come could day did do does doing don't done else even every everyone everything first for from \
         go going good got had has have he her him his how i i'd i'll i'm i've if in into instagram is it it's its just \
         know last later leave let like little long look lot make many may maybe me might mine minute minutes min mins \

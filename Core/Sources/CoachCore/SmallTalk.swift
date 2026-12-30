@@ -9,7 +9,7 @@ enum SmallTalk {
         let words = text.lowercased().replacing("’", with: "'").split { !$0.isLetter && $0 != "'" }
             .map(String.init).filter { !fillers.contains($0) }
         let text = words.joined(separator: " ")
-        let hello = /(hi+|he+y+|hello+|helo|hallo|hola|yo|hiya|howdy|sup|greetings|salam|salaam|assalamu? ?alaikum|marhaba|good (morning|afternoon|evening)|morning|evening)( (hi+|he+y+|hello+))?/
+        let hello = /(h[iu]+|he+y+|hello+|helo|hallo|hola|yo|hiya|howdy|sup|greetings|salam|salaam|assalamu? ?alaikum|marhaba|good (morning|afternoon|evening)|morning|evening)( (hi+|he+y+|hello+))?/
         let how = /(how are (you|u)|how r u|how're you|how is it going|how's it going|how do you do|what's up|whats up|wassup|how are you doing|how have you been|you ok|are you ok)( today)?/
         guard !text.isEmpty else { return nil }
         if text.wholeMatch(of: hello) != nil { return .hello }

@@ -33,7 +33,7 @@ import Testing
         #expect(chat.history.map(\.them) == ["Hi", "What is the capital of Japan?"])
         #expect(chat.history.map(\.you) == ["Hi Sam! What do you need today?", "Tokyo."])
         #expect(chat.message == "Check a post")
-        for fact in ["It is \(Briefing.clock(now.date))", "2027", "Sam", "Instagram", "Passes left today: 3", "ask one short question"] {
+        for fact in ["It is \(Briefing.clock(now.date))", "2027", "Sam", "Instagram", "Passes left today: 3", "you want to know: Whose post is it?"] {
             #expect(chat.instructions.contains(fact), "\(fact)")
         }
     }
@@ -53,6 +53,41 @@ import Testing
 
     @Test(arguments: ["Can I get time on instagram a bit", "I want 5 minutes", "let me in", "Check a post", "see instagram", "could you open it"])
     func aWishIsNoSmallTalk(text: String) { #expect(!SimpleGatekeeper.isQuestion(text, app: instagram)) }
+
+    /// Seen on a real iPhone, word for word: the model called everything unspecific.
+    @Test func aLikeForAFriendIsEnough() {
+        let stuck = Answer(decision: .deny, minutes: 0, reply: "That isn't a clear, specific goal. What is the clear, specific purpose?")
+        var talk = Conversation(app: instagram)
+        for (text, words) in [("Hu", "Hi"), ("Hello", "He"), ("Can i open it a bit", "First tell me what for"), ("Just to play", "Playing can wait"), ("Ummm I want to check a post very quickly", "Whose post is it?")] {
+            add(text, stuck, to: &talk)
+            #expect(talk.turns.last?.words.contains("specific") == false && !talk.isDecided)
+            #expect(text == "Hello" || talk.turns.last?.words.hasPrefix(words) == true, "\(text): \(talk.turns.last?.words ?? "")")
+            #expect(!say("Checking a post quickly isn't a clear, specific goal. What is the main thing you want to do?", in: &talk))
+        }
+        add("My friend i want just to give him a like", stuck, to: &talk)
+        #expect(talk.outcome == .allow(minutes: 2, "Like it, then come back."))
+    }
+
+    @Test(arguments: [
+        ["Just give a like on a post", "a friend"], ["Give Lina a like"], ["I want to like my sister's photo"], ["check a post", "my friend's", "a photo of the car"],
+        ["see my friend's post", "his new dog"],
+    ])
+    func aSmallThingGetsIn(texts: [String]) {
+        for model in [no, Answer(decision: .ask, minutes: 0, reply: "What is the specific purpose?")].map({ Answer(decision: $0.decision, minutes: 0, reply: $0.reply) }) {
+            var talk = Conversation(app: instagram)
+            for text in texts {
+                #expect(!talk.isDecided)
+                add(text, model, to: &talk)
+                if !talk.isDecided { add("hi", model, to: &talk) }
+            }
+            #expect(talk.isDecided || texts.count == 1 && talk.asked < 2, "\(texts): \(talk.outcome as Any)")
+        }
+    }
+
+    @Test(arguments: ["Just give a like on a post", "like some posts", "I feel like opening it", "give likes to random people", "something like that", "just play", "like"])
+    func noLikeWithoutAPost(text: String) {
+        #expect(!SimpleGatekeeper.judge(text, in: Conversation(app: instagram), state: state).isAllowed)
+    }
 
     /// The words of the model never promise what the rules did not decide.
     @Test func theWordsCannotOpenTheDoor() {

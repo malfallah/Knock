@@ -39,7 +39,7 @@ private func state(asked reason: String, _ decision: CheckInRecord.Decision = .d
 
     @Test func thirdQuestionBecomesANo() {
         #expect(outcome([("a", ask)]) == .ask("Checking what?"))
-        #expect(outcome([("a", ask), ("b", ask)]) == .ask("What exactly will you do, and when are you done?"))
+        #expect(outcome([("a", ask), ("b", ask)]) == .ask("What is the one thing you want to do there?"))
         guard case .deny = outcome([("a", ask), ("b", ask), ("c", ask)]) else { Issue.record("wrong"); return }
     }
 

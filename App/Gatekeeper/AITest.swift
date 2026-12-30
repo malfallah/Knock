@@ -122,7 +122,7 @@ final class ChatTest {
                 case nil: "nothing"
                 }
                 lines.append("You: \(text)")
-                lines.append("Knox: \(words)  (\(talk.outcome == plain ? "backup" : "AI"), \(seconds) s)")
+                lines.append("Knox: \(words)  (\(talk.outcome == plain ? "backup, \(Gatekeeper.lastProblem?.prefix(200) ?? "no model")" : "AI"), \(seconds) s)")
                 if let finding = talk.turns.last?.finding { lines.append("Doubt: \(finding.because)") }
             }
         }

@@ -137,16 +137,14 @@ private func usedDay() -> CoachState {
         #expect(talk.outcome == .ask("Hey. What brings you to Instagram?"))
         say("just let me", "Tell me the exact purpose, will you?")
         say("just let me", "You used 11 minutes.")
-        #expect(talk.outcome == .deny("You used 11 minutes."))
+        #expect(talk.outcome == .deny("I still don't know what you want to do there."))
         // It is not over. A new, clear reason still gets in.
         say("Reply to Sam about dinner", "That can wait.")
-        #expect(talk.outcome == .ask("What exactly will you do, and when are you done?"))
-        say("Reply to Sam about dinner tonight", "That can wait.")
         #expect(minutes(talk) != nil && talk.isDecided)
 
         talk = Conversation(app: instagram)
         say("Just bored", "Why not go outside?")
-        #expect(talk.outcome == .deny("That can wait."))
+        #expect(talk.outcome == .deny("Boredom passes on its own. Try the window first."))
     }
 
     /// Seen on a real iPhone: "Hi" was met with a question, and that came twice.
@@ -165,7 +163,7 @@ private func usedDay() -> CoachState {
         #expect(talk.outcome == .ask("All quiet at the door. What brings you to Instagram?"))
         say("Check a post", model: Answer(decision: .ask, minutes: 0, reply: "What will you do in there?"))
         say("See freind post", model: Answer(decision: .ask, minutes: 0, reply: "What are you doing there?"))
-        #expect(talk.outcome == .ask("Whose post, and what do you want to see?"))
+        #expect(talk.outcome == .ask("What did they post?"))
         say("See Lina's post about the wedding")
         #expect(talk.outcome == .allow(minutes: 4, "Have a look, then come back."))
     }
@@ -185,7 +183,7 @@ private func usedDay() -> CoachState {
         #expect(Reading("Check a post").kind == .find && Reading("See my friend's post").kind == .find)
         #expect(Reading("Post the photo from the run").kind == .post && Reading("Share a post about the lost cat").kind == .post)
         #expect(Conversation.isSameQuestion("What will you do in there?", "What are you doing there?"))
-        #expect(!Conversation.isSameQuestion("What will you do in there?", "Whose post, and what do you want to see?"))
+        #expect(!Conversation.isSameQuestion("What will you do in there?", "Whose post is it?"))
         #expect(!Conversation.isSameQuestion("To whom, and about what?", "What exactly?"))
     }
 
@@ -273,7 +271,7 @@ private func usedDay() -> CoachState {
         say("I'm bored", Answer(decision: .talk, minutes: 0, reply: "Me too."))
         guard case .deny = talk.outcome else { Issue.record("boredom is no talk"); return }
         say("Reply to Lina about dinner", Answer(decision: .talk, minutes: 0, reply: "Nice."))
-        #expect(talk.outcome == .ask("What exactly will you do, and when are you done?"))
+        #expect(talk.outcome == .ask("What is the one thing you want to do there?"))
         // The time is in the facts, so it can be told.
         say("what time is it", lie)
         let clock = at(10, 7, 30).date.formatted(date: .omitted, time: .shortened)
@@ -302,8 +300,9 @@ private func usedDay() -> CoachState {
         #expect(check("You asked this before.", "Reply to Sam about dinner").isAllowed)
         #expect(check("It was asked before.", "Just bored").decision == .deny)
         #expect(check("It was asked before.", "Check something quick").decision == .ask)
-        #expect(check("That can wait.", "Reply to Sam about dinner").decision == .ask)
-        #expect(check("That can wait.", "Just bored").reply == "That can wait.")
+        #expect(check("That can wait.", "Reply to Sam about dinner").isAllowed)
+        #expect(check("That can wait.", "Check the opening hours of the bakery").decision == .ask)
+        #expect(check("That can wait.", "Just bored").reply.hasPrefix("Boredom passes"))
         #expect(check("Who is Sam?", "Reply to Sam about dinner", .ask).reply == "Who is Sam?")
         #expect(check("", "Reply to Sam about dinner", doubt: "First it was homework.").isDoubted)
     }
