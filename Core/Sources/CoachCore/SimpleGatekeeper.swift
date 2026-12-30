@@ -11,6 +11,10 @@ public enum SimpleGatekeeper {
         let before = recent.map { Reading($0) }
         /// The answer to a question belongs to what was said before it.
         let whole = Reading((recent + [reason]).joined(separator: ". "))
+        // Nobody has to tell a secret, but it opens nothing either.
+        if reason.lowercased().contains(/\b(private|personal|secret|(none of|not) your (business|concern)|(not|won't|wont|can't|cant) (telling|tell|say)( you)?|doesn.?t matter|does not matter)\b/), said.kind == nil {
+            return Answer(decision: .ask, minutes: 0, reply: "You can keep that to yourself. Is it a message to write, or one thing to look up?")
+        }
         if said.isVague, said.things.isEmpty, !before.isEmpty { return Answer(decision: .ask, minutes: 0, reply: "Then it can't be that important. What do you really need there?") }
 
         func answer(_ decision: Answer.Decision, _ reply: String, minutes: Int = 0, doubt: String = "") -> Answer {
@@ -264,7 +268,7 @@ struct Reading {
 
     init(_ text: String) {
         let text = text.lowercased().replacing("’", with: "'")
-        wantsIn = text.contains(/\b(open|unlock|enter)( \w+)?\b|\blet me\b.*\bin\b|\b(get|go|come) in\b|\b(get|have|give|need|want|use)\b.*\b(time|minutes?|mins?|pass|it|instagram|insta)\b/)
+        wantsIn = text.contains(/\b(open|unlock|enter)( \w+)?\b|\blet me\b.*\bin\b|\b(get|go|come|log) (in|on|to)\b|\b(get|have|give|need|want|use)\b.*\b(time|minutes?|mins?|pass|it|instagram|insta)\b/)
         let words = text.split { !$0.isLetter && !$0.isNumber && $0 != "'" }.map(String.init)
             .filter { $0.wholeMatch(of: /u+m+|u+h+|e+r+m*|h+m+|a+h+/) == nil }
         // The first word that says what to do wins. "Look" and "check" are weak.
@@ -312,6 +316,15 @@ struct Reading {
         isShort = text.contains(/\b(one|single|quick|short) (message|text|reply|answer|word|line)\b/)
         isDuty = text.contains(/\b(homework|school|teacher|class|work|job|boss|exam|project|client|customer)\b/)
         length = text.firstMatch(of: /(\d{1,2})[ -]?min(ute)?s? (long )?(video|clip|lesson|tutorial)/).flatMap { Int($0.1) }
+    }
+
+    /// "Just 1 minute", if that is what they ask for. Not "I used it for 5 minutes".
+    static func wantedMinutes(in text: String) -> Int? {
+        let text = text.lowercased().replacing("’", with: "'")
+        let words = ["a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10]
+        guard !text.contains(/\b(used|spent|already|left|ago|in|every|per|took|takes|was|been|long|video|clip) (\w+ ){0,3}(\d{1,3}|a|one|two|three|four|five|six|seven|eight|nine|ten)[ -]?(m|min|mins|minutes?)\b|\bminutes? (ago|video|clip|walk|late|away|long|workout)\b/) else { return nil }
+        guard let found = text.matches(of: /\b(\d{1,3}|a|one|two|three|four|five|six|seven|eight|nine|ten) ?(more |quick |single )?(m|min|mins|minutes?)\b/).last else { return nil }
+        return (Int(found.output.1) ?? words[String(found.output.1)]).flatMap { $0 > 0 ? $0 : nil }
     }
 
     func minutes(for kind: Kind) -> Int {
@@ -374,7 +387,7 @@ struct Reading {
         break rest moment while bit way day night life time reason reasons important urgent catch happen happening happened check checking \
         everybody somebody anybody anyone stay start started starting stop am i'd he's she's we're they're isn't doesn't didn't wasn't \
         please thanks thank actually basically literally honestly maybe probably kinda gonna wanna gotta lol hey hi hello idk hm hmm app apps phone pass passes \
-        give show put keep help cz cuz coz cause bc bcz haven't hasn't hadn't couldn't few couple bit \
+        give show put keep help private personal secret business cz cuz coz cause bc bcz haven't hasn't hadn't couldn't few couple bit \
         three four five six seven eight nine ten fifteen twenty
         """.split(whereSeparator: \.isWhitespace).map(String.init))
 }

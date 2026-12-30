@@ -423,7 +423,7 @@ private func visit(_ state: inout CoachState, _ app: String, _ now: Moment) -> B
     @Test(arguments: [
         "I didn't watch instagram today, i want 5 minutes", "I want to use it , I haven't today",
         "Can i get 5 minutes cz I didn't use it yet", "I haven't watched Instagram today", "I didn’t use Instagram yet",
-        "I didn't use it today, can I have 10 minutes please", "just 5 minutes, I haven't used it today",
+        "I never used it today", "I've never opened it today", "I never opened Instagram today", "I didn't use it today, can I have 10 minutes please", "just 5 minutes, I haven't used it today",
         "Let me open it, I haven't used it today", "i havent used it today so i want to use it for 5 min",
     ])
     func sayingItWasNotUsed(_ words: String) {

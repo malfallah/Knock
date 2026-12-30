@@ -3,12 +3,14 @@ import Foundation
 /// "Hi" gets a hello. Only a message that is nothing but small talk counts, so
 /// nothing here can open the door or shut it.
 enum SmallTalk {
-    enum Kind { case hello, howAreYou, whoAreYou, thanks, bye, time, what, why, sound, passes, howLong, help, upset, joke, question }
+    enum Kind { case hello, howAreYou, whoAreYou, thanks, bye, time, what, why, sound, passes, howLong, help, upset, emergency, joke, question }
 
     static func kind(of text: String) -> Kind? {
         let words = text.lowercased().replacing("’", with: "'").split { !$0.isLetter && $0 != "'" }
             .map(String.init).filter { !fillers.contains($0) }
         let text = words.joined(separator: " ")
+        // "I need to write to my mom" is a reason of its own.
+        if text.contains(/\b(emergency|accident|ambulance|hospital|911|heart attack|dying)\b/), Reading(text).kind == nil { return .emergency }
         let hello = /(h[iu]+|he+y+|hello+|helo|hallo|hola|yo|hiya|howdy|sup|greetings|salam|salaam|assalamu? ?alaikum|marhaba|good (morning|afternoon|evening)|morning|evening)( (hi+|he+y+|hello+))?/
         let how = /(how are (you|u)|how r u|how're you|how is it going|how's it going|how do you do|what's up|whats up|wassup|how are you doing|how have you been|you ok|are you ok)( today)?/
         guard !text.isEmpty else { return nil }
@@ -70,6 +72,9 @@ enum SmallTalk {
         case .passes: [state.passesLeft == 1 ? "One pass is left today. What would you use it for?" : "\(state.passesLeft) passes are left today. What do you need one for?"]
         case .howLong: ["Up to \(Rules.longestPass) minutes at a time, and only as long as your reason needs. What is it?"]
         case .help: ["Your free time is used up, so tell me one thing you want to do in \(app). If it makes sense, I open it for a few minutes."]
+        case .emergency: [state.hasEmergencyPass
+            ? "Then don't wait for me: the emergency pass is right below. Or tell me who you need to write to."
+            : "Then call them, that is faster than any app. Or tell me who you need to write to."]
         case .joke: ["Why did the door go to school? It wanted to be a little brighter. No, wait, that was the lamp.", "Knock, knock. That is all I hear, all day long."]
         case .upset: ["I get that. I only guard the time you wanted to keep.", "Fair enough. I'm still on your side."]
         case .question: [

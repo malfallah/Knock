@@ -76,6 +76,7 @@ extension Briefing {
             return switch SmallTalk.kind(of: turn.reason) {
             case .hello: "Now: greet them back in a few words, and ask what they need from \(app)."
             case .time, .passes, .whoAreYou, .joke, .howLong, .help: "Now: tell them this in your own words, and keep every number: \(turn.words)"
+            case .emergency: "Now: be short and serious, and tell them exactly this: \(turn.words)"
             case .what: "Now: they did not understand you. Tell them this in simple words: \(turn.words)"
             case .why: "Now: tell them why, in your own words: \(turn.words)"
             case .thanks, .bye: "Now: answer that kindly in a few words. Ask nothing."
@@ -132,6 +133,7 @@ extension Conversation {
                 if kind == .whoAreYou, turn.reason.lowercased().contains(/\b(robot|ai|bot|human|real)\b/), !lower.contains(/\b(ai|robot|bot)\b/) || lower.contains(/\b(no|not|human|person)\b/) { return false }
                 // How it works inside is nothing to tell.
                 if Self.plain(words).count > 45 || lower.contains(/\b(your|next|each) messages?\b/) { return false }
+                if kind == .emergency, !lower.contains(old.contains("below") ? "emergency pass" : "call") || !lower.contains("write") { return false }
                 if kind == .hello, Self.plain(words).count > 16 { return false }
                 if kind == .what || kind == .why, !lower.contains(/\b(time|reason|free|closed|tomorrow|want|need|do|open|minutes)\b/) { return false }
                 if kind == .time || kind == .passes, !Self.numbers(in: old).isSubset(of: Self.numbers(in: words)) { return false }

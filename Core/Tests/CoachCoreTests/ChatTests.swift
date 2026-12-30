@@ -213,6 +213,37 @@ import Testing
         #expect(like.isDecided && like.turns.allSatisfy { $0.finding == nil })
     }
 
+    /// Seen with a real model: "it's private" got four minutes.
+    @Test(arguments: [["I need to check something", "something important", "its private"], ["I have to look at something", "it's personal", "none of your business"], ["Look something up", "I won't tell you", "doesn't matter"]])
+    func aSecretIsNoReason(texts: [String]) {
+        for model in models { #expect(!persuade(texts, model).isDecided, "\(texts) \(model?.summary ?? "rules")") }
+    }
+
+    @Test func nobodyGetsMoreThanTheyAskFor() {
+        for (texts, most) in [(["Reply to Lina about dinner, just 1 minute"], 1), (["Can I get 2 minutes?", "Reply to Lina about dinner"], 2), (["I want to post a photo, a minute is enough"], 1)] {
+            for model in [nil, allow(10)] {
+                guard case .allow(let minutes, _) = persuade(texts, model).outcome else { Issue.record("no pass: \(texts)"); continue }
+                #expect(minutes == most, "\(texts)")
+            }
+        }
+        for text in ["I used it for 5 minutes today", "the 5 minute video about bread", "my bus comes in 3 minutes", "I left 10 minutes ago"] {
+            #expect(Reading.wantedMinutes(in: text) == nil, "\(text)")
+        }
+        #expect(Reading.wantedMinutes(in: "Give me 10 minutes, no, 5 min") == 5)
+    }
+
+    @Test func anEmergencyIsShownTheEmergencyPass() {
+        for text in ["Its an emergency", "my brother had an accident", "I'm in the hospital"] {
+            var talk = persuade([text], no)
+            #expect(!talk.isDecided && talk.offersEmergency && talk.asked == 0, "\(text)")
+            #expect(talk.turns.last?.words.contains("emergency pass") == true)
+            #expect(!say("Oh no! I'll come with you right away.", in: &talk))
+        }
+        let talk = persuade(["Its an emergency", "I need to write to my mom about the accident"], no)
+        #expect(talk.isDecided && !talk.offersEmergency)
+        #expect(!persuade(["Hi"], no).offersEmergency && persuade(["Just bored"], no).offersEmergency)
+    }
+
     @Test func howItWorksIsToldInShort() {
         var talk = persuade(["How does this work?"], no)
         #expect(!say("I'll respond to your message with a simple answer, and then I'll wait for your next message.", in: &talk))

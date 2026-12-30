@@ -94,6 +94,13 @@ public struct Conversation: Sendable {
     /// Only talking does not count.
     var asked: Int { sinceLastNo.count { !$0.isTalk } }
 
+    /// Whether the emergency pass should be at hand: after a no, or when it sounds like one.
+    public var offersEmergency: Bool {
+        guard let turn = turns.last else { return false }
+        if case .deny = turn.outcome { return true }
+        return !isDecided && SmallTalk.kind(of: turn.reason) == .emergency
+    }
+
     /// What was said after the last no. A new try starts without the old words.
     var sinceLastNo: ArraySlice<Turn> {
         let start = turns.lastIndex { if case .deny = $0.outcome { true } else { false } }.map { $0 + 1 } ?? 0
@@ -128,6 +135,8 @@ public struct Conversation: Sendable {
         case .allow:
             var most = min(maxMinutes, Rules.longestPass)
             if isRepeat || wasUntrue || state.overstayedToday { most = min(most, Rules.shortPass) }
+            // Nobody gets more than they ask for.
+            if let wanted = (turns.map(\.reason) + [reason]).compactMap(Reading.wantedMinutes).last { most = min(most, wanted) }
             let minutes = min(max(1, answer.minutes), max(1, most))
             // The model may have promised another number of minutes.
             let reply = answer.claimsRepeat ? "" : Self.short(answer.reply)

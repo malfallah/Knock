@@ -67,8 +67,8 @@ enum FactCheck {
                 + "|((can|could|may) i (please )?(just )?(get|have)|i (just |only )?(want|need)|give me|let me have|just|only) (just |only )?\(time))( please| now)*"
             let before = "(\(wish)[,.;!]? ((because|cause|cuz|coz|cz|bc|as) )?)?"
             let after = "([,.;!]? \(wish))?"
-            let not = "i (haven't|havent|have not|didn't|didnt|did not) (even )?"
-            let isDenied = says { before + not + "(open|opened|use|used|been on|touch|touched) \($0)( at all| yet| once)? today" + after + end }
+            let not = "(i|i've|ive|i have) (haven't|havent|have not|didn't|didnt|did not|never|have never) (even )?"
+            let isDenied = says { before + not + "(open|opened|use|used|been on|was on|touch|touched) \($0)( at all| yet| once)? today" + after + end }
                 // "It" could be a video or a message here.
                 || has(first + before + not + "(watch|watched|check|checked|visit|visited) \(name)( at all| yet| once)? (today|yet)" + after + end, words)
                 || has(first + before + not + "(use|used) (it|\(name))( at all)? yet" + after + end, words)

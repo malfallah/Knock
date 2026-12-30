@@ -227,7 +227,7 @@ struct CheckInScreen: View {
         case nil, .ask, .deny:
             // A no is not the end: another try may be better. The field is the same
             // one all the time, so the keyboard stays.
-            if case .deny = talk.outcome { EmergencyButton { go(.home) } }
+            if talk.offersEmergency { EmergencyButton { go(.home) } }
             field
         }
     }
