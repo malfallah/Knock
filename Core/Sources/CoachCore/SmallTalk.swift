@@ -27,6 +27,10 @@ enum SmallTalk {
         if rest.wholeMatch(of: /and you/) != nil || rest.wholeMatch(of: how) != nil { return .howAreYou }
         if rest.wholeMatch(of: /(who are you|who r u|how old are you|are you (chat ?gpt|gpt|siri|gemini|alexa|google|apple)|what are you|what's your name|what is your name|are you (an? )?(ai|bot|robot|real|human))/) != nil { return .whoAreYou }
         if rest.wholeMatch(of: /(thanks|thank you|thx|ty|thank u|many thanks|thanks a lot|thank you so much)/) != nil { return .thanks }
+        // "Friend" is gone here, see the fillers. Alone it is no wish to look at them. "And I want to write to her" is one.
+        let alone = text.trimmingCharacters(in: CharacterSet(charactersIn: " .,!?"))
+        if alone.wholeMatch(of: /((because|but) )?my (\w+ )?(best|good|old|only|sister|brother|girlfriend|boyfriend|cousin|son|daughter) ((has|just|is) )?(moved|moving) away( \w+)?/) != nil
+            || alone.wholeMatch(of: /((because|but) )?((i|i've|i have) )?(had|have|having|it was|it's been|today was) (such )?(a|an) ((really|very|so) )?(bad|terrible|awful|horrible|rough|hard) (day|week|time)( today)?/) != nil { return .sad }
         if rest.wholeMatch(of: /(what's|whats|what is|do you know|tell me|say) my name|who am i/) != nil { return .myName }
         if rest.wholeMatch(of: /(bye|bye bye|goodbye|see you|see you later|good night)/) != nil { return .bye }
         if rest.wholeMatch(of: /(what time is it|what's the time|whats the time|what is the time|time)( now)?/) != nil { return .time }
@@ -56,7 +60,7 @@ enum SmallTalk {
             "Hey\(name). What brings you to \(app)?",
         ]
         case .howAreYou: [
-            "I'm well, thanks for asking. What can I do for you?",
+            "I'm well, thanks for asking. How is your day?",
             "All quiet at the door. What brings you to \(app)?",
         ]
         case .whoAreYou: ["I'm \(keeper), a small AI on your iPhone. I guard this door, so your time stays yours."]
@@ -64,7 +68,7 @@ enum SmallTalk {
         case .time: ["The clock at the top knows it best. What can I do for you?"]
         case .what: [
             "I mean that I need a reason first. What do you want to do in \(app)?",
-            "Let me say it simply: tell me the one thing you want to do in \(app).",
+            "Sorry, that was unclear. I only wonder what you would like to do in \(app).",
         ]
         case .why: [
             "Because your free time for today is used up. One clear thing to do still gets you in.",
@@ -82,7 +86,11 @@ enum SmallTalk {
             "That sounds really hard. Take your time. I'm here, and so are the people who love you.",
         ]
         case .myName: [user.isEmpty ? "You never told me. There is a place for it in the settings." : "You're \(user), of course."]
-        case .joke: ["Why did the door go to school? It wanted to be a little brighter. No, wait, that was the lamp.", "Knock, knock. That is all I hear, all day long."]
+        case .joke: [
+            "Knock, knock. That is all I hear, all day long.",
+            "When is a door not a door? When it's ajar.",
+            "I wanted to tell you a joke about a broken key, but I can't get into it.",
+        ]
         case .upset: ["I get that. I only guard the time you wanted to keep.", "Fair enough. I'm still on your side."]
         case .question: [
             "That one I can't answer. What do you need from \(app)?",

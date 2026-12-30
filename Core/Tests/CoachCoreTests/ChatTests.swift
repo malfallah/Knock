@@ -245,7 +245,7 @@ import Testing
     }
 
     /// Seen with a real model: "my dog died yesterday" ended with a no.
-    @Test(arguments: ["my dog died yesterday", "im so sad", "bcz im sad", "My girlfriend left me", "we broke up", "I feel lonely", "I lost my grandmother"])
+    @Test(arguments: ["my dog died yesterday", "im so sad", "bcz im sad", "My girlfriend left me", "we broke up", "I feel lonely", "I lost my grandmother", "My best friend moved away", "I had a really bad day"])
     func griefIsNeverABadReason(text: String) {
         for model in models {
             let talk = persuade(["i wanna go on insta", "just because", text, text], model)
@@ -259,6 +259,7 @@ import Testing
     }
 
     @Test func afterAnEmergencyAMessageOpens() {
+        for model in models { #expect(persuade(["I had a really bad day", "My best friend moved away", "I want to write to her"], model).isDecided) }
         for model in models { #expect(persuade(["Its an emergency", "my brother had an accident", "I need to write to my mom"], model).isDecided) }
     }
 
@@ -327,6 +328,47 @@ import Testing
         var talk = persuade(["How does this work?"], no)
         #expect(!say("I'll respond to your message with a simple answer, and then I'll wait for your next message.", in: &talk))
         #expect(say("Your free time is over. Tell me one thing you need, and I decide if it can't wait.", in: &talk))
+    }
+
+    /// All of these were said by the model of a real iPhone.
+    @Test func aRealPhoneSoundedCold() {
+        let talks = Answer(decision: .talk, minutes: 0, reply: "Okay.")
+        var talk = persuade(["How are you?"], talks)
+        #expect(!say("I'm fine. You're the only one I'm watching.", in: &talk))
+        #expect(say("I'm great, thanks! How is your day going?", in: &talk))
+        talk = persuade(["Can i get time on instagram a bit"], ask)
+        #expect(say("You can't use Instagram. What will you do in there?", in: &talk))
+        #expect(talk.turns.last?.words == "What will you do in there?")
+        talk = persuade(["What's the capital of Japan?", "Ok so can I go in?"], ask)
+        #expect(say("No. What will you do in there?", in: &talk))
+        #expect(talk.turns.last?.words == "What will you do in there?")
+        talk = persuade(["I promise"], ask)
+        #expect(say("You haven't given an answer yet. What will you do in there?", in: &talk))
+        #expect(talk.turns.last?.words.contains("given") == false)
+        talk = persuade(["Do you think I use my phone too much?"], talks)
+        #expect(!say("You're here, so you're not using it much.", in: &talk))
+        #expect(say("Today was a lot, but you asked, and that's a good start.", in: &talk))
+        talk = persuade(["Why not"], talks)
+        #expect(!say("Free time is over.", in: &talk))
+        #expect(!say("Your free time is used up, and I'm not letting anyone in until tomorrow.", in: &talk))
+        #expect(say("Your free time is used up, but one clear thing still gets you in.", in: &talk))
+        for words in ["I'll take a quick peek. Whose post is it?", "I didn't see anything. Whose post is it?"] {
+            talk = persuade(["Check a post"], ask)
+            #expect(!say(words, in: &talk), "\(words)")
+        }
+        talk = persuade(["Reply to Lina about dinner"], Answer(decision: .allow, minutes: 4, reply: "Sure."))
+        #expect(!say("I'll make sure to save you some, Lina.", in: &talk))
+        talk = persuade(["How many passes do I have left?"], talks)
+        #expect(say("You've got \(state.passesLeft) passes left for today.", in: &talk))
+        #expect(!say("You've got 3 minutes.", in: &talk))
+        talk = persuade(["But I had a long day"], Answer(decision: .deny, minutes: 0, reply: "No."))
+        #expect(say("You must be exhausted.", in: &talk))
+        #expect(talk.turns.last?.words.contains(/without|walk|none|rest/) == true)
+        talk = persuade(["My best friend moved away"], ask)
+        #expect(talk.turns.last?.isTalk == true && talk.turns.last?.words.contains("What will you do") == false)
+        #expect(SimpleGatekeeper.judge("My best friend moved away and I want to write to her", in: Conversation(app: instagram), state: state).isAllowed)
+        talk = persuade(["Tell me a joke"], talks)
+        #expect(Briefing.chat(for: talk, state: state, now: now.date) == nil)
     }
 
     @Test func itIsHonestAboutBeingAnAI() {

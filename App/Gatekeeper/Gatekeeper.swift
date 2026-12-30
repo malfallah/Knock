@@ -50,9 +50,13 @@ enum Gatekeeper {
     /// Why the plain words had to stay the last time, for the chat test.
     @MainActor static var lastProblem: String?
 
+    /// Whether the last words came from the model, also when it said the plain ones.
+    @MainActor static var hasSpoken = false
+
     /// The model leads the chat, knowing what was decided. Without it, or when its words
     /// do not fit, the plain ones stay.
     static func speak(in talk: Conversation, state: CoachState, now: Moment) async -> Conversation {
+        await MainActor.run { (lastProblem, hasSpoken) = (nil, false) }
         guard !isScripted, !usesRules, problem == nil,
             let prompt = Briefing.chat(for: talk, state: state, now: now.date) else { return talk }
         var spoken = talk
@@ -67,7 +71,7 @@ enum Gatekeeper {
                     ).content
                 }
                 let fits = spoken.say(words, facts: prompt.instructions)
-                await MainActor.run { lastProblem = fits ? nil : "did not fit: \(words.prefix(120))" }
+                await MainActor.run { (lastProblem, hasSpoken) = (fits ? nil : "did not fit: \(words.prefix(120))", fits) }
                 await CoachStore.shared.note("\(fits ? "Said" : "Did not fit"): \(words.prefix(160))")
                 if fits { break }
             }

@@ -60,6 +60,11 @@ public enum SimpleGatekeeper {
         guard let kind = said.kind ?? before.compactMap(\.kind).last else {
             return answer(.ask, before.isEmpty ? "What will you do in there?" : "What is the one thing you want to do there?")
         }
+        // After sad news or an emergency nobody has to explain a message. "To her" is who they spoke of.
+        let isHardTime = talk.turns.contains { [.emergency, .sad].contains(SmallTalk.kind(of: $0.reason)) }
+        if isHardTime, said.kind == .write, reason.lowercased().contains(/\bto (her|him|them)\b|\b(text|message|call|answer|write) (her|him|them)\b/) {
+            return answer(.allow, kind.reply, minutes: whole.minutes(for: kind))
+        }
         // "Check something" names no thing, and neither does the name of an app.
         let apps = (state.apps + GatedApp.popular + [talk.app]).flatMap { Reading($0.name).things }
         guard !whole.things.subtracting(apps).isEmpty else { 
@@ -75,7 +80,7 @@ public enum SimpleGatekeeper {
         // "For homework" alone could be anything.
         if kind == .watch, whole.things.subtracting(apps).isSubset(of: ["homework", "lesson", "recipe", "school"]) { return answer(.ask, kind.question) }
         // A name alone does not say what the message is about.
-        if kind == .write, whole.things.count < 2, !talk.turns.contains(where: { SmallTalk.kind(of: $0.reason) == .emergency }) { return answer(.ask, "About what?") }
+        if kind == .write, whole.things.count < 2, !isHardTime { return answer(.ask, "About what?") }
         return answer(.allow, kind.reply, minutes: whole.minutes(for: kind))
     }
 
@@ -309,7 +314,7 @@ struct Reading {
         let isPlay = wishes.contains(/^\W*(i )?(just )?(want to |wanna |to )?play( it| around| a bit| a little| for fun)*\W*$/)
         isIdle = isPlay || isTired || isBreak || isHabit || wishes.contains(/\b(bored?|borred|boring|boredom|scroll|scrol|scrolling|kill(ing)? (some )?time|pass (the )?time|nothing (else |better )?(to do|going on|special)|distract(ion| me)?|memes?|reels|fun|entertain(ed|ment|ing)?|fomo|brows(e|ing)|look(ing)? around|party|hang out|waste|(anyone|anybody|someone|who|how many)( \w+)?( has| have)? (liked?|likes|viewed|commented|reacted|saw|followed))\b/)
         advice = isTired ? ["Screens make it harder. Put the phone away and close your eyes.", "I know that is hard. A dark room helps more than a bright screen."]
-            : isBreak ? ["Rest without a screen. Stand up and get some water.", "You earned a rest, and a feed is none. Lie down for ten minutes.", "I believe you. Still, a walk will do you more good."]
+            : isBreak ? ["That sounds tiring. Rest without a screen, and get yourself some water.", "You earned a rest, and a feed is none. Lie down for ten minutes.", "I believe you. Still, a walk will do you more good."]
             : isPlay ? ["Playing can wait for the free time of tomorrow.", "Not for playing, sorry. That time is over for today."]
             : isHabit ? ["That's only the habit. It passes in a minute.", "Habits get weaker each time you wait. This is one of those times."]
             : ["Boredom passes on its own. Try the window first.", "A feed has no end, so I keep it closed.", "I get it, but that is what your free time was for. It is back tomorrow."]
