@@ -20,8 +20,9 @@ extension Briefing {
     /// The chat with what the model has to answer now. Nil before the first message, and
     /// when the plain words are best.
     public static func chat(for talk: Conversation, state: CoachState, now: Date) -> ChatPrompt? {
-        // In an emergency nobody waits for nice words, and a name is no guess.
-        guard let turn = talk.turns.last, ![.emergency, .myName].contains(SmallTalk.kind(of: turn.reason)) else { return nil }
+        // In an emergency nobody waits for nice words. A name is no guess, and how it
+        // works is told as it is.
+        guard let turn = talk.turns.last, ![.emergency, .myName, .help].contains(SmallTalk.kind(of: turn.reason)) else { return nil }
         let user = state.settings.userName, app = talk.app.name, them = user.isEmpty ? "the owner of this iPhone" : user
         // A small model tells everything it is told, so it only hears what matters now.
         var facts = "It is \(clock(now)) on \(now.formatted(.dateTime.weekday(.wide).month(.wide).day().year()))."
@@ -107,6 +108,8 @@ extension Conversation {
         if SmallTalk.kind(of: turn.reason) != .hello {
             words = words.replacing(/^([Gg]ood )?([Mm]orning|[Aa]fternoon|[Ee]vening|Hi|Hey|Hello)( there)?(,? [A-Z]\w+)?[,.!]\s+/, with: "")
         }
+        // "*opens the door*" is theatre.
+        guard !words.contains("*") else { return false }
         words = Self.short(words, sentences: turn.isTalk ? 3 : 2, letters: 280)
         words = words.prefix(1).uppercased() + words.dropFirst()
         guard words.count > 1, words.contains(where: \.isLetter), !words.contains("Them:"), Self.isPlain(words) else { return false }
@@ -144,17 +147,22 @@ extension Conversation {
                 if kind == .what || kind == .why, !lower.contains(/\b(time|reason|free|closed|tomorrow|want|need|do|open|minutes)\b/) { return false }
                 if kind == .time || kind == .passes, !Self.numbers(in: old).isSubset(of: Self.numbers(in: words)) { return false }
             }
+            // A bare "Yes" is one, and an earlier pass is worth a word.
+            guard isTalk || !lower.contains(/^(yes|yeah|yep)\b/) else { return false }
+            guard !old.hasPrefix("You had a pass") || lower.contains(/\b(pass|already|earlier|before|again|\d+:\d+)\b/) else { return false }
             guard !opens, isTalk || words.contains("?") || lower.contains("tell me"), isTalk || !asked.contains(where: { Self.isSameQuestion($0, words) }) else { return false }
             outcome = .ask(words)
         case .deny(let plain):
             guard !opens, !lower.contains(/^(yes|yeah|yep|sure|of course|absolutely|certainly|fine|alright|all right|deal)\b/) else { return false }
+            // What they did is not doubted without a finding, and long tales are made up.
+            guard !lower.contains(/\b(impossible|not possible)\b/), Self.sentences(words).allSatisfy({ Self.plain($0).count <= 14 }) else { return false }
             // Kind words alone sound like a yes.
             if !lower.contains(/\b(no|not|n't|can't|won't|don't|isn't|closed|shut|tomorrow|without|instead|wait|passes|rest|walk|sleep|water|window|later)\b/) {
                 words = "\(Self.short(words, sentences: 1)) \(Self.short(plain, sentences: 1))"
             }
             outcome = .deny(words)
         case .allow(let minutes, _):
-            guard !words.contains("?"), !lower.contains(/^(no|nope|not)\b/), lower.contains(/\b(yes|yeah|sure|okay|ok|all right|alright|of course|fine|go|open|opening|minutes?|good point|have fun|enjoy|deal|come back|see you|tell|say)\b/), !lower.contains(/\b(can't|cannot|can not|won't open|stays (closed|shut)|not now|denied|sorry)\b/) else { return false }
+            guard !words.contains("?"), !lower.contains(/^(no|nope|not)\b|\b(not|never|n't) (\w+ )?(open|opening|let|letting|allow|allowed|unlock)\b|n't (open|let|allow|unlock)/), lower.contains(/\b(yes|yeah|sure|okay|ok|all right|alright|of course|fine|go|open|opening|minutes?|good point|have fun|enjoy|deal|come back|see you|tell|say)\b/), !lower.contains(/\b(can't|cannot|can not|won't open|stays (closed|shut)|not now|denied|sorry)\b/) else { return false }
             // "10 minutes" for a pass of 8 would be a lie.
             let counts = ["a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "fifteen": 15, "twenty": 20, "thirty": 30]
             for match in lower.matches(of: /(\w+)[ -](more |quick |whole )?min(ute)?s?\b/) {

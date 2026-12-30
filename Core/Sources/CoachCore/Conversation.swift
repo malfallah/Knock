@@ -14,7 +14,7 @@ public struct Answer: Equatable, Sendable {
     /// A sentence our records may know better.
     let claim: Claim?
     /// Why the model thinks this is a lie. Empty if it does not.
-    let doubt: String
+    var doubt: String
 
     public init(
         decision: Decision, minutes: Int, reply: String, claim: Claim? = nil, doubt: String = ""

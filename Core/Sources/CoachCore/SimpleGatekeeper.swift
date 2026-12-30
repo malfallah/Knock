@@ -115,6 +115,12 @@ public enum SimpleGatekeeper {
     private static func decide(_ answer: Answer, to reason: String, in talk: Conversation, state: CoachState) -> Answer {
         if let hello = SmallTalk.answer(to: reason, in: talk, state: state) { return hello }
         let own = judge(reason, in: talk, state: state), point = Argument(reason)
+        // An argument that won has won, whatever the model feels.
+        let hasWon = own.isAllowed && point.strength > 0 && talk.wantsPersuading(with: reason)
+        if hasWon, !answer.isAllowed { return own }
+        // "I studied for 4 hours" is about their day, and nobody here can know better.
+        var answer = answer
+        if point.strength > 0 { answer.doubt = "" }
         let said = Reading(reason), isOpenlyIdle = said.isIdle && !own.isDoubted
         if answer.isAllowed {
             // A yes needs something to stand on: a thing to do, or after a no an argument.
@@ -414,7 +420,9 @@ extension Conversation {
     func wantsPersuading(with reason: String) -> Bool {
         let all = turns.filter { !$0.isTalk }
         return all.contains { if case .deny = $0.outcome { true } else { false } }
-            && (all.map(\.reason) + [reason]).contains { Reading($0).isIdle } && Reading(reason).kind == nil
+            && (all.map(\.reason) + [reason]).contains { Reading($0).isIdle }
+            // "Then I continue studying" is a plan, not a wish to study in there.
+            && (Reading(reason).kind == nil || Reading(reason).kind == .watch && Argument(reason).strength > 0)
     }
 
     /// The first of these that was not said yet in this talk.
