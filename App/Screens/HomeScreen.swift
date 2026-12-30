@@ -40,6 +40,10 @@ struct HomeScreen: View {
             .accessibilityLabel("Level \(store.state.level)")
             .accessibilityHint("Shows the path")
             Spacer()
+            #if TESTVERSION
+            DemoButton(go: go)
+            Spacer()
+            #endif
             Button("Settings") { go(.settings) }
         } content: {
             VStack(spacing: 0) {

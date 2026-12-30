@@ -464,6 +464,16 @@ public struct CoachState: Codable, Equatable, Sendable {
     /// What was opened to try the door during the setup does not count.
     mutating func forgetVisits() { visits = [:] }
 
+    /// An empty day that began earlier, for the demo.
+    mutating func startDemoDay(began: Date, now: Moment) {
+        pass = nil
+        usedPassID = nil
+        visits = [:]
+        waitingApp = nil
+        recentMinutes = nil
+        today = DayRecord(number: now.day(settings.night), startedAt: began)
+    }
+
     /// Less free time was chosen while it runs.
     mutating func limitVisits(now: Date) {
         let left = freeLeft(at: now)

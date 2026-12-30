@@ -13,15 +13,23 @@ final class CoachStore {
     private(set) var storageProblem: String?
 
     private let file: URL
+    /// The real progress, while a demo is on.
+    private let realFile: URL
     /// False while there is a file we could not read. Saving would destroy it.
     private var maySave = true
 
     init(file: URL) {
         self.file = file
+        realFile = file.deletingLastPathComponent().appending(path: "coach-real.json")
         state = CoachState(now: Clock.now)
+        #if !TESTVERSION
+        // A demo of a test version was still on. This app has none, so it is over.
+        bringBackRealFile()
+        #endif
         #if DEBUG
         if Switches["COACH_RESET"] != nil {
             try? FileManager.default.removeItem(at: file)
+            try? FileManager.default.removeItem(at: realFile)
             UserDefaults.standard.removeObject(forKey: SetupStep.key)
         }
         if let ready = Switches.ready(Clock.now) {
@@ -35,6 +43,7 @@ final class CoachStore {
             return
         }
         #endif
+        isDemo = FileManager.default.fileExists(atPath: realFile.path)
         guard FileManager.default.fileExists(atPath: file.path) else {
             save()
             return
@@ -73,6 +82,51 @@ final class CoachStore {
     func note(_ text: String) {
         change { $0.note(text, now: Clock.now.date) }
     }
+
+    // MARK: Demo
+
+    /// Whether what is shown is only a demo.
+    private(set) var isDemo = false
+
+    @discardableResult
+    private func bringBackRealFile() -> Bool {
+        guard let real = try? Data(contentsOf: realFile), (try? JSONDecoder().decode(CoachState.self, from: real)) != nil,
+            (try? real.write(to: file, options: .atomic)) != nil else { return false }
+        try? FileManager.default.removeItem(at: realFile)
+        return true
+    }
+
+    #if TESTVERSION
+    /// Puts the real progress aside, once, and arranges a situation.
+    func startDemo(_ scene: DemoScene) {
+        if !isDemo {
+            guard maySave else { return }
+            do {
+                try JSONEncoder().encode(state).write(to: realFile, options: .atomic)
+            } catch {
+                Door.shared.problem = "The demo did not start, because your progress could not be put aside: \(error.localizedDescription)"
+                return
+            }
+            isDemo = true
+        }
+        let now = Clock.now
+        change { $0 = $0.arranged(as: scene, now: now) }
+    }
+
+    func endDemo() {
+        guard isDemo, bringBackRealFile(),
+            let data = try? Data(contentsOf: file), let real = try? JSONDecoder().decode(CoachState.self, from: data) else {
+            Door.shared.problem = "Your progress could not be read. It is still safe, so please try again."
+            return
+        }
+        isDemo = false
+        change {
+            $0 = real
+            $0.advance(to: Clock.now)
+            $0.note("Demo over", now: Clock.now.date)
+        }
+    }
+    #endif
 
     /// Keeps the damaged file for a look later, and starts again.
     private func setAsideDamagedFile() throws {

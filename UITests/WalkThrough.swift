@@ -414,6 +414,46 @@ final class WalkThrough: XCTestCase {
     }
 
     /// An iPhone without the model.
+    func testDemoControls() {
+        launch(["COACH_READY": "free", "COACH_HOUR": "12", "COACH_DEMO": "1"])
+        expectStart("title", "2 h left")
+        func jump(_ name: String) {
+            app.buttons["demo"].tap()
+            expect("title", "Demo controls")
+            let button = app.buttons[name]
+            for _ in 0..<8 where !button.isHittable { app.swipeUp() }
+            button.tap()
+        }
+        app.buttons["demo"].tap()
+        expect("title", "Demo controls")
+        sleep(1)
+        snap("60 demo")
+        app.buttons["Bedtime"].tap()
+        expectStart("title", "Closed until 7:0")
+        jump("In a challenge")
+        expect("title", "3 good days, and now this?")
+        jump("Time is up in 90 seconds")
+        expect("title", "2 min left")
+        snap("61 demo last minute")
+        jump("A perfect week")
+        expect("title", "What a week, Sam!")
+        app.buttons["Walk the path"].tap()
+        XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 10))
+        app.buttons["Back"].tap()
+        // It is still on after the app was closed, and the real progress is still there.
+        app.terminate()
+        launch(["COACH_HOUR": "12", "COACH_DEMO": "1", "COACH_ALARM": "1"])
+        jump("Level 10")
+        expect("title", "You earned it, Sam!")
+        app.buttons["Keep going"].tap()
+        app.buttons["Not now"].tap()
+        app.buttons["Back"].tap()
+        app.buttons["demo"].tap()
+        app.buttons["Back to my real progress"].tap()
+        expect("title", "2 h left")
+        XCTAssertTrue(app.buttons["Level 1"].exists)
+    }
+
     func test9SimpleRules() {
         launch(["COACH_RULES": "1", "COACH_READY": "used", "COACH_HOUR": "12"])
         app.buttons["Knock"].tap()

@@ -13,6 +13,10 @@ struct HeldScreen: View {
         Page {
             Button("Level \(store.state.level)") { go(.path) }
             Spacer()
+            #if TESTVERSION
+            DemoButton(go: go)
+            Spacer()
+            #endif
             Button("Settings") { go(.settings) }
         } content: {
             VStack(spacing: 8) {

@@ -11,7 +11,7 @@ settings:
     SWIFT_VERSION: "6.0"
     SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
     MARKETING_VERSION: "2.0"
-    CURRENT_PROJECT_VERSION: "27"
+    CURRENT_PROJECT_VERSION: "28"
 targets:
   Knock:
     type: application
@@ -21,6 +21,8 @@ targets:
       - package: CoachCore
     settings:
       base:
+        # Puts the demo controls in. Take this line out for the official version.
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) TESTVERSION"
         # Kept from the first version, so the app replaces it and the
         # automations in Shortcuts go on working.
         PRODUCT_BUNDLE_IDENTIFIER: app.screentimecoach.gate
