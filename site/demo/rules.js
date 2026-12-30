@@ -168,7 +168,7 @@ function judge(reason, talk) {
     if (has(text, 'reply|answer|message|text|tell|write|call|ask')) return allow(4, 'Reply, then come back.')
     return allow(5, 'Do that one thing, then come back.')
   }
-  if (has(text, 'check|look|see|quick|quickly|second')) return ask('Check what exactly?')
+  if (has(text, 'check|look|see|quick|quickly|second')) return ask('What do you want to look at?')
   if (asked && text.trim().split(/\s+/).length >= 4) return allow(4, 'All right. Only that.')
   return ask(asked ? 'And what will be done when you come out?' : 'What will you do in there?')
 }

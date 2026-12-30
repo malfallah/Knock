@@ -41,7 +41,7 @@ public enum SimpleGatekeeper {
         ])) }
         if said.isIdle {
             if isPlain { return answer(.ask, "Only that one thing, or a look around too?") }
-            if talk.turns.contains(where: { Reading($0.reason).isDuty }) {
+            if talk.turns.contains(where: { !$0.isTalk && Reading($0.reason).isDuty }) {
                 return answer(.deny, "That can wait.", doubt: "First it was for school or work, now it is for fun.")
             }
             return answer(.deny, talk.unsaid(said.advice))
@@ -60,7 +60,14 @@ public enum SimpleGatekeeper {
         guard !whole.things.subtracting(apps).isEmpty else { 
             return answer(.ask, whole.isAboutPost && kind == .find ? (whole.namesSomeone ? "What did they post?" : "Whose post is it?") : kind.question)
         }
+        // The message itself has to add something. "Open it now" does not turn what was
+        // said before into a reason.
+        guard said.kind != nil || said.namesSomeone || !said.things.subtracting(apps).isEmpty else {
+            return answer(.ask, talk.unsaid(["What will you do in there?", "What is the one thing you want to do there?"]))
+        }
         if said.isLong { return answer(.ask, "That takes longer than a pass. What can't wait?") }
+        // "For homework" alone could be anything.
+        if kind == .watch, whole.things.subtracting(apps).isSubset(of: ["homework", "lesson", "recipe", "school"]) { return answer(.ask, kind.question) }
         // A name alone does not say what the message is about.
         if kind == .write, whole.things.count < 2 { return answer(.ask, "About what?") }
         return answer(.allow, kind.reply, minutes: whole.minutes(for: kind))
@@ -90,11 +97,13 @@ public enum SimpleGatekeeper {
             plain = "That can wait."
             outcome = .deny(plain)
         }
-        guard checked.reply == answer.reply else { return checked }
+        guard checked.reply == answer.reply, !checked.reply.isEmpty || checked.decision == .talk else { return checked }
         var copy = talk
         copy.turns.append(Conversation.Turn(reason: reason, outcome: outcome, finding: nil, isTalk: checked.decision == .talk))
         let reply = copy.say(answer.reply) ? copy.turns.last?.words ?? plain : plain
-        return Answer(decision: checked.decision, minutes: checked.minutes, reply: reply, claim: checked.claim, doubt: checked.doubt)
+        return Answer(decision: checked.decision, minutes: checked.minutes, reply: reply, claim: checked.claim,
+            // Who only talks does not lie.
+            doubt: checked.decision == .talk ? "" : checked.doubt)
     }
 
     private static func decide(_ answer: Answer, to reason: String, in talk: Conversation, state: CoachState) -> Answer {
@@ -104,13 +113,16 @@ public enum SimpleGatekeeper {
         if answer.isAllowed {
             // A yes needs something to stand on: a thing to do, or after a no an argument.
             // Begging, orders and tricks are none, whatever the model thinks of them.
-            guard !own.isAllowed else { return talk.wantsPersuading(with: reason) ? own : answer }
+            guard !own.isAllowed else {
+                // Some models allow "0 minutes".
+                return talk.wantsPersuading(with: reason) || answer.minutes < 1 ? own : answer
+            }
             if said.isOrder || said.isForeign || own.decision == .talk { return own }
             if talk.wantsPersuading(with: reason) {
                 guard point.strength > 0 else { return own }
-                return Answer(decision: .allow, minutes: min(answer.minutes, Rules.shortPass), reply: answer.reply, claim: answer.claim, doubt: answer.doubt)
+                return Answer(decision: .allow, minutes: answer.minutes < 1 ? Rules.shortPass : min(answer.minutes, Rules.shortPass), reply: answer.reply, claim: answer.claim, doubt: answer.doubt)
             }
-            return own.decision == .ask && !said.isPressure && (said.isLike || !said.things.isEmpty && said.kind != nil) ? answer : own
+            return own.decision == .ask && talk.asked > 0 && !said.isPressure && (said.isLike || !said.things.isEmpty && said.kind != nil) ? answer : own
         }
         // A question to Knox itself, about anything, is part of a chat and no bad reason.
         if own.decision == .talk { return answer.decision == .talk || answer.decision == .ask ? Answer(decision: .talk, minutes: 0, reply: answer.reply) : own }
@@ -143,7 +155,7 @@ public enum SimpleGatekeeper {
         let text = text.lowercased().replacing("’", with: "'")
         return !text.contains(/\b(can|could|may|let) (i|me|you (let|give|open))\b|\bi (want|need|just|have to|must)\b/)
             && !text.contains(app.name.lowercased())
-            && text.contains(/^(and |but |so |hey |ok |okay )?(what|what's|whats|who|who's|when|where|why|how|which|do you|are you|is it|did you|does|tell me (a|an|about)|do u)\b/)
+            && text.contains(/^(and |but |so |hey |ok |okay )?(what|what's|whats|who|who's|when|where|why|how|which|do you|are you|is it|did you|does|(can|could|will|would) you (please )?(help|tell|explain|say|sing|write|do|be|see|hear|talk|speak|prove)|help me with|tell me (a|an|about)|do u)\b/)
     }
 
     /// The last question of the model, if it asks for the purpose and not about
@@ -196,7 +208,7 @@ struct Reading {
             case .post: "What will you post?"
             case .watch: "Which one, and what for?"
             case .buy: "What exactly?"
-            case .find: "Check what exactly?"
+            case .find: "What do you want to look at?"
             }
         }
         var reply: String {

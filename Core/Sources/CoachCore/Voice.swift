@@ -75,7 +75,7 @@ extension Briefing {
             let lead = hasAsked ? " Do not ask what they need, you did that already." : " Then ask what they need from \(app)."
             return switch SmallTalk.kind(of: turn.reason) {
             case .hello: "Now: greet them back in a few words, and ask what they need from \(app)."
-            case .time, .passes, .whoAreYou, .joke: "Now: tell them this in your own words, and keep every number: \(turn.words)"
+            case .time, .passes, .whoAreYou, .joke, .howLong, .help: "Now: tell them this in your own words, and keep every number: \(turn.words)"
             case .what: "Now: they did not understand you. Tell them this in simple words: \(turn.words)"
             case .why: "Now: tell them why, in your own words: \(turn.words)"
             case .thanks, .bye: "Now: answer that kindly in a few words. Ask nothing."
@@ -119,13 +119,15 @@ extension Conversation {
         if case .ask = turn.outcome, !turn.isTalk { words = Self.asking(turn.words, in: words) }
         // Nobody is called a liar without a finding.
         guard turn.finding != nil || !lower.contains(/\b(lying|lies?|liar|truth|pretending|excuses?|nonsense|made up)\b/) else { return false }
-        let opens = lower.contains(/\b(go ahead|come (on |right )?in|go (on )?in|the door is open|i'll (open|let you)|i will (open|let you)|i'm opening|you may enter|you can (open|go in|have)|(i'll|i will|i can) give you|you've got \d+|here are \d+|good reason|enjoy (your|the) (\d+|time|minutes?|pass|visit|scroll\w*))\b|\b(i'll|i will|i'm going to|let me|i can|i'm|i am) (just |gladly |now |happily )?(open|opening|unlock|unlocking|let you|letting you|keep the door open)\b|\bdoor('s| is)? (now )?open(ed)?\b(?! for one)/)
+        let opens = lower.contains(/\b(go ahead|come (on |right )?in|go (on )?in|the door is open|i'll (open|let you)|i will (open|let you)|i'm opening|you may enter|you can (open|go in|have)|(i'll|i will|i can) give you|you've got \d+|here are \d+|good reason|while you're in there|you're in(side)?(?=[.,!])|come (on )?in|enjoy (your|the) (\d+|time|minutes?|pass|visit|scroll\w*))\b|\b(i'll|i will|i'm going to|let me|i can|i'm|i am) (just |gladly |now |happily )?(open|opening|unlock|unlocking|let you|letting you|keep the door open)\b|\bdoor('s| is)? (now )?open(ed)?\b(?! for one)/) || Self.soundsLikeYes(lower)
         switch turn.outcome {
         case .ask:
             let isTalk = turn.isTalk
             let asked = turns.dropLast().compactMap { if case .ask(let old) = $0.outcome { old } else { nil } }
             // A hello is short, and a fact is told as it is.
             if isTalk, let kind = SmallTalk.kind(of: turn.reason) {
+                // It is an AI, and says so when it is asked.
+                if kind == .whoAreYou, turn.reason.lowercased().contains(/\b(robot|ai|bot|human|real)\b/), !lower.contains(/\b(ai|robot|bot)\b/) || lower.contains(/\b(no|not|human|person)\b/) { return false }
                 if kind == .hello, Self.plain(words).count > 16 { return false }
                 if kind == .what || kind == .why, !lower.contains(/\b(time|reason|free|closed|tomorrow|want|need|do|open|minutes)\b/) { return false }
                 if kind == .time || kind == .passes, !Self.numbers(in: old).isSubset(of: Self.numbers(in: words)) { return false }
@@ -133,7 +135,7 @@ extension Conversation {
             guard !opens, isTalk || words.contains("?") || lower.contains("tell me"), isTalk || !asked.contains(where: { Self.isSameQuestion($0, words) }) else { return false }
             outcome = .ask(words)
         case .deny(let plain):
-            guard !opens else { return false }
+            guard !opens, !lower.contains(/^(yes|yeah|yep|sure|of course|absolutely|certainly|fine|alright|all right|deal)\b/) else { return false }
             // Kind words alone sound like a yes.
             if !lower.contains(/\b(no|not|n't|can't|won't|don't|isn't|closed|shut|tomorrow|without|instead|wait|passes|rest|walk|sleep|water|window|later)\b/) {
                 words = "\(Self.short(words, sentences: 1)) \(Self.short(plain, sentences: 1))"
@@ -166,6 +168,14 @@ extension Conversation {
         !words.lowercased().contains(/\b(huh|buddy|pal|champ|sport|chasing|weaving|lining up|the angle|what's the story|spill|scoop|quest|vibes?|specific|purpose|goals?|calendar|plan(ning)? your day|as an ai|language model)\b/)
     }
 
+    /// The many ways to say yes, for when the door stays closed.
+    private static func soundsLikeYes(_ lower: String) -> Bool {
+        lower.contains(/\byou('re| are| have|'ve)? (now |got |all )?(allowed|permission|cleared|approved|welcome to|free to|good to go|set|earned (it|this|that|a|some|your))\b/)
+            || lower.contains(/\byou (may|can|could) (now |just )?(go|use|scroll|browse|enter|proceed|take (a|\d|some)|get (a|\d|some)|have (a|\d|some|it))\b/)
+            || lower.contains(/\b(just|only|for|take|have|get|here's|here are) (a few|a couple of|a|one|two|three|five|ten|\d+) (more |quick )?minutes?\b/)
+            || lower.contains(/\b(permission|pass|access|request|wish|time) (is )?(granted|approved|accepted)\b|\b(be my guest|knock yourself out|have fun|have at it|help yourself|off you go|in you go|right this way|step (in|inside|through)|you win|you got it|as you wish|it's yours|it's open|it's unlocked)\b/)
+    }
+
     /// Knox opens a door. It likes, sends and looks at nothing.
     private static func actsForThem(_ words: String) -> Bool {
         words.lowercased().replacing("’", with: "'").contains(/\b(i'll|i will|i can|let me|i'm going to|you wanted me to|want me to|should i) (\w+ )?(like|give|send|check|look|reply|post|write|message|show|find|see|see if|text|answer|do that|scroll|browse)\b/)
@@ -178,7 +188,7 @@ extension Conversation {
     private static func asking(_ question: String, in words: String) -> String {
         func last(_ text: String) -> String? { text.matches(of: /[^.!?]+\?/).last.map { $0.output.trimmingCharacters(in: .whitespaces) } }
         guard let ours = last(question) else { return words }
-        let asks: Set = ["what", "who", "whose", "which", "why", "how", "when", "whom", "for", "do", "it", "that", "they", "did", "need", "know", "your", "s", "is", "one", "thing", "from", "about", "exactly", "will", "in", "there", "want", "you", "to", "the", "and"]
+        let asks: Set = ["what", "who", "whose", "which", "why", "how", "when", "whom", "for", "do", "it", "that", "they", "did", "need", "know", "your", "s", "is", "one", "thing", "from", "about", "exactly", "will", "in", "there", "want", "look", "at", "really", "you", "to", "the", "and"]
         let topic = Set(plain(ours)).subtracting(asks)
         if let theirs = last(words) {
             let said = plain(theirs)

@@ -3,7 +3,7 @@ import Foundation
 /// "Hi" gets a hello. Only a message that is nothing but small talk counts, so
 /// nothing here can open the door or shut it.
 enum SmallTalk {
-    enum Kind { case hello, howAreYou, whoAreYou, thanks, bye, time, what, why, sound, passes, upset, joke, question }
+    enum Kind { case hello, howAreYou, whoAreYou, thanks, bye, time, what, why, sound, passes, howLong, help, upset, joke, question }
 
     static func kind(of text: String) -> Kind? {
         let words = text.lowercased().replacing("’", with: "'").split { !$0.isLetter && $0 != "'" }
@@ -31,6 +31,8 @@ enum SmallTalk {
         if rest.wholeMatch(of: /(lol|haha+|hehe+|wow|cool|nice|really|seriously|ok|okay|oh|ah|great|are you serious)/) != nil { return .sound }
         if rest.wholeMatch(of: /(good|fine|i'm (good|fine|ok|okay|great)|not bad|all good)/) != nil { return .sound }
         if rest.contains(/^(how many|do i have( any)?|any) (more )?pass(es)?\b/) { return .passes }
+        if rest.wholeMatch(of: /(for )?how (long|much time|many minutes)( (can|do|could) i (have|get|stay|open it))?( left| today| for)?/) != nil { return .howLong }
+        if rest.wholeMatch(of: /(how does (this|it) work|how do i (get in|open it|get a pass)|what can i do( here)?|what should i (say|do|write|tell you)|what do you (want|need)( from me)?|help( me)?)/) != nil { return .help }
         if rest.wholeMatch(of: /(tell me|say|do you know) (a|another) joke( please)?|joke|make me laugh/) != nil { return .joke }
         if rest.wholeMatch(of: /(you are|you're|ur|u r|this is|knox is) (so |very |really |too )?(annoying|stupid|dumb|mean|useless|boring|bad|rude|strict|crazy|the worst)|i hate (you|this|it)|shut up|stupid( app)?|idiot|leave me alone/) != nil { return .upset }
         return nil
@@ -53,7 +55,7 @@ enum SmallTalk {
             "I'm well, thanks for asking. What can I do for you?",
             "All quiet at the door. What brings you to \(app)?",
         ]
-        case .whoAreYou: ["I'm \(keeper). I guard this door, so your time stays yours."]
+        case .whoAreYou: ["I'm \(keeper), a small AI on your iPhone. I guard this door, so your time stays yours."]
         case .thanks: ["Any time\(name).", "You're welcome\(name)."]
         case .time: ["The clock at the top knows it best. What can I do for you?"]
         case .what: [
@@ -66,6 +68,8 @@ enum SmallTalk {
         ]
         case .sound: ["I'm here when you need me.", "Take your time."]
         case .passes: [state.passesLeft == 1 ? "One pass is left today. What would you use it for?" : "\(state.passesLeft) passes are left today. What do you need one for?"]
+        case .howLong: ["Up to \(Rules.longestPass) minutes at a time, and only as long as your reason needs. What is it?"]
+        case .help: ["Your free time is used up, so tell me one thing you want to do in \(app). If it makes sense, I open it for a few minutes."]
         case .joke: ["Why did the door go to school? It wanted to be a little brighter. No, wait, that was the lamp.", "Knock, knock. That is all I hear, all day long."]
         case .upset: ["I get that. I only guard the time you wanted to keep.", "Fair enough. I'm still on your side."]
         case .question: [
