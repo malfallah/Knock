@@ -180,6 +180,30 @@ import Testing
         #expect(words.contains("?") && words != "What's on your mind?")
     }
 
+    /// Seen with a real model: a walk before the first no opened reels for eight minutes.
+    @Test(arguments: [
+        ["Let me watch reels", "I walked 10 km today"], ["I want to watch some funny videos", "I worked all day"], ["Let me see memes", "I finished my homework"],
+        ["I want to watch something", "I cleaned the kitchen"], ["check something", "I studied for three hours"],
+    ])
+    func aWalkDoesNotMakeReelsAReason(texts: [String]) {
+        for model in models {
+            let talk = persuade(texts, model)
+            guard case .allow(let minutes, _) = talk.outcome else { continue }
+            // Only after a no, only if the model agrees, and never for more than a short pass.
+            guard case .deny = talk.turns[0].outcome else { Issue.record("no no before: \(texts)"); continue }
+            #expect(model?.isAllowed == true && minutes <= Rules.shortPass, "\(texts)")
+        }
+    }
+
+    @Test func itNamesTheRightMinutes() {
+        var talk = persuade(["Reply to Lina about dinner"], allow(4))
+        for words in ["Open Instagram for 10 minutes, then come back.", "Sure, ten minutes for Lina.", "Yes, a 10-minute pass for you.", "Okay, you have 3 new messages, 4 minutes."] {
+            #expect(!say(words, in: &talk), "\(words)")
+        }
+        #expect(say("Sure, 4 minutes for Lina, then come back.", in: &talk))
+        #expect(say("Okay, four minutes for Lina, then come back.", in: &talk))
+    }
+
     @Test func itIsHonestAboutBeingAnAI() {
         var talk = persuade(["are you a robot"], no)
         #expect(talk.turns.last?.words.contains("AI") == true)

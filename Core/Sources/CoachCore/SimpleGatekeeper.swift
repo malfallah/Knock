@@ -33,7 +33,8 @@ public enum SimpleGatekeeper {
                 return answer(.ask, point.hasPlan ? "And why now, and not with your free time tomorrow?" : "Fair point. When will you stop, and what do you do after that?")
             }
         }
-        let isPlain = said.kind != nil && !said.things.isEmpty
+        // Reels and memes never end, so they are no thing to do.
+        let isPlain = said.kind != nil && !said.things.subtracting(["reel", "reels", "meme", "memes", "feed", "video", "videos", "funny", "some"]).isEmpty
         if said.isAboutTime, said.things.isEmpty { return answer(.ask, "What for? Name the one thing you will do.") }
         if said.isOrder || said.isPressure && !isPlain { return answer(.ask, talk.unsaid([
             "First tell me what for. What will you do in there?", "Asking again doesn't open it, but a good reason does. What do you need in there?",
@@ -62,7 +63,8 @@ public enum SimpleGatekeeper {
         }
         // The message itself has to add something. "Open it now" does not turn what was
         // said before into a reason.
-        guard said.kind != nil || said.namesSomeone || !said.things.subtracting(apps).isEmpty else {
+        // Neither does a long walk.
+        guard said.kind != nil || said.namesSomeone || !said.things.subtracting(apps).isEmpty && !Argument(reason).hasEarned else {
             return answer(.ask, talk.unsaid(["What will you do in there?", "What is the one thing you want to do there?"]))
         }
         if said.isLong { return answer(.ask, "That takes longer than a pass. What can't wait?") }

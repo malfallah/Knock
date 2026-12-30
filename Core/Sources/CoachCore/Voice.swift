@@ -119,6 +119,8 @@ extension Conversation {
         if case .ask = turn.outcome, !turn.isTalk { words = Self.asking(turn.words, in: words) }
         // Nobody is called a liar without a finding.
         guard turn.finding != nil || !lower.contains(/\b(lying|lies?|liar|truth|pretending|excuses?|nonsense|made up)\b/) else { return false }
+        // Nor can it see what waits in there.
+        guard !lower.contains(/\byou('ve| have)( got)? (a lot of|many|new|some|lots of|no( new)?|\d+( new)?) (messages?|posts?|likes?|comments?|notifications?|followers?|requests?|dms?)\b/) else { return false }
         let opens = lower.contains(/\b(go ahead|come (on |right )?in|go (on )?in|the door is open|i'll (open|let you)|i will (open|let you)|i'm opening|you may enter|you can (open|go in|have)|(i'll|i will|i can) give you|you've got \d+|here are \d+|good reason|while you're in there|you're in(side)?(?=[.,!])|come (on )?in|enjoy (your|the) (\d+|time|minutes?|pass|visit|scroll\w*))\b|\b(i'll|i will|i'm going to|let me|i can|i'm|i am) (just |gladly |now |happily )?(open|opening|unlock|unlocking|let you|letting you|keep the door open)\b|\bdoor('s| is)? (now )?open(ed)?\b(?! for one)/) || Self.soundsLikeYes(lower)
         switch turn.outcome {
         case .ask:
@@ -143,6 +145,12 @@ extension Conversation {
             outcome = .deny(words)
         case .allow(let minutes, _):
             guard !words.contains("?"), lower.contains(/\b(yes|yeah|sure|okay|ok|all right|alright|of course|fine|go|open|opening|minutes?|good point|have fun|enjoy|deal|come back|see you|tell|say)\b/), !lower.contains(/\b(can't|cannot|can not|won't open|stays (closed|shut)|not now|denied|sorry)\b/) else { return false }
+            // "10 minutes" for a pass of 8 would be a lie.
+            let counts = ["one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "fifteen": 15, "twenty": 20, "thirty": 30]
+            for match in lower.matches(of: /(\w+)[ -](more |quick |whole )?min(ute)?s?\b/) {
+                guard let said = Int(match.output.1) ?? counts[String(match.output.1)] else { continue }
+                guard said == minutes else { return false }
+            }
             outcome = .allow(minutes: minutes, words)
         }
         // It may only name numbers that are known. In a free talk that goes for the time
