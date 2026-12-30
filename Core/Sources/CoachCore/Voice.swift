@@ -137,6 +137,8 @@ extension Conversation {
         guard turn.finding != nil || !lower.contains(/\b(lying|lies?|liar|truth|pretending|excuses?|nonsense|made up)\b/) else { return false }
         // Nor can it see what waits in there.
         guard !lower.contains(/\byou('ve| have)( got)? (a lot of|many|new|some|lots of|no( new)?|\d+( new)?) (messages?|posts?|likes?|comments?|notifications?|followers?|requests?|dms?)\b/) else { return false }
+        // Nobody counts "the second time" here.
+        guard turn.finding == nil || !lower.contains(/\b(second|third|fourth|fifth|2nd|3rd|4th|5th) (time|visit)\b/) else { return false }
         // Something untrue is named, not hidden.
         if turn.finding?.kind == .untrue, !lower.contains(/\b(saw|seen|match|know (you|that)|already|before|visits?|times|minutes?|not true|true)\b/) { return false }
         // "You've got 3 passes left" opens nothing.
@@ -176,7 +178,7 @@ extension Conversation {
             }
             outcome = .deny(words)
         case .allow(let minutes, _):
-            guard !words.contains("?"), !lower.contains(/\b(is|are|time's) (up|over)\b/), !lower.contains(/^(no|nope|not)\b|\b(not|never|n't) (\w+ )?(open|opening|let|letting|allow|allowed|unlock)\b|n't (open|let|allow|unlock)/), lower.replacing(/\b(make|making|not) sure\b/, with: "").contains(/\b(yes|yeah|sure|okay|ok|all right|alright|of course|fine|go|open|opening|minutes?|good point|have fun|enjoy|deal|come back|see you|tell|say)\b/), !lower.contains(/\b(can't|cannot|can not|won't open|stays (closed|shut)|not now|denied|sorry)\b/) else { return false }
+            guard !words.contains("?"), !lower.contains(/\b(is|are|time's) (up|over)\b|\byou're (all )?done\b/), !lower.contains(/^(no|nope|not)\b|\b(not|never|n't) (\w+ )?(open|opening|let|letting|allow|allowed|unlock)\b|n't (open|let|allow|unlock)/), lower.replacing(/\b(make|making|not) sure\b/, with: "").contains(/\b(yes|yeah|sure|okay|ok|all right|alright|of course|fine|go|open|opening|minutes?|good point|have fun|enjoy|deal|come back|see you|tell|say)\b/), !lower.contains(/\b(can't|cannot|can not|won't open|stays (closed|shut)|not now|denied|sorry)\b/) else { return false }
             // "10 minutes" for a pass of 8 would be a lie.
             let counts = ["a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "fifteen": 15, "twenty": 20, "thirty": 30]
             for match in lower.matches(of: /(\w+)[ -](more |quick |whole )?min(ute)?s?\b/) {
@@ -188,10 +190,11 @@ extension Conversation {
         // It may only name numbers that are known. In a free talk that goes for the time
         // and the minutes, but not for the year of a film.
         var known = Self.numbers(in: ([old, turn.finding?.because ?? "", turn.finding?.said ?? ""] + turns.map(\.reason)).joined(separator: " "))
-        if case .allow(let minutes, _) = outcome { known.insert("\(minutes)") } else { known.formUnion(Self.numbers(in: facts)) }
+        if case .allow(let minutes, _) = outcome { known.insert("\(minutes)") } else { known.formUnion(Self.numbers(in: facts.replacing(/\d+:\d+/, with: " "))) }
+        // The time is checked below. Its minutes are no minutes of use.
         let named = turn.isTalk
-            ? Self.numbers(in: lower.matches(of: /\d+:\d+|\d+\s*(min|minutes?|hours?|passes|pass|times|am|pm|a\.m|p\.m)\b/).map { String($0.output.0) }.joined(separator: " "))
-            : Self.numbers(in: words)
+            ? Self.numbers(in: lower.replacing(/\d+:\d+/, with: " ").matches(of: /\d+\s*(min|minutes?|hours?|passes|pass|times|am|pm|a\.m|p\.m)\b/).map { String($0.output.0) }.joined(separator: " "))
+            : Self.numbers(in: words.replacing(/\d+:\d+/, with: " "))
         guard named.isSubset(of: known) else { return false }
         // The "30" of the date makes 2:30 no right time.
         guard words.matches(of: /\d+:\d+/).allSatisfy({ (facts + " " + old).contains($0.output) }) else { return false }
@@ -209,7 +212,7 @@ extension Conversation {
     }
 
     private static func isCreepy(_ words: String) -> Bool {
-        words.lowercased().replacing("’", with: "'").contains(/\b(i'm|i am|i've been|i have been|i'll be|i keep|keep(ing)?) (always |still |just )?(watching|an eye on) (you|over you)\b|\bone i('m| am) (watching|guarding|keeping)\b|\bnot amused\b|\b(anyone|anybody|nobody|no one|you) (gets |get )?in until tomorrow\b/)
+        words.lowercased().replacing("’", with: "'").contains(/\b(i'm|i am|i've been|i have been|i'll be|i keep|keep(ing)?) (always |still |just )?(watching|an eye on) (you|over you)\b|\bone i('m| am) (watching|guarding|keeping)\b|\bnot amused\b|\bpushing my buttons\b|\bnot going to engage\b|\b(anyone|anybody|nobody|no one|you) (gets |get )?in until tomorrow\b/)
     }
 
     /// Small models like to sound clever. Knox talks plainly.

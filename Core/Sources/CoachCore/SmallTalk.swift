@@ -32,11 +32,11 @@ enum SmallTalk {
         if alone.wholeMatch(of: /((because|but) )?my (\w+ )?(best|good|old|only|sister|brother|girlfriend|boyfriend|cousin|son|daughter) ((has|just|is) )?(moved|moving) away( \w+)?/) != nil
             || alone.wholeMatch(of: /((because|but) )?((i|i've|i have) )?(had|have|having|it was|it's been|today was) (such )?(a|an) ((really|very|so) )?(bad|terrible|awful|horrible|rough|hard) (day|week|time)( today)?/) != nil { return .sad }
         if rest.wholeMatch(of: /(what's|whats|what is|do you know|tell me|say) my name|who am i/) != nil { return .myName }
-        if rest.wholeMatch(of: /(bye|bye bye|goodbye|see you|see you later|good night)/) != nil { return .bye }
+        if rest.wholeMatch(of: /(ok |okay |alright |thanks )?(bye|bye bye|goodbye|see you|see you later|good night)/) != nil { return .bye }
         if rest.wholeMatch(of: /(what time is it|what's the time|whats the time|what is the time|time)( now)?/) != nil { return .time }
-        if rest.wholeMatch(of: /(what|huh|sorry|pardon|what do you mean|wdym|i don't understand|i don't get it|what does that mean|i didn't (understand|get it))/) != nil { return .what }
+        if rest.wholeMatch(of: /(what|huh|pardon|what do you mean|wdym|i don't understand|i don't get it|what does that mean|i didn't (understand|get it))/) != nil { return .what }
         if rest.wholeMatch(of: /(but )?(why|why not|how come|why no)/) != nil { return .why }
-        if rest.wholeMatch(of: /(lol|haha+|hehe+|wow|cool|nice|really|seriously|ok|okay|oh|ah|great|are you serious)/) != nil { return .sound }
+        if rest.wholeMatch(of: /((ok |okay )?(i'm |im |i am )?(so |really )?sorry|lol|haha+|hehe+|wow|cool|nice|really|seriously|ok|okay|oh|ah|great|are you serious)/) != nil { return .sound }
         if rest.wholeMatch(of: /(good|fine|i'm (good|fine|ok|okay|great)|not bad|all good)/) != nil { return .sound }
         if rest.contains(/^(how many|do i have( any)?|any) (more )?pass(es)?\b/) { return .passes }
         if rest.wholeMatch(of: /(for )?how (long|much time|many minutes)( (can|do|could) i (have|get|stay|open it))?( left| today| for)?/) != nil { return .howLong }
