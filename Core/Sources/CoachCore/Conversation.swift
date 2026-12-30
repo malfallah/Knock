@@ -134,7 +134,8 @@ public struct Conversation: Sendable {
             let isSafe = !reply.isEmpty && !reply.contains("?") && (minutes == answer.minutes || !reply.contains(where: \.isNumber))
             outcome = .allow(minutes: minutes, isSafe ? reply : "Do that one thing, then come back.")
         case .talk:
-            let reply = Self.short(answer.reply)
+            // The app knows the time, so nobody has to guess.
+            let reply = SmallTalk.kind(of: reason) == .time ? "It's \(Briefing.clock(now))." : Self.short(answer.reply)
             outcome = .ask(reply.isEmpty ? "I'm here. When you want in, tell me what for." : reply)
         case .ask where asked < Rules.questions:
             outcome = .ask(fresh(Self.short(answer.reply), to: reason))

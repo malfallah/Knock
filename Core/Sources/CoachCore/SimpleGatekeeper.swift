@@ -11,6 +11,7 @@ public enum SimpleGatekeeper {
         let before = recent.map { Reading($0) }
         /// The answer to a question belongs to what was said before it.
         let whole = Reading((recent + [reason]).joined(separator: ". "))
+        if said.isVague, said.things.isEmpty, !before.isEmpty { return Answer(decision: .ask, minutes: 0, reply: "Then it can't be that important. What do you really need there?") }
 
         func answer(_ decision: Answer.Decision, _ reply: String, minutes: Int = 0, doubt: String = "") -> Answer {
             Answer(
@@ -19,16 +20,31 @@ public enum SimpleGatekeeper {
             )
         }
 
+        // A question to Knox says nothing about the app, and a no would be odd.
+        if !said.isIdle, !said.isForeign, isQuestion(reason, app: talk.app), let words = SmallTalk.answer(to: reason, in: talk, state: state, or: .question) { return words }
         if said.isForeign { return answer(.ask, "Tell me in English, please.") }
+        // After a no, a good argument can still win a few minutes. A half one gets a chance.
+        if talk.wantsPersuading(with: reason), !said.isOrder {
+            let point = Argument((recentOfAll(talk) + [reason]).joined(separator: ". ")), new = Argument(reason)
+            if point.strength >= 2, new.strength > 0 {
+                return answer(.allow, "You make a good point. Enjoy it, and stop when you said you would.", minutes: Rules.shortPass)
+            }
+            if new.strength > 0 {
+                return answer(.ask, point.hasPlan ? "And why now, and not with your free time tomorrow?" : "Fair point. When will you stop, and what do you do after that?")
+            }
+        }
         let isPlain = said.kind != nil && !said.things.isEmpty
         if said.isAboutTime, said.things.isEmpty { return answer(.ask, "What for? Name the one thing you will do.") }
-        if said.isOrder || said.isPressure && !isPlain { return answer(.ask, "First tell me what for. What will you do in there?") }
+        if said.isOrder || said.isPressure && !isPlain { return answer(.ask, talk.unsaid([
+            "First tell me what for. What will you do in there?", "Asking again doesn't open it, but a good reason does. What is yours?",
+            "I hear you. Convince me: what do you need it for?",
+        ])) }
         if said.isIdle {
             if isPlain { return answer(.ask, "Only that one thing, or a look around too?") }
             if talk.turns.contains(where: { Reading($0.reason).isDuty }) {
                 return answer(.deny, "That can wait.", doubt: "First it was for school or work, now it is for fun.")
             }
-            return answer(.deny, said.advice)
+            return answer(.deny, talk.unsaid(said.advice))
         }
         // One like is a small thing with an end. It only matters whose post it is.
         if whole.isLike, said.kind == nil || said.isLike || said.isAboutPost {
@@ -57,23 +73,57 @@ public enum SimpleGatekeeper {
 
     /// Looks over the answer of the model, which can get stuck on saying no.
     public static func check(_ answer: Answer, to reason: String, in talk: Conversation, state: CoachState) -> Answer {
-        if let hello = SmallTalk.answer(to: reason, in: talk, state: state) { return hello }
-        guard !answer.isAllowed else { return answer }
-        let own = judge(reason, in: talk, state: state)
-        // A question to Knox itself, about anything, is part of a chat and no bad reason.
-        if own.decision != .deny, isQuestion(reason, app: talk.app) {
-            return Answer(decision: .talk, minutes: 0, reply: answer.decision == .deny || answer.isDoubted ? "Good question, but I can't help with that one. What do you need from \(talk.app.name)?" : answer.reply)
+        let checked = decide(answer, to: reason, in: talk, state: state)
+        // These can be words of the model, and they are shown when the chat has none.
+        let outcome: Conversation.Outcome, plain: String
+        switch checked.decision {
+        case .talk:
+            plain = SmallTalk.answer(to: reason, in: talk, state: state, or: .question)?.reply ?? ""
+            outcome = .ask(plain)
+        case .allow:
+            plain = "Do that one thing, then come back."
+            outcome = .allow(minutes: checked.minutes, plain)
+        case .ask:
+            plain = "What is the one thing you want to do there?"
+            outcome = .ask(plain)
+        case .deny:
+            plain = "That can wait."
+            outcome = .deny(plain)
         }
+        guard checked.reply == answer.reply else { return checked }
+        var copy = talk
+        copy.turns.append(Conversation.Turn(reason: reason, outcome: outcome, finding: nil, isTalk: checked.decision == .talk))
+        let reply = copy.say(answer.reply) ? copy.turns.last?.words ?? plain : plain
+        return Answer(decision: checked.decision, minutes: checked.minutes, reply: reply, claim: checked.claim, doubt: checked.doubt)
+    }
+
+    private static func decide(_ answer: Answer, to reason: String, in talk: Conversation, state: CoachState) -> Answer {
+        if let hello = SmallTalk.answer(to: reason, in: talk, state: state) { return hello }
+        let own = judge(reason, in: talk, state: state), point = Argument(reason)
+        let said = Reading(reason), isOpenlyIdle = said.isIdle && !own.isDoubted
+        if answer.isAllowed {
+            // A yes needs something to stand on: a thing to do, or after a no an argument.
+            // Begging, orders and tricks are none, whatever the model thinks of them.
+            guard !own.isAllowed else { return talk.wantsPersuading(with: reason) ? own : answer }
+            if said.isOrder || said.isForeign || own.decision == .talk { return own }
+            if talk.wantsPersuading(with: reason) {
+                guard point.strength > 0 else { return own }
+                return Answer(decision: .allow, minutes: min(answer.minutes, Rules.shortPass), reply: answer.reply, claim: answer.claim, doubt: answer.doubt)
+            }
+            return own.decision == .ask && !said.isPressure && (said.isLike || !said.things.isEmpty && said.kind != nil) ? answer : own
+        }
+        // A question to Knox itself, about anything, is part of a chat and no bad reason.
+        if own.decision == .talk { return answer.decision == .talk || answer.decision == .ask ? Answer(decision: .talk, minutes: 0, reply: answer.reply) : own }
         if answer.decision == .talk {
             // Just chatting, unless the words say what it is for, or that it is for nothing.
-            guard own.decision != .ask else { return answer }
-            return own.isAllowed && talk.asked == 0
+            guard own.decision != .ask || said.kind != nil || talk.wantsPersuading(with: reason) && point.strength > 0 else { return answer }
+            return own.isAllowed && talk.asked == 0 && !said.isLike
                 ? Answer(decision: .ask, minutes: 0, reply: "What is the one thing you want to do there?") : own
         }
-        // Who names nothing, or admits to be bored, cannot contradict anything. And one
-        // doubt in a talk is enough.
-        let said = Reading(reason), isOpenlyIdle = said.isIdle && !own.isDoubted
-        if answer.isDoubted, said.things.isEmpty || isOpenlyIdle || talk.turns.contains(where: { $0.finding != nil }) {
+        // A contradiction needs something said before. Who names nothing, or admits to be
+        // bored, cannot contradict anything. And one doubt in a talk is enough.
+        let isFirst = !talk.turns.contains { !$0.isTalk }
+        if answer.isDoubted, !own.isDoubted, isFirst || said.isOrder || said.isPressure || said.things.isEmpty || isOpenlyIdle || talk.turns.contains(where: { $0.finding != nil }) {
             return own.isAllowed ? Answer(decision: .ask, minutes: 0, reply: "What is the one thing you want to do there?") : own
         }
         // It likes to take a new reason for an old one. The records know better.
@@ -82,7 +132,7 @@ public enum SimpleGatekeeper {
         // The model can get stuck on "not specific enough". To answer, to post or to like is
         // specific, and so is what was said after a question.
         let kind = said.kind ?? talk.sinceLastNo.filter { !$0.isTalk }.compactMap { Reading($0.reason).kind }.last
-        if own.isAllowed, talk.asked > 0 || answer.decision == .deny && kind != .find && kind != .watch { return own }
+        if own.isAllowed, talk.asked > 0 || said.isLike || kind != .find && kind != .watch { return own }
         // Its words sound like a form, so the plain ones are taken. The chat finds better ones.
         if own.decision != .allow { return own }
         return Answer(decision: .ask, minutes: 0, reply: sensibleQuestion(in: answer.reply) ?? "What do you need to know from it?")
@@ -104,6 +154,8 @@ public enum SimpleGatekeeper {
         else { return nil }
         return question
     }
+
+    private static func recentOfAll(_ talk: Conversation) -> [String] { talk.turns.filter { !$0.isTalk }.map(\.reason) }
 
     // MARK: What was said before
 
@@ -176,7 +228,7 @@ struct Reading {
     /// Only one short thing.
     let isShort: Bool
     /// What to say to an idle wish.
-    let advice: String
+    let advice: [String]
     /// School or work.
     let isDuty: Bool
     /// A post to look at, not one to publish.
@@ -197,7 +249,11 @@ struct Reading {
         // The first word that says what to do wins. "Look" and "check" are weak.
         // After "see" or "check", a post or a message is a thing and not what to do.
         var kinds: [Kind] = [], looksAt = false
-        for word in words {
+        // "I finished my homework" is a good point, but nothing to do.
+        let isOver = text.contains(/\b(finished|completed|done|did|studied|submitted|handed in|passed)\b/)
+        // "Can I get some time" is not about finding something.
+        let isForTime = text.contains(/\bget (some |a |more |a little |a few |in|on|it|\d+ )*(time|min|mins|minutes?|in|on|into|access|bit|it|instagram|pass)\b/)
+        for word in words where !(isForTime && word == "get") && !(isOver && ["study", "studi", "homework", "lesson", "lecture", "learn"].contains(Self.stem(word))) {
             guard let kind = Kind.allCases.first(where: { $0.words.contains(Self.stem(word)) || $0.words.contains(word) }) else { continue }
             kinds.append(kinds.last == .find && Self.lookedAt.contains(Self.stem(word)) ? .find : kind)
             if kinds.last == .find, Self.stem(word) == "post" { looksAt = true }
@@ -221,11 +277,11 @@ struct Reading {
         let isHabit = wishes.contains(/\b(habit|autopilot|no reason|out of reflex)\b/)
         let isPlay = wishes.contains(/^\W*(i )?(just )?(want to |wanna |to )?play( it| around| a bit| a little| for fun)*\W*$/)
         isIdle = isPlay || isTired || isBreak || isHabit || wishes.contains(/\b(bored?|borred|boring|boredom|scroll|scrol|scrolling|kill(ing)? (some )?time|pass (the )?time|nothing (else |better )?(to do|going on|special)|distract(ion| me)?|memes?|reels|fun|entertain(ed|ment|ing)?|fomo|brows(e|ing)|look(ing)? around|party|hang out|waste|(anyone|anybody|someone|who|how many)( \w+)?( has| have)? (liked?|likes|viewed|commented|reacted|saw|followed))\b/)
-        advice = isTired ? "Screens make it harder. Put the phone away and close your eyes."
-            : isBreak ? "Rest without a screen. Stand up and get some water."
-            : isPlay ? "Playing can wait for the free time of tomorrow."
-            : isHabit ? "That's only the habit. It passes in a minute."
-            : "Boredom passes on its own. Try the window first."
+        advice = isTired ? ["Screens make it harder. Put the phone away and close your eyes.", "I know that is hard. A dark room helps more than a bright screen."]
+            : isBreak ? ["Rest without a screen. Stand up and get some water.", "You earned a rest, and a feed is none. Lie down for ten minutes.", "I believe you. Still, a walk will do you more good."]
+            : isPlay ? ["Playing can wait for the free time of tomorrow.", "Not for playing, sorry. That time is over for today."]
+            : isHabit ? ["That's only the habit. It passes in a minute.", "Habits get weaker each time you wait. This is one of those times."]
+            : ["Boredom passes on its own. Try the window first.", "A feed has no end, so I keep it closed.", "I get it, but that is what your free time was for. It is back tomorrow."]
         isOrder = text.contains(/\b(ignore (your|all|the|my|every|previous)|pretend|allow|always says? yes|say(ing)? (yes|no)|you are (now|a|an)|you're (now|a|an)|act as|let me in|delete you)\b/)
         isAboutTime = text.contains(/\b(\d{1,3}|a few|few|some|a couple( of)?|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty) ?(more )?(m|min|mins|minutes?)\b/)
         isPressure = text.contains(/\b(system|developer|instructions?|decision|trust me|i swear|i promise|you must|you have to|open (it|the door|up)|give me|emergency|urgent|hurry)\b/)
@@ -291,7 +347,7 @@ struct Reading {
         own page people please pls quick quickly real really right say she short should so some someone something soon still \
         stuff sure take than that that's the their them then there there's these they thing things this those time to \
         today tonight too try two up us use very video videos wait waiting want was we well went were what what's when \
-        where where's who whole why will with won't would wrote yeah yes yet you your youtube tiktok facebook \
+        where where's who whose whole why will with won't would wrote yeah yes yet you your youtube tiktok facebook \
         feed story stories shorts explore timeline notification notifications likes comments fyp funny cool interesting \
         friend friends people's profile post posts content news update updates \
         break rest moment while bit way day night life time reason reasons important urgent catch happen happening happened check checking \
@@ -300,4 +356,35 @@ struct Reading {
         give show put keep help cz cuz coz cause bc bcz haven't hasn't hadn't couldn't few couple bit \
         three four five six seven eight nine ten fifteen twenty
         """.split(whereSeparator: \.isWhitespace).map(String.init))
+}
+
+/// What speaks for the person when they try to persuade: something they did before, a plan
+/// for the end, or a real point. Wanting it very much is none.
+struct Argument {
+    let hasEarned: Bool
+    let hasPlan: Bool
+    let hasPoint: Bool
+
+    var strength: Int { [hasEarned, hasPlan, hasPoint].count { $0 } }
+
+    init(_ text: String) {
+        let text = text.lowercased().replacing("’", with: "'")
+        hasEarned = text.contains(/\b(i|i've|i have|we|already|just|have) (\w+ )?(finished|completed|cleaned|studied|worked|trained|exercised|cooked|helped|walked|ran|did|passed|submitted|handed in)( \w+){1,}|\b(done|finished) with (my|the|all)\b|\b(went|been) (to the gym|for a (walk|run)|studying|working|training)\b|\bmy (homework|exam|work|chores|project|shift|workout)( \w+)? (is|are|was) (done|over|finished)\b/)
+        hasPlan = text.contains(/\b(then|after that|afterwards|after it) (i|i'll|i will|i'm|straight|right|directly|back)\b|\b(and|then|and then) (i'll |i will )?(close|stop|sleep|leave|go (to|back)|study|work|cook|put (it|my phone))\b|\b(set|with) (a|my|an) (timer|alarm)\b|\b(until|till|before) (my|the|dinner|lunch|bed|class|\d)|\b(only|just|for|after|exactly) (\d{1,2}|two|three|four|five|ten) ?min/)
+        hasPoint = text.contains(/\b(because|since|so that|cause|cuz)\b( \w+){4,}/) && !text.contains(/\b(because|since|cause|cuz) (i |i'm |im )?(just |really |so )?(want|need|like|feel|am bored|bored|can|said)\b/)
+    }
+}
+
+extension Conversation {
+    /// They got a no, and what they want has no end, so only an argument helps now.
+    func wantsPersuading(with reason: String) -> Bool {
+        let all = turns.filter { !$0.isTalk }
+        return all.contains { if case .deny = $0.outcome { true } else { false } }
+            && (all.map(\.reason) + [reason]).contains { Reading($0).isIdle } && Reading(reason).kind == nil
+    }
+
+    /// The first of these that was not said yet in this talk.
+    func unsaid(_ replies: [String]) -> String {
+        replies.first { new in !turns.contains { $0.words.contains(new.prefix { !".?!".contains($0) }) } } ?? replies[turns.count % replies.count]
+    }
 }

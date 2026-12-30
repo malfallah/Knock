@@ -200,7 +200,7 @@ final class WalkThrough: XCTestCase {
         // A no does not end the talk.
         XCTAssertTrue(app.keyboards.firstMatch.exists, "the keyboard must stay for another try")
         say("Still bored")
-        expect("gatekeeper", "Boredom passes on its own. Try the window first.")
+        expect("gatekeeper", "A feed has no end, so I keep it closed.")
         say("Reply to my sister about dinner")
         expectOpen(6)
         snap("23 persuaded")

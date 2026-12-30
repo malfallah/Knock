@@ -3,7 +3,7 @@ import Testing
 @testable import CoachCore
 
 /// The same numbers for the same seed, so a failure can be repeated.
-private struct Dice: RandomNumberGenerator {
+struct Dice: RandomNumberGenerator {
     var state: UInt64
     mutating func next() -> UInt64 {
         state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407

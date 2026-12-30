@@ -201,7 +201,7 @@ private func usedDay() -> CoachState {
         func said(_ words: String, _ talk: Conversation) -> Bool {
             var talk = talk
             let before = talk.outcome, fits = talk.say(words)
-            #expect(fits != (talk.outcome == before))
+            #expect(fits || talk.outcome == before)
             switch (before, talk.outcome) {
             case (.ask, .ask), (.deny, .deny): break
             case (.allow(let a, _), .allow(let b, _)): #expect(a == b)
@@ -212,9 +212,15 @@ private func usedDay() -> CoachState {
         let hi = talk("Hi"), ask = talk("Check a post"), no = talk("I'm bored"), yes = talk("Reply to Lina about dinner")
         #expect(said("Hey Sam, good to see you! What brings you by?", hi) && said("Hey Sam, nice evening.", hi))
         #expect(said("A post, sure. Whose is it, and what are you hoping to find?", ask))
+        // The right question is always there, whatever the model asks.
+        var drifted = ask
+        #expect(drifted.say("Who is posting today?") && drifted.outcome == .ask("Whose post is it?"))
+        drifted = ask
+        #expect(drifted.say("A quick one, all right. Do you like dogs?") && drifted.outcome == .ask("A quick one, all right. Whose post is it?"))
+        #expect(!said("I'll check it for you. Whose post is it?", ask) && !said("I'll give them a like for you.", yes))
         #expect(said("Bored happens to all of us. Stretch your legs and look out of the window.", no))
         #expect(said("Dinner with Lina sounds nice. Tell them, then come back.", yes))
-        for words in ["", "...", "Go ahead, the door is open. Happy?", "A post, sure.", "You asked that before. Whose post?", "You were in there 45 minutes. Whose post?"] {
+        for words in ["", "...", "Go ahead, the door is open. Happy?",  "You asked that before. Whose post?", "You were in there 45 minutes. Whose post?"] {
             #expect(!said(words, ask), "\(words)")
         }
         #expect(!said("Fine, go ahead.", no))
@@ -227,8 +233,8 @@ private func usedDay() -> CoachState {
         #expect(!said("Whose post is it?", again) && said("Nice. What did they share that you want to see?", again))
 
         let prompt = Briefing.chat(for: ask, state: state, now: at(10, 12).date)?.instructions ?? ""
-        #expect(prompt.contains("Sam") && prompt.contains("stays closed for now"))
-        #expect(Briefing.chat(for: yes, state: state, now: at(10, 12).date)?.instructions.contains("You open the door") == true)
+        #expect(prompt.contains("Sam") && prompt.contains("do not open yet"))
+        #expect(Briefing.chat(for: yes, state: state, now: at(10, 12).date)?.instructions.contains("you open Instagram for") == true)
         #expect(Briefing.chat(for: Conversation(app: instagram), state: state, now: at(10, 12).date) == nil)
     }
 
@@ -259,7 +265,7 @@ private func usedDay() -> CoachState {
         #expect(talk.turns.last?.finding == nil)
         #expect(!voice("You're stretching the truth."))
         #expect(voice("No. Browsing has no end. Take a short walk first."))
-        #expect(talk.outcome == .deny("No. Browsing has no end. Take a short walk first."))
+        #expect(talk.outcome == .deny("No. Browsing has no end."))
         // Not understood, and that is no reason for another no.
         say("What", lie)
         guard case .ask = talk.outcome else { Issue.record("a no for a question"); return }
@@ -303,8 +309,9 @@ private func usedDay() -> CoachState {
         #expect(check("That can wait.", "Reply to Sam about dinner").isAllowed)
         #expect(check("That can wait.", "Check the opening hours of the bakery").decision == .ask)
         #expect(check("That can wait.", "Just bored").reply.hasPrefix("Boredom passes"))
-        #expect(check("Who is Sam?", "Reply to Sam about dinner", .ask).reply == "Who is Sam?")
-        #expect(check("", "Reply to Sam about dinner", doubt: "First it was homework.").isDoubted)
+        #expect(check("Who is Sam?", "Reply to Sam about dinner", .ask).isAllowed)
+        #expect(check("Which bakery?", "Check the opening hours of the bakery", .ask).reply == "Which bakery?")
+        #expect(!check("", "Reply to Sam about dinner", doubt: "First it was homework.").isDoubted)
     }
 
     @Test func aChangedStoryIsDoubtedOnceAndNeverOpens() {

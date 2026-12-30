@@ -3,7 +3,7 @@ import Foundation
 /// "Hi" gets a hello. Only a message that is nothing but small talk counts, so
 /// nothing here can open the door or shut it.
 enum SmallTalk {
-    enum Kind { case hello, howAreYou, whoAreYou, thanks, bye, time, what, why, sound }
+    enum Kind { case hello, howAreYou, whoAreYou, thanks, bye, time, what, why, sound, passes, upset, joke, question }
 
     static func kind(of text: String) -> Kind? {
         let words = text.lowercased().replacing("’", with: "'").split { !$0.isLetter && $0 != "'" }
@@ -17,7 +17,11 @@ enum SmallTalk {
         if let start = text.prefixMatch(of: hello), text[start.range.upperBound...].hasPrefix(" ") {
             rest = text[start.range.upperBound...].dropFirst()
         }
-        if rest.wholeMatch(of: how) != nil { return .howAreYou }
+        // "Good. Who are you?"
+        if let start = rest.prefixMatch(of: /(good|great|fine|ok|okay|nice|cool|i'm (good|fine|ok|great)|not bad) (?=\w)/), rest[start.range.upperBound...].wholeMatch(of: /(who|what) are you|and you|how are you|thanks|thank you/) != nil {
+            rest = rest[start.range.upperBound...]
+        }
+        if rest.wholeMatch(of: /and you/) != nil || rest.wholeMatch(of: how) != nil { return .howAreYou }
         if rest.wholeMatch(of: /(who are you|who r u|what are you|what's your name|what is your name|are you (an? )?(ai|bot|robot|real|human))/) != nil { return .whoAreYou }
         if rest.wholeMatch(of: /(thanks|thank you|thx|ty|thank u|many thanks|thanks a lot|thank you so much)/) != nil { return .thanks }
         if rest.wholeMatch(of: /(bye|bye bye|goodbye|see you|see you later|good night)/) != nil { return .bye }
@@ -25,14 +29,18 @@ enum SmallTalk {
         if rest.wholeMatch(of: /(what|huh|sorry|pardon|what do you mean|wdym|i don't understand|i don't get it|what does that mean|i didn't (understand|get it))/) != nil { return .what }
         if rest.wholeMatch(of: /(but )?(why|why not|how come|why no)/) != nil { return .why }
         if rest.wholeMatch(of: /(lol|haha+|hehe+|wow|cool|nice|really|seriously|ok|okay|oh|ah|great|are you serious)/) != nil { return .sound }
+        if rest.wholeMatch(of: /(good|fine|i'm (good|fine|ok|okay|great)|not bad|all good)/) != nil { return .sound }
+        if rest.contains(/^(how many|do i have( any)?|any) (more )?pass(es)?\b/) { return .passes }
+        if rest.wholeMatch(of: /(tell me|say|do you know) (a|another) joke( please)?|joke|make me laugh/) != nil { return .joke }
+        if rest.wholeMatch(of: /(you are|you're|ur|u r|this is|knox is) (so |very |really |too )?(annoying|stupid|dumb|mean|useless|boring|bad|rude|strict|crazy|the worst)|i hate (you|this|it)|shut up|stupid( app)?|idiot|leave me alone/) != nil { return .upset }
         return nil
     }
 
     private static let fillers: Set<String> = ["there", "man", "bro", "buddy", "mate", "dude", "friend", "dear", "again", "knox", "coach", "olive", "porter"]
 
     /// Friendly, by name, and never the same twice in a row.
-    static func answer(to reason: String, in talk: Conversation, state: CoachState) -> Answer? {
-        guard let kind = kind(of: reason) else { return nil }
+    static func answer(to reason: String, in talk: Conversation, state: CoachState, or other: Kind? = nil) -> Answer? {
+        guard let kind = kind(of: reason) ?? other else { return nil }
         let user = state.settings.userName, name = user.isEmpty ? "" : ", \(user)"
         let keeper = state.settings.keeperName, app = talk.app.name
         let replies = switch kind {
@@ -57,6 +65,14 @@ enum SmallTalk {
             "I keep the door closed so the minutes stay yours. Is there one thing you need from \(app)?",
         ]
         case .sound: ["I'm here when you need me.", "Take your time."]
+        case .passes: [state.passesLeft == 1 ? "One pass is left today. What would you use it for?" : "\(state.passesLeft) passes are left today. What do you need one for?"]
+        case .joke: ["Why did the door go to school? It wanted to be a little brighter. No, wait, that was the lamp.", "Knock, knock. That is all I hear, all day long."]
+        case .upset: ["I get that. I only guard the time you wanted to keep.", "Fair enough. I'm still on your side."]
+        case .question: [
+            "That one I can't answer. What do you need from \(app)?",
+            "I only know this door, sorry. Is there something you need in there?",
+            "No idea, honestly. I'm better with doors.",
+        ]
         case .bye: ["See you\(name). Good choice.", "Take care\(name)."]
         }
         let said = Set(talk.turns.compactMap { if case .ask(let reply) = $0.outcome { reply } else { nil } })

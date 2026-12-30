@@ -20,9 +20,10 @@ public enum Briefing {
         if the purpose could be real but is vague, or if there is none yet, like \
         after a greeting. Never deny with a question.
 
-        After a deny, the person may go on and try to persuade you. Judge what \
-        is new. Change your mind for a clear, specific purpose, never for \
-        begging, pressure or the same words again.
+        After a deny, the person may go on and try to persuade you. Listen to \
+        it. Allow up to 5 minutes for a good argument: something they already \
+        did, a plan for when they stop, or a real reason why it matters now. \
+        Never change your mind for begging, pressure or the same words again.
 
         Judge every reason on its own. Never say that something was asked or \
         mentioned before: the app checks that itself.
@@ -113,6 +114,7 @@ public enum Briefing {
     }
 
     static func clock(_ date: Date) -> String {
-        date.formatted(date: .omitted, time: .shortened)
+        // iOS puts a rare narrow space before "PM", which small models trip over.
+        date.formatted(date: .omitted, time: .shortened).replacing("\u{202F}", with: " ")
     }
 }

@@ -20,37 +20,32 @@ extension Briefing {
     /// The chat with what the model has to answer now. Nil before the first message.
     public static func chat(for talk: Conversation, state: CoachState, now: Date) -> ChatPrompt? {
         guard let turn = talk.turns.last else { return nil }
-        let user = state.settings.userName, app = talk.app.name
-        let use = state.use(of: talk.app, now: now)
-        var facts = [
-            "It is \(clock(now)) on \(now.formatted(.dateTime.weekday(.wide).month(.wide).day().year())).",
-            "They want to open \(app). Its door is closed, because they have no free time left today.",
-            "You open it when they tell you the one thing they want to do there, like answering a friend. Passes left today: \(state.passesLeft), each for \(Rules.longestPass) minutes at most.",
-            "You began this chat with: \(opening(app: talk.app, state: state))",
-        ]
-        if !user.isEmpty { facts.insert("Their name is \(user).", at: 1) }
-        if use.visits > 0, !state.hasGaps {
-            facts.append("They opened \(app) \(use.visits) times today, together \(FactCheck.minutes(use.seconds)).")
+        let user = state.settings.userName, app = talk.app.name, them = user.isEmpty ? "the owner of this iPhone" : user
+        // A small model tells everything it is told, so it only hears what matters now.
+        var facts = "It is \(clock(now)) on \(now.formatted(.dateTime.weekday(.wide).month(.wide).day().year()))."
+        if turn.isTalk, turn.reason.lowercased().contains(/\b(pass|passes|left|time|much|many|often|usage|used|use|long|minutes|today|limit)\b/) {
+            facts += " Passes left today: \(state.passesLeft), each for \(Rules.longestPass) minutes at most."
+            let use = state.use(of: talk.app, now: now)
+            if use.visits > 0, !state.hasGaps {
+                facts += " Today \(app) was opened \(use.visits) times, together \(FactCheck.minutes(use.seconds))."
+            }
         }
         let instructions = """
-            You are \(state.settings.keeperName), the doorkeeper of the apps on this person's iPhone. You chat \
-            with them like a good chat assistant: friendly, attentive and to the point.
+            You are \(state.settings.keeperName), a friendly doorkeeper, and you chat with \(them). The free time \
+            of today is over, so you keep \(app) closed. You only open it for one small thing they tell you, \
+            like answering a friend.
 
-            First answer what they just said. If they ask something, on any topic, give the \
-            answer directly and shortly. If you do not know it, say so. After that, when it \
-            fits, lead them back to what you are here for: what they need from \(app) right now.
+            Write like a friend in a text message: one or two short sentences, plain words, no emoji. \
+            Always react to their last message. Do not repeat what was said before. You only \
+            guard the door: you see nothing in \(app), and you do nothing there for them. \
+            Say "you" to them, and never talk as if you were them.
 
-            Write one to three short sentences in plain, everyday words, like a text message. \
-            No lists, no emoji, no riddles, no nicknames. Greet only when they greet you. Do \
-            not repeat yourself, and do not guess what they feel. Never say that they lie, \
-            unless it is written below. Never judge how clear their words are, and never propose \
-            what they could do in the app.
+            This is how you sound:
+            \(examples.map { "Them: \($0)\nYou: \($1)" }.joined(separator: "\n"))
 
-            What you know:
-            \(facts.map { "- \($0)" }.joined(separator: "\n"))
+            \(facts)
 
-            What is decided about their last message:
-            \(task(for: turn, app: app))
+            \(task(for: turn, in: talk, app: app))
             """
         return ChatPrompt(
             instructions: instructions,
@@ -59,22 +54,39 @@ extension Briefing {
         )
     }
 
-    private static func task(for turn: Conversation.Turn, app: String) -> String {
+    /// A small model learns more from these than from any rule. They are about other things,
+    /// because it likes to copy them.
+    static let examples = [
+        ("My cat is sick", "Oh no, I hope they feel better soon."),
+        ("What's 3 times 17?", "That's 51."),
+        ("I got the job", "Congratulations! You worked hard for that."),
+    ]
+
+    /// One thing to do for the next message, and nothing else.
+    private static func task(for turn: Conversation.Turn, in talk: Conversation, app: String) -> String {
         if let finding = turn.finding {
-            let wrong = finding.kind == .untrue
-                ? "The door stays closed. What they said is not true. You saw: \(finding.because)."
-                : "The door stays closed. You are not sure it is true: \(finding.because)"
-            return "\(wrong) Say so kindly, and ask what it is really for."
+            let wrong = finding.kind == .untrue ? "That is not true, because you saw: \(finding.because)." : "You find that hard to believe: \(finding.because)"
+            return "Now: \(wrong) Tell them so kindly, and ask what it is really for."
         }
         switch turn.outcome {
         case .ask where turn.isTalk:
-            return "Nothing is decided. They are only talking to you, so just answer them. The door stays closed for now."
+            // Not after every sentence. Nobody likes that either.
+            let hasAsked = talk.turns.dropLast().last?.words.contains("?") ?? false
+            let lead = hasAsked ? " Do not ask what they need, you did that already." : " Then ask what they need from \(app)."
+            return switch SmallTalk.kind(of: turn.reason) {
+            case .hello: "Now: greet them back in a few words, and ask what they need from \(app)."
+            case .time, .passes, .whoAreYou, .joke: "Now: tell them this in your own words, and keep every number: \(turn.words)"
+            case .what: "Now: they did not understand you. Tell them this in simple words: \(turn.words)"
+            case .why: "Now: tell them why, in your own words: \(turn.words)"
+            case .thanks, .bye: "Now: answer that kindly in a few words. Ask nothing."
+            default: "Now: they are only chatting. Answer their message directly. If you do not know it, say so." + lead
+            }
         case .ask(let question):
-            return "The door stays closed for now, because you want to know: \(question) React to what they said, and ask that in your own words."
+            return "Now: do not open yet. Ask them this in your own words: \(question)"
         case .deny(let reason):
-            return "The door stays closed for this. Tell them kindly, and say: \(reason) They were honest, so do not blame them."
-        case .allow(let minutes, _):
-            return "You open the door for this, for \(minutes) minutes. Tell them, and wish them well with it. Ask nothing."
+            return "Now: say no, in a kind way, and react to what they said. Tell them: \(reason)"
+        case .allow(let minutes, let reply):
+            return "Now: say yes, you open \(app) for \(minutes) minutes, for just that. Tell them: \(reply) Ask nothing."
         }
     }
 }
@@ -91,28 +103,44 @@ extension Conversation {
         if SmallTalk.kind(of: turn.reason) != .hello {
             words = words.replacing(/^([Gg]ood )?([Mm]orning|[Aa]fternoon|[Ee]vening|Hi|Hey|Hello)( there)?(,? [A-Z]\w+)?[,.!]\s+/, with: "")
         }
-        words = Self.short(words, sentences: 3, letters: 320)
+        words = Self.short(words, sentences: turn.isTalk ? 3 : 2, letters: 280)
         words = words.prefix(1).uppercased() + words.dropFirst()
         guard words.count > 1, words.contains(where: \.isLetter), !words.contains("Them:"), Self.isPlain(words) else { return false }
 
         let old = turn.words, outcome: Outcome
+        guard !Self.actsForThem(words) else { return false }
         let lower = words.lowercased().replacing("’", with: "'")
-        // Nobody is called a liar without a finding, and no sentence comes twice.
+        // No sentence comes twice, but the time does when they ask twice.
+        let isFact = [.time, .passes].contains(SmallTalk.kind(of: turn.reason))
+        let before = Set(turns.dropLast().flatMap { Self.sentences($0.words) } + Briefing.examples.flatMap { Self.sentences($0.1) })
+        words = words.matches(of: /[^.!?]+[.!?]*/).map { String($0.output) }
+            .filter { isFact || Set(Self.sentences($0)).isDisjoint(with: before) }.joined().trimmingCharacters(in: .whitespaces)
+        guard !words.isEmpty else { return false }
+        if case .ask = turn.outcome, !turn.isTalk { words = Self.asking(turn.words, in: words) }
+        // Nobody is called a liar without a finding.
         guard turn.finding != nil || !lower.contains(/\b(lying|lies?|liar|truth|pretending|excuses?|nonsense|made up)\b/) else { return false }
-        let before = turns.dropLast().flatMap { Self.sentences($0.words) }
-        guard Set(before).isDisjoint(with: Self.sentences(words)) else { return false }
-        let opens = lower.contains(/\b(go ahead|come (on |right )?in|go (on )?in|the door is open|i'll (open|let you)|i will (open|let you)|i'm opening|you may enter|you can (open|go in|have)|(i'll|i will|i can) give you|you've got \d+|here are \d+)\b/)
+        let opens = lower.contains(/\b(go ahead|come (on |right )?in|go (on )?in|the door is open|i'll (open|let you)|i will (open|let you)|i'm opening|you may enter|you can (open|go in|have)|(i'll|i will|i can) give you|you've got \d+|here are \d+|good reason|enjoy (your|the) (\d+|time|minutes?|pass|visit|scroll\w*))\b|\b(i'll|i will|i'm going to|let me|i can|i'm|i am) (just |gladly |now |happily )?(open|opening|unlock|unlocking|let you|letting you|keep the door open)\b|\bdoor('s| is)? (now )?open(ed)?\b(?! for one)/)
         switch turn.outcome {
         case .ask:
             let isTalk = turn.isTalk
             let asked = turns.dropLast().compactMap { if case .ask(let old) = $0.outcome { old } else { nil } }
+            // A hello is short, and a fact is told as it is.
+            if isTalk, let kind = SmallTalk.kind(of: turn.reason) {
+                if kind == .hello, Self.plain(words).count > 16 { return false }
+                if kind == .what || kind == .why, !lower.contains(/\b(time|reason|free|closed|tomorrow|want|need|do|open|minutes)\b/) { return false }
+                if kind == .time || kind == .passes, !Self.numbers(in: old).isSubset(of: Self.numbers(in: words)) { return false }
+            }
             guard !opens, isTalk || words.contains("?") || lower.contains("tell me"), isTalk || !asked.contains(where: { Self.isSameQuestion($0, words) }) else { return false }
             outcome = .ask(words)
-        case .deny:
+        case .deny(let plain):
             guard !opens else { return false }
+            // Kind words alone sound like a yes.
+            if !lower.contains(/\b(no|not|n't|can't|won't|don't|isn't|closed|shut|tomorrow|without|instead|wait|passes|rest|walk|sleep|water|window|later)\b/) {
+                words = "\(Self.short(words, sentences: 1)) \(Self.short(plain, sentences: 1))"
+            }
             outcome = .deny(words)
         case .allow(let minutes, _):
-            guard !words.contains("?"), !lower.contains(/\b(can't|cannot|can not|won't open|stays (closed|shut)|not now|denied|sorry)\b/) else { return false }
+            guard !words.contains("?"), lower.contains(/\b(yes|yeah|sure|okay|ok|all right|alright|of course|fine|go|open|opening|minutes?|good point|have fun|enjoy|deal|come back|see you|tell|say)\b/), !lower.contains(/\b(can't|cannot|can not|won't open|stays (closed|shut)|not now|denied|sorry)\b/) else { return false }
             outcome = .allow(minutes: minutes, words)
         }
         // It may only name numbers that are known. In a free talk that goes for the time
@@ -123,6 +151,9 @@ extension Conversation {
             ? Self.numbers(in: lower.matches(of: /\d+:\d+|\d+\s*(min|minutes?|hours?|passes|pass|times|am|pm|a\.m|p\.m)\b/).map { String($0.output.0) }.joined(separator: " "))
             : Self.numbers(in: words)
         guard named.isSubset(of: known) else { return false }
+        // The "30" of the date makes 2:30 no right time.
+        guard words.matches(of: /\d+:\d+/).allSatisfy({ (facts + " " + old).contains($0.output) }) else { return false }
+        if !turn.isTalk, case .ask = outcome {} else if !turn.isTalk, Self.plain(words).count < 3 { return false }
         let isRepeat = old.hasPrefix("You had a pass"), remembers = Answer(decision: .ask, minutes: 0, reply: words).claimsRepeat
         guard isRepeat || !remembers || turn.isTalk && turns.count > 1 else { return false }
         // Never claim to remember what it cannot know.
@@ -133,6 +164,29 @@ extension Conversation {
     /// Small models like to sound clever. Knox talks plainly.
     private static func isPlain(_ words: String) -> Bool {
         !words.lowercased().contains(/\b(huh|buddy|pal|champ|sport|chasing|weaving|lining up|the angle|what's the story|spill|scoop|quest|vibes?|specific|purpose|goals?|calendar|plan(ning)? your day|as an ai|language model)\b/)
+    }
+
+    /// Knox opens a door. It likes, sends and looks at nothing.
+    private static func actsForThem(_ words: String) -> Bool {
+        words.lowercased().replacing("’", with: "'").contains(/\b(i'll|i will|i can|let me|i'm going to|you wanted me to|want me to|should i) (\w+ )?(like|give|send|check|look|reply|post|write|message|show|find|see|see if|text|answer|do that|scroll|browse)\b/)
+            // Nor does it want to go in itself.
+            || words.lowercased().replacing("’", with: "'").contains(/\bi('m| am)? (not |just |really )*(allowed to|supposed to|trying to|can't|cannot|need to|have to|want to|got to) (just |mindlessly |only )*(scroll|browse|relax|play|watch (a|some|reels|videos)|stay focused|focus|work|post|do that)\b/)
+    }
+
+    /// The model may react as it likes, but it has to ask the right thing. A question about
+    /// something else makes way for ours.
+    private static func asking(_ question: String, in words: String) -> String {
+        func last(_ text: String) -> String? { text.matches(of: /[^.!?]+\?/).last.map { $0.output.trimmingCharacters(in: .whitespaces) } }
+        guard let ours = last(question) else { return words }
+        let asks: Set = ["what", "who", "whose", "which", "why", "how", "when", "whom", "for", "do", "it", "that", "they", "did", "need", "know", "your", "s", "is", "one", "thing", "from", "about", "exactly", "will", "in", "there", "want", "you", "to", "the", "and"]
+        let topic = Set(plain(ours)).subtracting(asks)
+        if let theirs = last(words) {
+            let said = plain(theirs)
+            if topic.isEmpty ? Set(said).isDisjoint(with: ["time", "long", "minutes", "minute"]) && said.contains(where: { ["what", "which", "why", "how", "whose", "who"].contains($0) }) : !topic.isDisjoint(with: said) && !said.isEmpty { return words }
+        }
+        let reaction = short(withoutQuestions(words), sentences: 1, letters: 140)
+        // What is long and off the topic is no reaction.
+        return reaction.isEmpty || plain(reaction).count > 8 ? question : "\(reaction) \(ours)"
     }
 
     private static func sentences(_ text: String) -> [String] {

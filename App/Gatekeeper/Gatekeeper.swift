@@ -57,12 +57,13 @@ enum Gatekeeper {
             let prompt = Briefing.chat(for: talk, state: state, now: now.date) else { return talk }
         var spoken = talk
         do {
-            // Its words differ each time, so another try can fit.
-            for _ in 1...3 {
+            // Its words differ more each time, so another try can fit. Nobody waits long for it.
+            let start = Date.now
+            for warmth in [0.4, 0.7, 0.9] where Date.now.timeIntervalSince(start) < 6 {
                 let words = try await firstAnswer(within: 8) {
                     try await LanguageModelSession(transcript: transcript(of: prompt)).respond(
                         to: prompt.message,
-                        options: GenerationOptions(samplingMode: .random(probabilityThreshold: 0.9), temperature: 0.6)
+                        options: GenerationOptions(samplingMode: .random(probabilityThreshold: 0.9), temperature: warmth)
                     ).content
                 }
                 let fits = spoken.say(words, facts: prompt.instructions)

@@ -59,7 +59,11 @@ The model reads the reason and suggests an answer. The rules have the last word:
 - Only the records say what was asked before, not the model. A no does not count.
 - If the model claims a repeat, simple rules decide. Only an idle
   wish gets a no before all questions were asked.
-- Only a yes ends the talk. After a no, the person can try to persuade Knox.
+- Only a yes ends the talk. After a no, the person can try to persuade Knox. Something they did
+  before, a plan for when they stop, and a real point count (`Argument`). Two of them win up to
+  5 minutes, one of them gets a question for the other. Begging, orders and tricks never count.
+- Facts like the time are written by the app, and the model only says them. A question of the model
+  has to ask for what is missing, or the plain one takes its place.
 - Without the model, or when it cannot answer, simple rules decide.
 
 ## Truth
