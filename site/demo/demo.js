@@ -368,7 +368,8 @@ function count() { if ($('#left')) $('#left').textContent = inside.free ? hours(
 function tell(minutes) {
   play('knock')
   overlay.innerHTML = `<div class="notice" role="status"><img src="../assets/icon.png" alt=""><div><b>${plural(minutes, 'minute')} left</b>${minutes === 5 ? 'Then your free time in' : 'Then your pass for'} ${safe(inside.app)} ${minutes === 5 ? 'is used up.' : 'ends.'}</div></div>`
-  setTimeout(() => $('.notice')?.remove(), 5000)
+  const mine = $('.notice')
+  setTimeout(() => mine.remove(), 4500)
 }
 function alarm() {
   // Knock comes to the front by itself, and the alarm is there in case it can't.
