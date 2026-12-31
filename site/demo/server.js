@@ -1,7 +1,7 @@
 'use strict'
 // Where the AI of this demo lives, see the folder server. Without an address, or when it does
 // not answer, Knox uses the rules of the app in this page.
-const SERVER = new URLSearchParams(location.search).has('rules') ? '' : (location.hostname === 'localhost' && window.TEST_SERVER) || ''
+const SERVER = new URLSearchParams(location.search).has('rules') ? '' : { 'malfallah.github.io': 'https://knock.becauzeiamamerica.workers.dev/', localhost: window.TEST_SERVER }[location.hostname] || ''
 /// Set after a failure, so nobody waits again and again.
 let restsUntil = 0
 const hasAI = () => !!SERVER && Date.now() > restsUntil
