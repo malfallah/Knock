@@ -164,11 +164,13 @@ final class WalkThrough: XCTestCase {
         say("Something for homework")
         XCTAssertTrue(app.staticTexts["You: Something for homework"].waitForExistence(timeout: 15))
         sleep(3)
-        say("Now it is for a party")
+        expectEmptyField()
+        say("Now it is for a party", withReturn: true)
         expect("gatekeeper", "That doesn't add up for me. What is it really for?")
         XCTAssertTrue(app.staticTexts["Why I doubt it, First it was homework, now it is a party."].exists)
         sleep(1)
         snap("20 doubt")
+        expectEmptyField()
         // It says so only once, and a doubt alone does not close the door.
         say("Reply to my sister about dinner")
         expectOpen(6)
@@ -417,7 +419,7 @@ final class WalkThrough: XCTestCase {
         snap("41 check-up")
     }
 
-    /// An iPhone without the model.
+    #if TESTVERSION
     func testDemoControls() {
         launch(["COACH_READY": "free", "COACH_HOUR": "12", "COACH_DEMO": "1"])
         expectStart("title", "2 h left")
@@ -461,7 +463,9 @@ final class WalkThrough: XCTestCase {
         expect("title", "2 h left")
         XCTAssertTrue(app.buttons["Level 1"].exists)
     }
+    #endif
 
+    /// An iPhone without the model.
     func test9SimpleRules() {
         launch(["COACH_RULES": "1", "COACH_READY": "used", "COACH_HOUR": "12"])
         app.buttons["Knock"].tap()
@@ -543,12 +547,18 @@ final class WalkThrough: XCTestCase {
         app.launch()
     }
 
-    private func say(_ text: String) {
+    private func say(_ text: String, withReturn: Bool = false) {
         let field = app.textFields["Message"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
-        field.typeText(text)
-        app.buttons["send-reason"].tap()
+        field.typeText(withReturn ? text + "\n" : text)
+        if !withReturn { app.buttons["send-reason"].tap() }
+    }
+
+    /// What was sent does not stay in the field.
+    private func expectEmptyField(line: UInt = #line) {
+        let value = app.textFields["Message"].value as? String
+        XCTAssertTrue(["", "Message"].contains(value ?? ""), "Still there: \(value ?? "")", line: line)
     }
 
     /// The door opens for so long.

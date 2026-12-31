@@ -268,7 +268,7 @@ struct CheckInScreen: View {
     private func send() {
         guard canSend else { return }
         let reason = Conversation.clean(text)
-        text = ""
+        emptyField()
         move {
             pending = reason
             isReading = true
@@ -277,6 +277,22 @@ struct CheckInScreen: View {
             await judge(reason)
             guard !Task.isCancelled else { return }
             if !talk.isDecided { isTyping = true }
+        }
+    }
+
+    /// The field of iOS can go on showing what was sent, although the text is gone: the
+    /// keyboard finishes a word after "send". A second change makes it look again.
+    private func emptyField() {
+        text = ""
+        Task {
+            for wait in [60, 400] {
+                try? await Task.sleep(for: .milliseconds(wait))
+                // They write the next message already.
+                guard text.isEmpty else { return }
+                text = " "
+                try? await Task.sleep(for: .milliseconds(30))
+                text = String(text.trimmingPrefix(while: \.isWhitespace))
+            }
         }
     }
 

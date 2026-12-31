@@ -113,9 +113,9 @@ What it asks for depends on the free time. With more than 4 hours there is more 
   level can be sent to a friend as a picture.
 - Each of the first three perfect weeks brings a visitor that stays in the sky.
 
-Test versions have **demo controls** on the first screen, which arrange a situation around the real
+Test versions can have **demo controls** on the first screen, which arrange a situation around the real
 time (`DemoScene.swift`). The real progress is put aside in a file and comes back with one tap. The
-flag `TESTVERSION` in `project.yml` puts them in, and an official release is refused with them.
+flag `TESTVERSION` puts them in (see `project.yml`). It is off, and an official release is refused with them.
 
 There is no server, so levels are compared by sending them to a friend.
 The pictures are lists of shapes in `site/demo/drawings.js`. `node docs/art/pictures.js`
