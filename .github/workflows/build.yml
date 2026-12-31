@@ -1,7 +1,7 @@
 name: Build
 on:
   push:
-    paths-ignore: ["**.md", "site/**", "server/**", "docs/**", ".github/workflows/site.yml", ".github/workflows/release.yml"]
+    paths-ignore: ["**.md", "site/**", "server/**", "wrangler.jsonc", "docs/**", ".github/workflows/site.yml", ".github/workflows/release.yml"]
   workflow_dispatch:
 permissions:
   contents: read

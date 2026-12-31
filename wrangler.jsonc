@@ -1,7 +1,7 @@
 {
-  // The AI behind the demo. Cloudflare builds it from this folder after every push.
+  // The AI behind the demo. Cloudflare builds it after every push. The code is in the folder server.
   "name": "knock",
-  "main": "worker.js",
+  "main": "server/worker.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "ai": { "binding": "AI" },
