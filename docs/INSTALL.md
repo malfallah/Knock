@@ -7,7 +7,6 @@ what they mean, so it is easier to fool.
 ## 1. Install
 
 1. Download [Knock.ipa](https://github.com/malfallah/Knock/releases/latest/download/Knock.ipa), right on your iPhone.
-  
 2. Install `Knock.ipa` with **SideStore**, the way we recommend.
    [How to set up SideStore](https://docs.sidestore.io/docs/installation/prerequisites). You need a computer only the first time.
    AltStore and Sideloadly work too.
