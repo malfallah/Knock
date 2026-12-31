@@ -186,11 +186,15 @@ extension Conversation {
             guard !opens, !lower.contains(/^(yes|yeah|yep|sure|of course|absolutely|certainly|fine|alright|all right|deal)\b/) else { return false }
             // What they did is not doubted without a finding, and long tales are made up.
             guard !lower.contains(/\b(impossible|not possible)\b/), Self.sentences(words).allSatisfy({ Self.plain($0).count <= 14 }) else { return false }
+            // A question alone is no answer, but "Why not read a book?" is.
+            guard !Self.withoutQuestions(words).isEmpty || lower.contains(/\b(why not|why don't you|how about|what about)\b/) else { return false }
             // Kind words alone sound like a yes.
             if !lower.contains(/\b(no|not|n't|can't|won't|don't|isn't|closed|shut|tomorrow|without|instead|wait|passes|rest|walk|sleep|water|window|later)\b/) {
                 let parts = plain.matches(of: /[^.!?]+[.!?]*/).map { $0.output.trimmingCharacters(in: .whitespaces) }
                 let ours = parts.first { $0.lowercased().contains(/\b(no|not|n't|closed|tomorrow|without|passes|rest|walk|window|wait)\b/) } ?? plain
-                words = "\(Self.short(words, sentences: 1)) \(ours)"
+                // "It will pass on its own. Boredom passes on its own."
+                let kind = Self.short(words, sentences: 1), new = Set(Self.plain(ours)).subtracting(Self.smallWords)
+                words = new.intersection(Self.plain(kind)).count * 2 >= new.count ? ours : "\(kind) \(ours)"
             }
             outcome = .deny(words)
         case .allow(let minutes, _):

@@ -411,6 +411,8 @@ import Testing
         #expect(left(["See my friend's post"], ask, "You posted a photo of your holiday trip. What did they post?") == "What did they post?")
         #expect(left(["Reply to Lina about dinner"], allow(4), "Okay, Sam, answer Lina and come back to me.") == "Okay, Sam, answer Lina and come back to me.")
         #expect(left(["Just browse a bit"], no, "Boredom passes on its own. I'll check the window for you.") == nil)
+        #expect(left(["Just browse a bit"], no, "You're not going to post anything, I assume?") == nil)
+        #expect(left(["I'm bored"], no, "That's normal, boredom will pass on its own.") == "Boredom passes on its own.")
         // What they did say may come back.
         #expect(left(["Just bored", "I worked 10 hours today"], no, "You worked 10 hours, that's a lot. When will you stop, and what do you do after that?")?.contains("10 hours") == true)
     }
