@@ -229,7 +229,7 @@ function talkScreen() {
     body: `<div class="body talk" style="padding:0" id="lines"><div class="face">${me(mood, { badge: finding && (finding.kind === 'untrue' ? 'wrong' : 'unsure') })}</div>${old}
       ${talk.pending ? `<div class="mine ${talk.isReading ? 'read' : ''}">${safe(talk.pending)}</div>` : ''}${cards}
       ${talk.pending ? '<div class="typing" role="img" aria-label="Writing"><i></i><i></i><i></i></div>' : `<div class="says" role="heading" aria-level="1" aria-label="${safe(title)}">${title.split(' ').map((w, i) => `<span style="animation-delay:${i * .045}s">${safe(w)} </span>`).join('')}</div>`}</div>`,
-    feet: now?.is === 'allow' ? button(`Open for ${plural(now.minutes, 'minute')}`, 'open') : (!talk.pending && Knox.offersEmergency(talk) ? emergency() : '') + `<form class="field" data-form="say"><input id="say" maxlength="280" autocomplete="off" enterkeyhint="send" placeholder="Message" aria-label="Message" ${talk.pending ? 'disabled' : ''}><button type="submit" aria-label="Send" ${talk.pending ? 'disabled' : ''}>↑</button></form>`,
+    feet: now?.is === 'allow' ? button(`Open for ${plural(now.minutes, 'minute')}`, 'open') : (!talk.pending && Knox.offersEmergency(talk) ? emergency() : '') + `<form class="field" data-form="say"><input id="say" maxlength="280" autocomplete="off" enterkeyhint="send" placeholder="Message" aria-label="Message" ${talk.pending ? 'disabled' : ''}><button type="submit" aria-label="Send" ${talk.pending ? 'disabled' : ''}>↑</button></form>${SERVER ? `<p class="where">${hasAI() ? 'A real AI answers. What you write is sent to Cloudflare.' : 'The AI has a break. The rules of the app answer.'}</p>` : ''}`,
   })
 }
 
@@ -286,12 +286,13 @@ async function say(reason) {
   const mine = talk
   Object.assign(talk, { pending: reason.trim(), isReading: true })
   draw(true)
+  const copy = { app: talk.app, isRepeat: !!talk.isRepeat, turns: [...talk.turns] }, coming = answerTo(talk.pending, copy, known(talk.app))
   await wait(calm ? .3 : 1.4)
   if (talk !== mine || place !== 'talk') return
   talk.isReading = false; draw(true)
-  await wait(calm ? .2 : .9)
+  const [answer] = await Promise.all([coming, wait(calm ? .2 : .9)])
   if (talk !== mine || place !== 'talk') return
-  const answer = Knox.add(talk.pending, talk, known(talk.app))
+  Object.assign(talk, { turns: copy.turns, isRepeat: copy.isRepeat })
   talk.pending = null
   draw(true)
   play(answer.finding ? 'doubt' : { allow: 'yes', deny: 'no' }[answer.is] || 'knock')

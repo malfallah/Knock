@@ -1,5 +1,5 @@
 'use strict'
-// The mind of Knox without a model: the same rules as in the app, word for word, from
+// The mind of Knox: the same rules as in the app, word for word, from
 // SmallTalk.swift, SimpleGatekeeper.swift, FactCheck.swift and Conversation.swift.
 // site/check.js compares it with the answers of the app, so neither changes alone.
 const Knox = (() => {
@@ -301,17 +301,30 @@ const Knox = (() => {
     return [reply, ...others].find(r => r && !asked.some(a => isSameQuestion(a, r))) || reply || 'What is the one thing you want to do there?'
   }
 
+  /// A few sentences, on one line.
+  function short(reply, sentences = 2, letters = 200) {
+    const text = reply.split(/\s+/).filter(Boolean).join(' ')
+    let ends = 0
+    for (let i = 0; i < text.length; i++) {
+      if ('.!?'.includes(text[i]) && (i + 1 === text.length || text[i + 1] === ' ') && ++ends === sentences) return text.slice(0, i + 1)
+    }
+    return [...text].slice(0, letters).join('')
+  }
+  const withoutQuestions = reply => reply.replace(rx(String.raw`[^.!?]*\?+`, 'g'), '').trim()
+  const claimsRepeat = answer => rx(String.raw`\b(ask\w*|said|say|mention\w*|told|used|gave|had|request\w*|heard|discussed)\b[^.?!]{0,40}\b(already|earlier|before|again|previously)\b|\b(already|earlier|before|again|previously)\b[^.?!]{0,40}\b(ask\w*|said|mention\w*|told|used|gave|had|request\w*|heard|discussed)\b|\bsame (reason|thing|request|purpose|question)\b|\brepeat\w*\b|\blast time\b`).test(`${answer.reply} ${answer.doubt || ''}`.toLowerCase())
+
   /// The next turn of a talk. `me` is what the app knows: user, keeper, apps, passesLeft,
   /// hasEmergencyPass, most (minutes), clock, use { visits, seconds } of this app, and
-  /// checkIns [{ reasons, time, isUsed }] of today.
-  function add(original, talk, me) {
-    const reason = cut(original), answer = judge(reason, talk, me)
+  /// checkIns [{ reasons, time, isUsed }] of today. The answer can come from a model.
+  function add(original, talk, me, answer = judge(cut(original), talk, me)) {
+    const reason = cut(original)
     const all = [...talk.turns.map(t => t.reason), reason].join('. ')
     const earlier = me.checkIns.findLast(c => c.isUsed && (isNearlySame(all, c.reasons.join('. ')) || read(reason).things.size && isNearlySame(reason, c.reasons.join('. '))))
     if (earlier) talk.isRepeat = true
     const asked = asks(sinceNo(talk)).length
     let found = finding(reason, talk.app, me)
-    if (!found && answer.is !== 'allow' && answer.doubt && !talk.turns.some(t => t.finding)) found = { kind: 'doubtful', said: reason, because: answer.doubt }
+    const doubt = short(answer.doubt || '')
+    if (!found && answer.is !== 'allow' && doubt.length >= 8 && !talk.turns.some(t => t.finding)) found = { kind: 'doubtful', said: reason, because: doubt }
     const turn = { reason, finding: found, isTalk: answer.is === 'talk' && !found }
     if (found) Object.assign(turn, asked < RULES.questions ? { is: 'ask', reply: found.kind === 'untrue' ? "That doesn't match what I saw. What is it really for?" : "That doesn't add up for me. What is it really for?" } : { is: 'deny', reply: "That doesn't add up. Tell me plainly what you will do." })
     else if (answer.is === 'allow' && !talk.turns.length && earlier) Object.assign(turn, { is: 'ask', reply: `You had a pass for that at ${earlier.time}. What's different now?` })
@@ -320,15 +333,19 @@ const Knox = (() => {
       if (talk.isRepeat || me.over?.minutes > 1 || talk.turns.some(t => t.finding?.kind === 'untrue')) most = Math.min(most, RULES.short)
       const wanted = [...talk.turns.map(t => t.reason), reason].map(wantedMinutes).filter(Boolean).at(-1)
       if (wanted) most = Math.min(most, wanted)
-      Object.assign(turn, { is: 'allow', reply: answer.reply, minutes: Math.min(Math.max(1, answer.minutes), Math.max(1, most)) })
-    } else if (answer.is === 'talk') Object.assign(turn, { is: 'ask', reply: smallTalk(reason) === 'time' ? `It's ${me.clock}.` : answer.reply.match(/^(?:.*?[.!?](?= |$)){1,2}|^.*/)[0] })
-    else if (answer.is === 'ask') Object.assign(turn, asked < RULES.questions ? { is: 'ask', reply: fresh(answer.reply, reason, talk) } : { is: 'deny', reply: "I still don't know what you want to do there." })
-    else Object.assign(turn, { is: 'deny', reply: answer.reply })
+      const minutes = Math.min(Math.max(1, answer.minutes), Math.max(1, most)), reply = claimsRepeat(answer) ? '' : short(answer.reply)
+      // The model may have promised another number of minutes.
+      const isSafe = reply && !reply.includes('?') && (minutes === answer.minutes || !/\p{N}/u.test(reply))
+      Object.assign(turn, { is: 'allow', reply: isSafe ? reply : 'Do that one thing, then come back.', minutes })
+    } else if (answer.is === 'talk') Object.assign(turn, { is: 'ask', reply: smallTalk(reason) === 'time' ? `It's ${me.clock}.` : short(answer.reply) || "I'm here. When you want in, tell me what for." })
+    else if (answer.is === 'ask') Object.assign(turn, asked < RULES.questions ? { is: 'ask', reply: fresh(short(answer.reply), reason, talk) } : { is: 'deny', reply: "I still don't know what you want to do there." })
+    else Object.assign(turn, { is: 'deny', reply: withoutQuestions(short(answer.reply)) || 'That can wait.' })
     talk.turns.push(turn)
     return turn
   }
   const offersEmergency = talk => { const t = talk.turns.at(-1); return !!t && (t.is === 'deny' || t.is !== 'allow' && smallTalk(t.reason) === 'emergency') }
 
-  return { add, offersEmergency, smallTalk, read }
+  // The rest is for the server, where a model answers. See server/voice.js.
+  return { add, offersEmergency, smallTalk, read, judge, chat, argument, wantsPersuading, asks, sinceNo, isSameQuestion, short, withoutQuestions, claimsRepeat, cut, count, plain, lower, rx, minus, RULES }
 })()
 if (typeof module !== 'undefined') module.exports = Knox

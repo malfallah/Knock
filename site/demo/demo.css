@@ -256,3 +256,4 @@ h2 .kind + small { margin-left: 10px; font-size: 14px; font-weight: 400; color: 
 @keyframes drop { from { transform: translateY(-160%) } }
 .guided .body > div[style*=vh] { max-height: 24vh }
 @media (max-height: 700px) { .guided .body > div[style*=vh] { max-height: 17vh } .guided h1 { font-size: 26px } #guide p { font-size: 13.5px } }
+.where { margin: 0; text-align: center; font-size: 13px; line-height: 1.3 }

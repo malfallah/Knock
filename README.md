@@ -128,6 +128,7 @@ The model only gives an opinion. The rules always have the last word, so no clev
 | [`App`](App) | SwiftUI, App Intents, AlarmKit and Foundation Models. Nothing from third parties but the font. |
 | [`UITests`](UITests) | A walk through every screen on a simulator. The screenshots above come from there. |
 | [`site`](site) | The website and its demo, in plain HTML, CSS and JavaScript. The demo plays every situation, and answers with the same rules as the app. |
+| [`server`](server) | The AI behind the demo, because a website can't use the one of an iPhone. It runs at Cloudflare and stores nothing. The app never talks to it. |
 
 ```bash
 swift test --package-path Core

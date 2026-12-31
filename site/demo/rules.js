@@ -115,8 +115,8 @@ function known(name) {
   const use = state.visits[name] || { count: 0, minutes: 0 }, normal = state.passes.filter(p => !p.emergency)
   return {
     user: state.user, keeper: state.keeper, apps: state.apps, passesLeft: 3 - normal.length, hasEmergencyPass: !state.emergency,
-    most: gate().most || 1, clock: clock(state.now), use: { visits: use.count, seconds: use.minutes * 60 },
-    checkIns: normal.map(p => ({ reasons: p.reasons || [], time: clock(p.start), isUsed: true })),
+    most: gate().most || 1, clock: clock(state.now), date: new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }), use: { visits: use.count, seconds: use.minutes * 60 },
+    checkIns: normal.map(p => ({ reasons: p.reasons || [], time: clock(p.start), app: p.app, minutes: Math.round(p.end - p.start), isUsed: true })),
   }
 }
 

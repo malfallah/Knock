@@ -1,7 +1,7 @@
 name: Site
 on:
   push:
-    paths: ["site/**", "docs/screens/**", "docs/art/**", "README.md", "App/Fonts/**", "App/Sounds/**", ".github/workflows/site.yml"]
+    paths: ["site/**", "server/**", "docs/screens/**", "docs/art/**", "README.md", "App/Fonts/**", "App/Sounds/**", ".github/workflows/site.yml"]
   workflow_dispatch:
 permissions:
   contents: read

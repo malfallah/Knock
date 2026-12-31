@@ -100,7 +100,7 @@ addEventListener('resize', () => { if (current) guide() })
 function list() {
   sheet.innerHTML = `<h2>Everything Knock does</h2><p>Pick a scene, or go from one to the next.</p>${SCENES.map(s => s.group ? `<div class="label">${s.group}</div>` : `<button type="button" class="scene ${s.id === current ? 'on' : ''}" data-act="scene:${s.id}"><b>${s.name}</b><span>${s.text.match(/^.*?[.](?= |$)/)[0]}</span></button>`).join('')}
     <div class="label">Outside of Knock</div><button type="button" class="scene" data-act="phone"><b>Home Screen</b><span>Open one of your apps, like on the iPhone.</span></button>
-    <p style="font-size:15px;margin:16px 0">Knox answers here with the rules of the app, word for word. On an iPhone with Apple Intelligence, a model reads what you write too, and he finds his own words. Your words stay in this page.</p>${button('Close', 'hide', 'soft')}`
+    <p style="font-size:15px;margin:16px 0">${SERVER ? 'Here, an AI at Cloudflare reads what you write, and the rules of the app check its answers, word for word like on the iPhone. The demo stores nothing. In the app, the AI is on the iPhone and nothing leaves it.' : 'Knox answers here with the rules of the app, word for word. On an iPhone with Apple Intelligence, a model reads what you write too, and he finds his own words. Your words stay in this page.'}</p>${button('Close', 'hide', 'soft')}`
   sheet.hidden = false
   sheet.scrollTop = 0
   const on = $('.scene.on', sheet) || $('.scene', sheet)
