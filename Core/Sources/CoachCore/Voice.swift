@@ -129,6 +129,8 @@ extension Conversation {
         if case .ask = turn.outcome {
             words = words.matches(of: /[^.!?]+[.!?]*/).map { String($0.output) }.filter { !Self.isCold($0) }.joined().trimmingCharacters(in: .whitespaces)
         }
+        // Knox means the message, not a note.
+        words = words.replacing(/\b([Ww]rite) (it|that|this) down\b/) { "\($0.output.1) it" }
         // Nobody hears what they are like, or did, when they said nothing of it.
         let theirs = Set(Self.plain(turn.reason) + Self.plain(old)).subtracting(Self.smallWords)
         words = words.matches(of: /[^.!?]+[.!?]*/).map { String($0.output) }.filter { !Self.isPoetic($0) && !Self.isGuess($0, from: theirs, isTalk: turn.isTalk) }.joined().trimmingCharacters(in: .whitespaces)
@@ -233,7 +235,7 @@ extension Conversation {
 
     /// The model loves a door too much. Friends do not talk like that.
     private static func isPoetic(_ sentence: String) -> Bool {
-        sentence.lowercased().replacing("’", with: "'").contains(/\byou('re| are) (now )?(safe|steady|here|quiet|calm|pushing)\b|\bi('m| am) (steady|the quiet|still here, steady)\b|\b(watching|guarding|keeping|protect|protecting|hold|holding) (the|this|your) (quiet|space|silence|peace|calm)\b|\bit's quiet\b|\b(break|keep) (this|my|the) promise\b|\bthe door (doesn't|does not|won't) open for\b|\bsmall moments\b|\b(the|this) door is (yours|for you)\b|\bi heard (that )?you|\b(someone|somebody) else's words\b/)
+        sentence.lowercased().replacing("’", with: "'").contains(/\byou('re| are) (now )?(safe|steady|here|quiet|calm|pushing)\b|\bi('m| am) (steady|the quiet|still here, steady)\b|\b(watching|guarding|keeping|protect|protecting|hold|holding) (the|this|your) (quiet|space|silence|peace|calm)\b|\bit's quiet\b|\b(break|keep) (this|my|the) promise\b|\bthe door (doesn't|does not|won't) open for\b|\bsmall moments\b|\bnot allowed to\b|\bi (can't|cannot) open anything\b|\b(sticking to|keeping) your (word|promise)\b|\b(the|this) door is (yours|for you)\b|\bi heard (that )?you|\b(someone|somebody) else's words\b/)
     }
 
     /// "You worked hard for that", said to somebody who only needs it for work.
@@ -244,7 +246,7 @@ extension Conversation {
 
     /// "No." and "You can't use Instagram" before a question sound like a door in the face.
     private static func isCold(_ sentence: String) -> Bool {
-        sentence.lowercased().replacing("’", with: "'").contains(/^\s*(no|nope)[.!]|^\s*(no, )?you (can't|cannot|can not|may not|aren't allowed to|are not allowed to) (use|open|have|go|enter)\b[^?]*$|\byou (haven't|have not|didn't|did not) (really |even )?(given|give|told|tell|answered|answer|said|say)\b/)
+        sentence.lowercased().replacing("’", with: "'").contains(/^\s*(no|nope)[.!]|^\s*oh no,? you\b|^\s*(no, )?you (can't|cannot|can not|may not|aren't allowed to|are not allowed to) (use|open|have|go|enter)\b[^?]*$|\byou (haven't|have not|didn't|did not) (really |even )?(given|give|told|tell|answered|answer|said|say)\b/)
     }
 
     private static func isCreepy(_ words: String) -> Bool {
