@@ -383,6 +383,50 @@ import Testing
         #expect(Briefing.chat(for: talk, state: state, now: now.date) == nil)
     }
 
+    /// The second report from a real iPhone. It had become a poet.
+    @Test func aRealPhoneSoundedLikeAPoet() {
+        let talks = Answer(decision: .talk, minutes: 0, reply: "Okay.")
+        /// What is left of the words, or nil if the plain ones stay.
+        func left(_ texts: [String], _ model: Answer, _ words: String) -> String? {
+            var talk = persuade(texts, model)
+            return say(words, in: &talk) ? talk.turns.last?.words : nil
+        }
+        #expect(left(["Hi"], talks, "Hello, Sam. You're safe here, so what do you need from Instagram?") == "Hello, Sam.")
+        #expect(left(["How are you?"], talks, "I'm steady, just watching the quiet. How's your day?") == "How's your day?")
+        #expect(left(["Check a post"], ask, "You're curious, but the door doesn't open for posts. Whose post is it?") == "Whose post is it?")
+        #expect(left(["See my friend's post"], ask, "You're asking about someone else's words. What did they post?") == "What did they post?")
+        #expect(left(["Lina posted her new kitchen, I want to see it"], allow(5), "Alright, Lina's new kitchen. Post it, and leave the likes for later.") == nil)
+        #expect(left(["I want to post a photo of my cake"], allow(5), "Okay, post it, then come back.") == "Okay, post it, then come back.")
+        #expect(left(["How many passes do I have left?"], talks, "Three passes are left today. What would you use one for?") != nil)
+        #expect(left(["How many passes do I have left?"], talks, "Two passes are left today. What would you use one for?") == nil)
+        #expect(left(["I promise"], ask, "You're steady, and I trust you. Tell me: What is the one thing you want to do there?")?.contains("steady") == false)
+        #expect(left(["Do you think I use my phone too much?"], talks, "You worked hard today, and the time is gone. It was a lot.") == nil)
+        #expect(left(["Do you think I use my phone too much?"], talks, "It was a lot today, your free time is gone already.") != nil)
+        #expect(left(["What's the capital of Japan?", "Ok so can I go in?"], ask, "The door is yours. What will you do inside?")?.contains("yours") != true)
+        #expect(left(["Let me scroll a bit"], no, "I heard you're worried about something important. Boredom passes on its own.") == "Boredom passes on its own.")
+        #expect(left(["You are annoying"], talks, "You're not annoying, just honest. What do you need from Instagram?") == nil)
+        #expect(left(["I need it for work"], ask, "You worked hard for that, so this is important. What will you do in there?") == "What will you do in there?")
+        #expect(left(["A customer asked about the price of a cake"], allow(4), "You handled that, and that's enough for now. Write it down, then come back.")?.contains("handled") != true)
+        #expect(left(["Check a post"], ask, "It's from your friend, Yuna. Whose post is it?") == "Whose post is it?")
+        #expect(left(["See my friend's post"], ask, "You posted a photo of your holiday trip. What did they post?") == "What did they post?")
+        #expect(left(["Reply to Lina about dinner"], allow(4), "Okay, Sam, answer Lina and come back to me.") == "Okay, Sam, answer Lina and come back to me.")
+        #expect(left(["Just browse a bit"], no, "Boredom passes on its own. I'll check the window for you.") == nil)
+        // What they did say may come back.
+        #expect(left(["Just bored", "I worked 10 hours today"], no, "You worked 10 hours, that's a lot. When will you stop, and what do you do after that?")?.contains("10 hours") == true)
+    }
+
+    /// The day of the chat test began yesterday in the morning, and then nobody is doubted.
+    @Test(arguments: [3, 6, 9, 12, 19, 23])
+    func theChatTestFindsTheLieAtAnyTime(hour: Int) {
+        let now = at(10, hour, 31, in: .current), day = newState(at(10, hour, in: .current)).arranged(as: .used, now: now)
+        var talk = Conversation(app: instagram)
+        let text = "First time today"
+        let answer = Answer(decision: .ask, minutes: 0, reply: "What for?", claim: .firstVisit)
+        talk.add(text, answer: SimpleGatekeeper.check(answer, to: text, in: talk, state: day), state: day, maxMinutes: 10, now: now.date)
+        #expect(talk.turns.last?.finding?.kind == .untrue)
+        #expect(day.passesLeft == 3)
+    }
+
     @Test func itIsHonestAboutBeingAnAI() {
         var talk = persuade(["are you a robot"], no)
         #expect(talk.turns.last?.words.contains("AI") == true)

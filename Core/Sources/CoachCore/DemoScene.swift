@@ -23,13 +23,14 @@ extension CoachState {
             state.note("Demo: level \(level)", now: now.date)
             return state
         }
-        // How long until the night starts, in minutes. It ends eight hours later.
+        let minute = now.minuteOfDay
+        // How long until the night starts, in minutes. It ends eight hours later. The day began
+        // on this date if it can, because "today" is only checked then.
         let untilNight = switch scene {
         case .bedtime: -60
         case .challenge: 90
-        default: 360
+        default: 960 - max(180, min(600, minute))
         }
-        let minute = now.minuteOfDay
         state.settings.night = Night(start: (minute + untilNight + 1440) % 1440, end: (minute + untilNight + 480 + 1440) % 1440)
         state.settings.nextNight = nil
         state.startDemoDay(began: now.last(minuteOfDay: state.settings.night.end), now: now)

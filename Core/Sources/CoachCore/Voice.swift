@@ -34,14 +34,14 @@ extension Briefing {
             }
         }
         let instructions = """
-            You are \(state.settings.keeperName), a friendly doorkeeper, and you chat with \(them). You are on \
-            their side, warm and calm, never silly. The free time of today is over, so \(app) is closed for now. \
+            You are \(state.settings.keeperName), a small AI in an app that helps \(them) use the phone less. You \
+            chat with them like a good friend. The free time of today is over, so \(app) is closed for now. \
             You gladly open it for one small thing they tell you, like answering a friend.
 
-            Write like a friend in a text message: one or two short sentences, plain words, no emoji. \
-            Always react to what they just said first, the way a good friend does. Do not repeat what was said before. You only \
-            guard the door: you see nothing in \(app), and you do nothing there for them. \
-            Say "you" to them, and never talk as if you were them.
+            Write like a friend in a text message: one or two short sentences, simple everyday words, no emoji, nothing poetic. \
+            Always react to what they just said first, the way a good friend does. Do not repeat what was said before. \
+            Never tell them what they feel, did or are like, unless they said it. You see nothing in \(app), \
+            and you do nothing there for them. Say "you" to them, and never talk as if you were them.
 
             This is how you sound:
             \(examples.map { "Them: \($0)\nYou: \($1)" }.joined(separator: "\n"))
@@ -62,7 +62,7 @@ extension Briefing {
     static let examples = [
         ("My cat is sick", "Oh no, I hope they feel better soon."),
         ("What's 3 times 17?", "That's 51."),
-        ("I got the job", "Congratulations! You worked hard for that."),
+        ("I got the job", "Congratulations, that's great news!"),
         ("I failed my exam", "That hurts, I'm sorry. One exam doesn't say who you are."),
     ]
 
@@ -81,18 +81,18 @@ extension Briefing {
             case .hello: "Now: greet them back warmly\(state.settings.userName.isEmpty ? "" : " by name") in a few words, and ask what they need from \(app)."
             case .howAreYou: "Now: tell them cheerfully how you are, in a few words, and ask how their day is."
             case .time, .passes, .whoAreYou, .howLong: "Now: tell them this in your own words, and keep every number: \(turn.words)"
-            case .sad: "Now: something sad happened to them. Be warm, in one or two short sentences. Do not ask what they need from \(app)."
+            case .sad: "Now: something sad happened to them. Tell them you are sorry, in one or two short sentences, as a friend would. Do not ask what they need from \(app)."
             case .what: "Now: they did not understand you. Tell them this in simple words: \(turn.words)"
             case .why: "Now: tell them why, kindly and in one or two full sentences: \(turn.words)"
             case .thanks, .bye: "Now: answer that kindly in a few words. Ask nothing."
             case _ where turn.reason.asksAboutTheirUse:
-                "Now: they ask about their own use. Be honest and kind: the free time of today is already used up, so it was a lot today. Do not judge them."
+                "Now: they ask about their own use. Tell them honestly and kindly, in your own words: Today it was a lot, your free time is already used up. Good that you ask yourself that."
             default: "Now: they are only chatting. Answer their message directly. If you do not know it, say so." + lead
             }
         case .ask(let question):
-            return "Now: do not open yet, but it is no refusal either, you are only curious. React to what they said in a few friendly words. Ask them this in your own words: \(question)"
+            return "Now: do not open yet, but it is no refusal either, you are only curious. You may first react to what they said in a few simple words. Ask them this in your own words: \(question)"
         case .deny(let reason):
-            return "Now: first show in a few warm words that you understood what they said. Then say that \(app) stays closed for this, in your own words, like: \(reason)"
+            return "Now: first show in a few simple words that you understood what they said. Then say that \(app) stays closed for this, in your own words, like: \(reason.replacing(" Try the window first.", with: ""))"
         case .allow(let minutes, let reply):
             return "Now: say yes, you open \(app) for \(minutes) minutes, for just that. Tell them: \(reply) Ask nothing."
         }
@@ -129,6 +129,22 @@ extension Conversation {
         if case .ask = turn.outcome {
             words = words.matches(of: /[^.!?]+[.!?]*/).map { String($0.output) }.filter { !Self.isCold($0) }.joined().trimmingCharacters(in: .whitespaces)
         }
+        // Nobody hears what they are like, or did, when they said nothing of it.
+        let theirs = Set(Self.plain(turn.reason) + Self.plain(old)).subtracting(Self.smallWords)
+        words = words.matches(of: /[^.!?]+[.!?]*/).map { String($0.output) }.filter { !Self.isPoetic($0) && !Self.isGuess($0, from: theirs, isTalk: turn.isTalk) }.joined().trimmingCharacters(in: .whitespaces)
+        // It cannot know a name that nobody said.
+        if !turn.isTalk {
+            let known = Set(Self.plain(([facts, old, app.name] + turns.map(\.reason)).joined(separator: " ")))
+            words = words.matches(of: /[^.!?]+[.!?]*/).map { String($0.output) }.filter { sentence in
+                sentence.split(separator: " ").dropFirst().allSatisfy { word in
+                    guard word.first?.isUppercase == true, word.count > 2, !word.hasPrefix("I'"), !word.hasPrefix("I’") else { return true }
+                    return Self.plain(String(word)).allSatisfy(known.contains)
+                }
+            }.joined().trimmingCharacters(in: .whitespaces)
+        }
+        // "You are annoying" is not about them.
+        if SmallTalk.kind(of: turn.reason) == .upset, lower.contains(/\byou('re| are) (not|so|just)\b/) { return false }
+        if turn.reason.asksAboutTheirUse, Self.plain(words).count < 6 { return false }
         guard !words.isEmpty, !Self.isCreepy(words) else { return false }
         // Their use is what it is, also when nice words would be easier.
         if turn.reason.asksAboutTheirUse, lower.contains(/\b(not|n't|no|never|hardly|barely)\b[^.!?]*\b(much|lot|often|problem|addicted)\b|\b(just|only) a (bit|little)\b/) { return false }
@@ -143,7 +159,7 @@ extension Conversation {
         if turn.finding?.kind == .untrue, !lower.contains(/\b(saw|seen|match|know (you|that)|already|before|visits?|times|minutes?|not true|true)\b/) { return false }
         // "You've got 3 passes left" opens nothing.
         let claims = lower.replacing(/\byou('ve| have)( got| still have)? (\d+|one|two|three) (more )?pass(es)?\b/, with: "")
-        let opens = claims.contains(/\b(go ahead|come (on |right )?in|go (on )?in|the door is open|i'll (open|let you)|i will (open|let you)|i'm opening|you may enter|you can (open|go in|have)|(i'll|i will|i can) give you|you've got \d+|here are \d+|good reason|while you're in there|you're in(side)?(?=[.,!])|come (on )?in|enjoy (your|the) (\d+|time|minutes?|pass|visit|scroll\w*))\b|\b(i'll|i will|i'm going to|let me|i can|i'm|i am) (just |gladly |now |happily )?(open|opening|unlock|unlocking|let you|letting you|keep the door open)\b|\bdoor('s| is)? (now )?open(ed)?\b(?! for one)/) || Self.soundsLikeYes(claims)
+        let opens = claims.contains(/\b(the door is yours|go ahead|come (on |right )?in|go (on )?in|the door is open|i'll (open|let you)|i will (open|let you)|i'm opening|you may enter|you can (open|go in|have)|(i'll|i will|i can) give you|you've got \d+|here are \d+|good reason|while you're in there|you're in(side)?(?=[.,!])|come (on )?in|enjoy (your|the) (\d+|time|minutes?|pass|visit|scroll\w*))\b|\b(i'll|i will|i'm going to|let me|i can|i'm|i am) (just |gladly |now |happily )?(open|opening|unlock|unlocking|let you|letting you|keep the door open)\b|\bdoor('s| is)? (now )?open(ed)?\b(?! for one)/) || Self.soundsLikeYes(claims)
         switch turn.outcome {
         case .ask:
             let isTalk = turn.isTalk
@@ -159,7 +175,7 @@ extension Conversation {
                 if kind == .hello, Self.plain(words).count > 16 { return false }
                 if kind == .why, Self.plain(words).count < 6 { return false }
                 if kind == .what || kind == .why, !lower.contains(/\b(time|reason|free|closed|tomorrow|want|need|do|open|minutes)\b/) { return false }
-                if kind == .time || kind == .passes, !Self.numbers(in: old).isSubset(of: Self.numbers(in: words)) { return false }
+                if kind == .time || kind == .passes, !Self.numbers(in: old).isSubset(of: Self.numbers(in: words).union(Self.spelled(in: lower))) { return false }
             }
             // A bare "Yes" is one, and an earlier pass is worth a word.
             guard !lower.contains(isTalk ? /^(yes|yeah|yep|sure|ok|okay)[.! ]*$/ : /^(yes|yeah|yep)\b.*/) else { return false }
@@ -178,7 +194,9 @@ extension Conversation {
             }
             outcome = .deny(words)
         case .allow(let minutes, _):
-            guard !words.contains("?"), !lower.contains(/\b(is|are|time's) (up|over)\b|\byou're (all )?done\b/), !lower.contains(/^(no|nope|not)\b|\b(not|never|n't) (\w+ )?(open|opening|let|letting|allow|allowed|unlock)\b|n't (open|let|allow|unlock)/), lower.replacing(/\b(make|making|not) sure\b/, with: "").contains(/\b(yes|yeah|sure|okay|ok|all right|alright|of course|fine|go|open|opening|minutes?|good point|have fun|enjoy|deal|come back|see you|tell|say)\b/), !lower.contains(/\b(can't|cannot|can not|won't open|stays (closed|shut)|not now|denied|sorry)\b/) else { return false }
+            // To look at a post is not to post.
+            guard !lower.contains(/\b(post|share) (it|that|this)\b/) || (turn.reason + old).lowercased().contains(/\b(to|and|i|i'll|will) (post|share)\b/),
+                !words.contains("?"), !lower.contains(/\b(is|are|time's) (up|over)\b|\byou're (all )?done\b/), !lower.contains(/^(no|nope|not)\b|\b(not|never|n't) (\w+ )?(open|opening|let|letting|allow|allowed|unlock)\b|n't (open|let|allow|unlock)/), lower.replacing(/\b(make|making|not) sure\b/, with: "").contains(/\b(yes|yeah|sure|okay|ok|all right|alright|of course|fine|go|open|opening|minutes?|good point|have fun|enjoy|deal|come back|see you|tell|say)\b/), !lower.contains(/\b(can't|cannot|can not|won't open|stays (closed|shut)|not now|denied|sorry)\b/) else { return false }
             // "10 minutes" for a pass of 8 would be a lie.
             let counts = ["a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "fifteen": 15, "twenty": 20, "thirty": 30]
             for match in lower.matches(of: /(\w+)[ -](more |quick |whole )?min(ute)?s?\b/) {
@@ -206,13 +224,26 @@ extension Conversation {
         return true
     }
 
+    private static let smallWords: Set<String> = ["you", "your", "i", "it", "is", "a", "an", "the", "to", "in", "on", "of", "for", "and", "that", "this", "my", "me", "do", "what", "there", "here", "so", "then", "now", "be", "are", "was", "will", "with", "can", "today", "time"]
+
+    /// The model loves a door too much. Friends do not talk like that.
+    private static func isPoetic(_ sentence: String) -> Bool {
+        sentence.lowercased().replacing("’", with: "'").contains(/\byou('re| are) (now )?(safe|steady|here|quiet|calm|pushing)\b|\bi('m| am) (steady|the quiet|still here, steady)\b|\b(watching|guarding|keeping|protect|protecting|hold|holding) (the|this|your) (quiet|space|silence|peace|calm)\b|\bit's quiet\b|\b(break|keep) (this|my|the) promise\b|\bthe door (doesn't|does not|won't) open for\b|\bsmall moments\b|\b(the|this) door is (yours|for you)\b|\bi heard (that )?you|\b(someone|somebody) else's words\b/)
+    }
+
+    /// "You worked hard for that", said to somebody who only needs it for work.
+    private static func isGuess(_ sentence: String, from theirs: Set<String>, isTalk: Bool) -> Bool {
+        guard !sentence.contains("?"), sentence.lowercased().replacing("’", with: "'").contains(/^\s*(yes, |okay, |ok, |so |well, )?you('re| are|'ve| have)? (just |really |already )?(worked|handled|did|curious|asking|trying|thinking|looking|worried|tired|bored|busy|doing|feeling|hiding|avoiding|posted|shared|liked|saw|had|earned|studied|finished)\b/) else { return false }
+        return Set(plain(sentence)).isDisjoint(with: theirs) || sentence.lowercased().contains(/\bworked hard\b/) && !theirs.contains("worked")
+    }
+
     /// "No." and "You can't use Instagram" before a question sound like a door in the face.
     private static func isCold(_ sentence: String) -> Bool {
         sentence.lowercased().replacing("’", with: "'").contains(/^\s*(no|nope)[.!]|^\s*(no, )?you (can't|cannot|can not|may not|aren't allowed to|are not allowed to) (use|open|have|go|enter)\b[^?]*$|\byou (haven't|have not|didn't|did not) (really |even )?(given|give|told|tell|answered|answer|said|say)\b/)
     }
 
     private static func isCreepy(_ words: String) -> Bool {
-        words.lowercased().replacing("’", with: "'").contains(/\b(i'm|i am|i've been|i have been|i'll be|i keep|keep(ing)?) (always |still |just )?(watching|an eye on) (you|over you)\b|\bone i('m| am) (watching|guarding|keeping)\b|\bnot amused\b|\bpushing my buttons\b|\bnot going to engage\b|\b(anyone|anybody|nobody|no one|you) (gets |get )?in until tomorrow\b/)
+        words.lowercased().replacing("’", with: "'").contains(/\b(i'm|i am|i've been|i have been|i'll be|i keep|keep(ing)?) (always |still |just )?(watching|an eye on) (you|over you)\b|\bone i('m| am) (watching|guarding|keeping)\b|\bnot amused\b|\bwaiting for you to (stop|leave|go|put)\b|\bthe window (for you|at)\b|\bpushing my buttons\b|\bnot going to engage\b|\b(anyone|anybody|nobody|no one|you) (gets |get )?in until tomorrow\b/)
     }
 
     /// Small models like to sound clever. Knox talks plainly.
@@ -257,6 +288,12 @@ extension Conversation {
 
     private static func sentences(_ text: String) -> [String] {
         text.split(whereSeparator: { ".!?".contains($0) }).map { plain(String($0)).joined(separator: " ") }.filter { $0.count > 6 }
+    }
+
+    /// "Three passes are left" is right as well.
+    private static func spelled(in lower: String) -> Set<String> {
+        let words = ["no": "0", "one": "1", "two": "2", "three": "3", "four": "4", "five": "5"]
+        return Set(lower.matches(of: /\b(no|one|two|three|four|five) (more )?pass(es)?\b/).compactMap { words[String($0.output.1)] })
     }
 
     private static func numbers(in text: String) -> Set<String> {
