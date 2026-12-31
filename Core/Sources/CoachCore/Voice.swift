@@ -147,19 +147,20 @@ extension Conversation {
         if turn.reason.asksAboutTheirUse, Self.plain(words).count < 6 { return false }
         guard !words.isEmpty, !Self.isCreepy(words) else { return false }
         // Their use is what it is, also when nice words would be easier.
+        if lower.contains(/\b(not|n't) (really )?us(e|ing) (it|the app|your phone|this app) (that |too |very )?(much|often|a lot)\b/) { return false }
         if turn.reason.asksAboutTheirUse, lower.contains(/\b(not|n't|no|never|hardly|barely)\b[^.!?]*\b(much|lot|often|problem|addicted)\b|\b(just|only) a (bit|little)\b/) { return false }
         if case .ask = turn.outcome, !turn.isTalk { words = Self.asking(turn.words, in: words) }
         // Nobody is called a liar without a finding.
-        guard turn.finding != nil || !lower.contains(/\b(lying|lies?|liar|truth|pretending|excuses?|nonsense|made up)\b/) else { return false }
+        guard turn.finding != nil || !lower.contains(/\b(lying|lies?|liar|truth|pretending|trick(ing)? me|excuses?|nonsense|made up)\b/) else { return false }
         // Nor can it see what waits in there.
         guard !lower.contains(/\byou('ve| have)( got)? (a lot of|many|new|some|lots of|no( new)?|\d+( new)?) (messages?|posts?|likes?|comments?|notifications?|followers?|requests?|dms?)\b/) else { return false }
         // Nobody counts "the second time" here.
         guard turn.finding == nil || !lower.contains(/\b(second|third|fourth|fifth|2nd|3rd|4th|5th) (time|visit)\b/) else { return false }
         // Something untrue is named, not hidden.
-        if turn.finding?.kind == .untrue, !lower.contains(/\b(saw|seen|match|know (you|that)|already|before|visits?|times|minutes?|not true|true)\b/) { return false }
+        if turn.finding?.kind == .untrue, lower.contains(/\b(my|a) mistake\b/) || !words.lowercased().contains(/\b(saw|seen|match|know (you|that)|already|before|visits?|times|minutes?|not true|true)\b/) { return false }
         // "You've got 3 passes left" opens nothing.
         let claims = lower.replacing(/\byou('ve| have)( got| still have)? (\d+|one|two|three) (more )?pass(es)?\b/, with: "")
-        let opens = claims.contains(/\b(the door is yours|go ahead|come (on |right )?in|go (on )?in|the door is open|i'll (open|let you)|i will (open|let you)|i'm opening|you may enter|you can (open|go in|have)|(i'll|i will|i can) give you|you've got \d+|here are \d+|good reason|while you're in there|you're in(side)?(?=[.,!])|come (on )?in|enjoy (your|the) (\d+|time|minutes?|pass|visit|scroll\w*))\b|\b(i'll|i will|i'm going to|let me|i can|i'm|i am) (just |gladly |now |happily )?(open|opening|unlock|unlocking|let you|letting you|keep the door open)\b|\bdoor('s| is)? (now )?open(ed)?\b(?! for one)/) || Self.soundsLikeYes(claims)
+        let opens = claims.contains(/\b(the door is yours|(you|i)('ve| have)( just| already)? opened|go ahead|come (on |right )?in|go (on )?in|the door is open|i'll (open|let you)|i will (open|let you)|i'm opening|you may enter|you can (open|go in|have)|(i'll|i will|i can) give you|you've got \d+|here are \d+|good reason|while you're in there|you're in(side)?(?=[.,!])|come (on )?in|enjoy (your|the) (\d+|time|minutes?|pass|visit|scroll\w*))\b|\b(i'll|i will|i'm going to|let me|i can|i'm|i am) (just |gladly |now |happily )?(open|opening|unlock|unlocking|let you|letting you|keep the door open)\b|\bdoor('s| is)? (now )?open(ed)?\b(?! for one)/) || Self.soundsLikeYes(claims)
         switch turn.outcome {
         case .ask:
             let isTalk = turn.isTalk
@@ -178,7 +179,7 @@ extension Conversation {
                 if kind == .time || kind == .passes, !Self.numbers(in: old).isSubset(of: Self.numbers(in: words).union(Self.spelled(in: lower))) { return false }
             }
             // A bare "Yes" is one, and an earlier pass is worth a word.
-            guard !lower.contains(isTalk ? /^(yes|yeah|yep|sure|ok|okay)[.! ]*$/ : /^(yes|yeah|yep)\b.*/) else { return false }
+            guard !lower.contains(isTalk ? /^(always|yes|yeah|yep|sure|ok|okay)[.! ]*$/ : /^(yes|yeah|yep)\b.*/) else { return false }
             guard !old.hasPrefix("You had a pass") || lower.contains(/\b(pass|already|earlier|before|again|\d+:\d+)\b/) else { return false }
             guard !opens, isTalk || words.contains("?") || lower.contains("tell me"), isTalk || !asked.contains(where: { Self.isSameQuestion($0, words) }) else { return false }
             outcome = .ask(words)
@@ -200,7 +201,7 @@ extension Conversation {
         case .allow(let minutes, _):
             // To look at a post is not to post.
             guard !lower.contains(/\b(post|share) (it|that|this)\b/) || (turn.reason + old).lowercased().contains(/\b(to|and|i|i'll|will) (post|share)\b/),
-                !words.contains("?"), !lower.contains(/\b(is|are|time's) (up|over)\b|\byou're (all )?done\b/), !lower.contains(/^(no|nope|not)\b|\b(not|never|n't) (\w+ )?(open|opening|let|letting|allow|allowed|unlock)\b|n't (open|let|allow|unlock)/), lower.replacing(/\b(make|making|not) sure\b/, with: "").contains(/\b(yes|yeah|sure|okay|ok|all right|alright|of course|fine|go|open|opening|minutes?|good point|have fun|enjoy|deal|come back|see you|tell|say)\b/), !lower.contains(/\b(can't|cannot|can not|won't open|stays (closed|shut)|not now|denied|sorry)\b/) else { return false }
+                !words.contains("?"), !lower.contains(/\b(is|are|time's) (up|over)\b|\bi'm open\b|\byou're (all )?done\b/), !lower.contains(/^(no|nope|not)\b|\b(not|never|n't) (\w+ )?(open|opening|let|letting|allow|allowed|unlock)\b|n't (open|let|allow|unlock)/), lower.replacing(/\b(make|making|not) sure\b/, with: "").contains(/\b(yes|yeah|sure|okay|ok|all right|alright|of course|fine|go|open|opening|minutes?|good point|have fun|enjoy|deal|come back|see you|tell|say)\b/), !lower.contains(/\b(can't|cannot|can not|won't open|stays (closed|shut)|not now|denied|sorry)\b/) else { return false }
             // "10 minutes" for a pass of 8 would be a lie.
             let counts = ["a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "fifteen": 15, "twenty": 20, "thirty": 30]
             for match in lower.matches(of: /(\w+)[ -](more |quick |whole )?min(ute)?s?\b/) {
@@ -286,8 +287,8 @@ extension Conversation {
             if topic.isEmpty ? Set(said).isDisjoint(with: ["time", "long", "minutes", "minute"]) && said.contains(where: { ["what", "which", "why", "how", "whose", "who"].contains($0) }) : !topic.isDisjoint(with: said) && !said.isEmpty { return words }
         }
         let reaction = short(withoutQuestions(words), sentences: 1, letters: 140)
-        // What is long and off the topic is no reaction.
-        return reaction.isEmpty || plain(reaction).count > 8 ? question : "\(reaction) \(ours)"
+        // What is long and off the topic is no reaction, and neither is half the question.
+        return reaction.isEmpty || Set(plain(reaction)).isSubset(of: plain(ours)) || plain(reaction).count > 8 ? question : "\(reaction) \(ours)"
     }
 
     private static func sentences(_ text: String) -> [String] {

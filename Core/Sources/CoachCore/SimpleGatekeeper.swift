@@ -290,6 +290,12 @@ struct Reading {
         // "Can I get some time" is not about finding something.
         let isForTime = text.contains(/\bget (some |a |more |a little |a few |in|on|it|\d+ )*(time|min|mins|minutes?|in|on|into|access|bit|it|instagram|pass)\b/)
         for word in words where !(isForTime && word == "get") && !(isOver && ["study", "studi", "homework", "lesson", "lecture", "learn"].contains(Self.stem(word))) {
+            // "Lina posted her new kitchen" is there to be seen.
+            if ["posted", "shared", "uploaded", "published"].contains(word) {
+                kinds.append(.find)
+                looksAt = true
+                continue
+            }
             guard let kind = Kind.allCases.first(where: { $0.words.contains(Self.stem(word)) || $0.words.contains(word) }) else { continue }
             kinds.append(kinds.last == .find && Self.lookedAt.contains(Self.stem(word)) ? .find : kind)
             if kinds.last == .find, Self.stem(word) == "post" { looksAt = true }
@@ -314,7 +320,7 @@ struct Reading {
         let isPlay = wishes.contains(/^\W*(i )?(just )?(want to |wanna |to )?play( it| around| a bit| a little| for fun)*\W*$/)
         isIdle = isPlay || isTired || isBreak || isHabit || wishes.contains(/\b(bored?|borred|boring|boredom|scroll|scrol|scrolling|kill(ing)? (some )?time|pass (the )?time|nothing (else |better )?(to do|going on|special)|distract(ion| me)?|memes?|reels|fun|entertain(ed|ment|ing)?|fomo|brows(e|ing)|look(ing)? around|party|hang out|waste|(anyone|anybody|someone|who|how many)( \w+)?( has| have)? (liked?|likes|viewed|commented|reacted|saw|followed))\b/)
         advice = isTired ? ["Screens make it harder. Put the phone away and close your eyes.", "I know that is hard. A dark room helps more than a bright screen."]
-            : isBreak ? ["That sounds tiring. Rest without a screen, and get yourself some water.", "You earned a rest, and a feed is none. Lie down for ten minutes.", "I believe you. Still, a walk will do you more good."]
+            : isBreak ? ["Rest works better without a screen. Sit down for a while, with a glass of water.", "You earned a rest, and a feed is none. Lie down for ten minutes.", "I believe you. Still, a walk will do you more good."]
             : isPlay ? ["Playing can wait for the free time of tomorrow.", "Not for playing, sorry. That time is over for today."]
             : isHabit ? ["That's only the habit. It passes in a minute.", "Habits get weaker each time you wait. This is one of those times."]
             : ["Boredom passes on its own. Try the window first.", "A feed has no end, so I keep it closed.", "I get it, but that is what your free time was for. It is back tomorrow."]

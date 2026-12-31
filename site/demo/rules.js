@@ -160,6 +160,8 @@ function judge(reason, talk) {
   const same = state.reasons.find(r => { const both = [...keywords(r.toLowerCase())].filter(w => words.has(w)).length; return both >= 2 || (both && both === words.size) })
   if (same && !has(text, 'new|again|answered|another|now|second|different')) return ask('You already went in for that today. What is new?')
   if (has(text, 'bored|boring|boredom|scroll|scrolling|kill time|no reason|whatever|dunno') || /^\s*(just )?(because|nothing)\s*$/.test(text)) return { is: 'deny', reply: 'Boredom passes on its own. Try the window first.' }
+  // What others posted is there to be seen.
+  if (has(text, 'posted|shared|uploaded') && !has(text, 'everyone|people|anyone|they') && text.trim().split(/\s+/).length >= 5) return allow(4, 'Have a look, then come back.')
   // A post to look at, not one to publish.
   if (/\b(see|check|look at|view|read)\b.*\bposts?\b/.test(text)) {
     const names = [...words].filter(w => !has(w, 'posts?|check|look|view|read|friends?|freinds?|what'))

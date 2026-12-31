@@ -42,7 +42,7 @@ enum SmallTalk {
         if rest.wholeMatch(of: /(for )?how (long|much time|many minutes)( (can|do|could) i (have|get|stay|open it))?( left| today| for)?/) != nil { return .howLong }
         if rest.wholeMatch(of: /(ok |okay )?(then |so )?(tell me )?(what (should|can|do) i do|what i (should|can) (do|say))( here| now| then)?|(ok |okay )?(so |and )?what (would|will|can) make you (say yes|open( it)?|change your mind)|(how does (this|it) work|how do i (get in|open it|get a pass)|what can i do( here)?|what should i (say|do|write|tell you)|what do you (want|need)( from me)?|help( me)?)/) != nil { return .help }
         if rest.wholeMatch(of: /(tell me|say|do you know) (a|another) joke( please)?|joke|make me laugh/) != nil { return .joke }
-        if rest.wholeMatch(of: /(you are|you're|ur|u r|this is|knox is) (so |very |really |too )?(annoying|stupid|dumb|mean|useless|boring|bad|rude|strict|crazy|the worst)|i hate (you|this|it)|shut up|stupid( app)?|idiot|leave me alone/) != nil { return .upset }
+        if rest.wholeMatch(of: /(you|u) (sound|seem|look) (so |very |really |too )?(fake|annoying|weird|strange|like a (robot|bot))|(you are|you're|ur|u r|this is|knox is) (so |very |really |too )?(annoying|fake|stupid|dumb|mean|useless|boring|bad|rude|strict|crazy|the worst)|i hate (you|this|it)|shut up|stupid( app)?|idiot|leave me alone/) != nil { return .upset }
         return nil
     }
 
