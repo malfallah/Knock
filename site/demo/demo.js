@@ -174,7 +174,7 @@ const screens = {
     const c = COSTUMES[state.costume], k = c && RANKS[c.rank]
     return page({
       top: link('Back', 'go:path'),
-      body: `<div class="grow"></div><div class="card" style="--rank:${k ? k.color : FOREST}"><b>${safe(state.user || state.keeper)}</b>${honor() ? badge(honor()) : ''}<div>${knox('yes', { costume: state.costume })}</div>${c ? `<b>${c.name}</b><span>${k.name} costume</span>` : ''}<dl><div><dt>${level()}</dt><dd>Level</dd></div><div><dt>${state.xp}</dt><dd>XP</dd></div><div><dt>${state.costumes.length} of ${Object.keys(COSTUMES).length}</dt><dd>Costumes</dd></div></dl></div><div class="grow"></div>${note ? `<p class="note" role="status">${note}</p>` : ''}`,
+      body: `<div class="grow"></div><div class="brag" style="--rank:${k ? k.color : FOREST}"><b>${safe(state.user || state.keeper)}</b>${honor() ? badge(honor()) : ''}<div>${knox('yes', { costume: state.costume })}</div>${c ? `<b>${c.name}</b><span>${k.name} costume</span>` : ''}<dl><div><dt>${level()}</dt><dd>Level</dd></div><div><dt>${state.xp}</dt><dd>XP</dd></div><div><dt>${state.costumes.length} of ${Object.keys(COSTUMES).length}</dt><dd>Costumes</dd></div></dl></div><div class="grow"></div>${note ? `<p class="note" role="status">${note}</p>` : ''}`,
       feet: button('Send to a friend', 'share'),
     })
   },
@@ -222,13 +222,14 @@ function talkScreen() {
   const hello = `Hi${state.user ? ' ' + state.user : ''}. What do you need from ${talk.app}?`, isNew = !talk.turns.length && !talk.pending
   const title = now ? now.reply : isNew ? hello : ''
   const old = (isNew ? '' : `<div class="old">${safe(hello)}</div>`) + talk.turns.map((t, i) => `<div class="mine">${safe(t.reason)}</div>${i < talk.turns.length - 1 || talk.pending ? `<div class="old">${safe(t.reply)}</div>` : ''}`).join('')
-  const cards = finding ? `<div class="cards ${finding.said ? '' : 'one'}">${finding.said ? `<div><small>You said</small>${safe(finding.said)}</div>` : ''}<div><small>${finding.said ? 'I saw' : 'Why I doubt it'}</small>${safe(finding.because)}</div></div>` : ''
+  const isUntrue = finding?.kind === 'untrue'
+  const cards = finding ? `<div class="cards ${isUntrue ? '' : 'one'}">${isUntrue ? `<div><small>You said</small>${safe(finding.said)}</div>` : ''}<div><small>${isUntrue ? 'I saw' : 'Why I doubt it'}</small>${safe(finding.because)}</div></div>` : ''
   return page({
     top: link('Close', 'go:home') + `<button type="button" ${talk.turns.length || talk.pending ? 'disabled' : ''} data-act="other">${safe(talk.app)}${talk.turns.length || talk.pending ? '' : ' ⌄'}</button>`,
     body: `<div class="body talk" style="padding:0" id="lines"><div class="face">${me(mood, { badge: finding && (finding.kind === 'untrue' ? 'wrong' : 'unsure') })}</div>${old}
       ${talk.pending ? `<div class="mine ${talk.isReading ? 'read' : ''}">${safe(talk.pending)}</div>` : ''}${cards}
       ${talk.pending ? '<div class="typing" role="img" aria-label="Writing"><i></i><i></i><i></i></div>' : `<div class="says" role="heading" aria-level="1" aria-label="${safe(title)}">${title.split(' ').map((w, i) => `<span style="animation-delay:${i * .045}s">${safe(w)} </span>`).join('')}</div>`}</div>`,
-    feet: now?.is === 'allow' ? button(`Open for ${plural(now.minutes, 'minute')}`, 'open') : (now?.is === 'deny' ? emergency() : '') + `<form class="field" data-form="say"><input id="say" maxlength="280" autocomplete="off" enterkeyhint="send" placeholder="Message" aria-label="Message" ${talk.pending ? 'disabled' : ''}><button type="submit" aria-label="Send" ${talk.pending ? 'disabled' : ''}>↑</button></form>`,
+    feet: now?.is === 'allow' ? button(`Open for ${plural(now.minutes, 'minute')}`, 'open') : (!talk.pending && Knox.offersEmergency(talk) ? emergency() : '') + `<form class="field" data-form="say"><input id="say" maxlength="280" autocomplete="off" enterkeyhint="send" placeholder="Message" aria-label="Message" ${talk.pending ? 'disabled' : ''}><button type="submit" aria-label="Send" ${talk.pending ? 'disabled' : ''}>↑</button></form>`,
   })
 }
 
@@ -290,18 +291,16 @@ async function say(reason) {
   talk.isReading = false; draw(true)
   await wait(calm ? .2 : .9)
   if (talk !== mine || place !== 'talk') return
-  const answer = judge(talk.pending, talk)
-  talk.turns.push({ reason: talk.pending, ...answer })
+  const answer = Knox.add(talk.pending, talk, known(talk.app))
   talk.pending = null
   draw(true)
   play(answer.finding ? 'doubt' : { allow: 'yes', deny: 'no' }[answer.is] || 'knock')
-  if (answer.is !== 'allow') $('#say').focus()
+  if (answer.is !== 'allow' && !isPlaying) $('#say').focus()
 }
 
 function start(name, minutes, isEmergency) {
   if (isEmergency) state.emergency = true
-  else state.reasons.push(...talk.turns.map(t => t.reason))
-  state.passes.push({ app: name, start: state.now, end: state.now + minutes, emergency: isEmergency })
+  state.passes.push({ app: name, start: state.now, end: state.now + minutes, emergency: isEmergency, reasons: isEmergency ? [] : talk.turns.map(t => t.reason) })
 }
 
 /// The key slides in and turns, and the keyhole grows until the way is open.
@@ -352,36 +351,40 @@ function launch(name) {
   inside = { app: name, free: g.is === 'free', left: g.is === 'free' && state.isSetUp ? Math.min(g.left, until(state.night[0]) - state.now) : g.left }
   place = 'feed'; draw()
   clearInterval(timer)
-  const speed = inside.free ? (state.isSetUp ? 12 : 1) : .5
   timer = setInterval(() => {
-    const step = Math.min(speed / 4, inside.left)
+    // The end is slower, so the notice can be read.
+    const speed = !inside.free ? .5 : state.isSetUp && inside.left > 6 ? 12 : 1, step = Math.min(speed / 4, inside.left)
     if (state.isSetUp) { state.now += step; use.minutes += step; if (inside.free) state.used += step }
+    const before = inside.left, notice = inside.free ? 5 : 1
     inside.left -= step
     count()
+    if (state.isSetUp && before > notice && inside.left <= notice && inside.left > 0) tell(notice)
     if (inside.left <= 1e-6) { clearInterval(timer); alarm() }
   }, 250)
   count()
 }
 function count() { if ($('#left')) $('#left').textContent = inside.free ? hours(Math.ceil(inside.left)) + ' of free time left' : `${Math.floor(inside.left + 1e-6)}:${String(Math.floor(inside.left * 60 % 60)).padStart(2, '0')} left` }
+/// The notice that comes a while before the end.
+function tell(minutes) {
+  play('knock')
+  overlay.innerHTML = `<div class="notice" role="status"><img src="../assets/icon.png" alt=""><div><b>${plural(minutes, 'minute')} left</b>${minutes === 5 ? 'Then your free time in' : 'Then your pass for'} ${safe(inside.app)} ${minutes === 5 ? 'is used up.' : 'ends.'}</div></div>`
+  setTimeout(() => $('.notice')?.remove(), 5000)
+}
 function alarm() {
+  // Knock comes to the front by itself, and the alarm is there in case it can't.
+  if (current !== 'alarm' && state.isSetUp) {
+    const mine = inside
+    play('doubt')
+    overlay.innerHTML = '<div class="notice" role="status"><img src="../assets/icon.png" alt=""><div><b>Your time is up</b>Knock comes to the front.</div></div>'
+    return setTimeout(() => { if (inside === mine) { leave(); play('knock'); go('home') } }, 1600)
+  }
   play('doubt'); setTimeout(() => play('knock'), 500)
   overlay.innerHTML = `<div class="alarm" role="alertdialog" aria-label="Your time is up">${BELL.replace('#FFFDF8', 'none').replaceAll('#2F5D46', '#F2ECDF')}<h1>Your time is up</h1>${button('Leave', 'left', 'soft')}</div>`
   $('.big', overlay).focus()
 }
 function leave() { clearInterval(timer); state.closed = true; inside = null; overlay.innerHTML = '' }
 
-// MARK: Demo controls
-function controls() {
-  const chip = (text, act) => `<button type="button" class="chip" data-act="${act}">${text}</button>`
-  const say = place === 'talk' && talk && !talk.pending && talk.turns.at(-1)?.is !== 'allow'
-  const lines = ['Just bored', 'Reply to my sister about dinner', 'Check something quick', "It's my first time today", 'I only used it for 5 minutes today']
-  sheet.innerHTML = `<h2>Demo controls</h2>${say ? `<div class="label">Say this</div><div class="chips">${lines.map(l => chip(l, 'say:' + l)).join('')}</div>` : ''}
-    <div class="label">Jump to</div><div class="chips">${chip('Free time', 'jump:free')}${chip('Free time used up', 'jump:used')}${chip('Bedtime', 'jump:night')}${chip('Tomorrow', 'jump:next')}${chip('In a challenge', 'jump:held')}${chip('A perfect week', 'jump:week')}${TITLES.map(t => chip('Level ' + t.level, 'jump:' + t.level)).join('')}${chip('Setup', 'jump:setup')}</div>
-    <div class="label">Outside of Knock</div><div class="chips">${chip('Home Screen', 'phone')}</div>
-    <p style="font-size:15px;margin:16px 0">The answers here follow simple rules in this page. In the app, the model on your iPhone reads what you write.</p>${button('Close', 'hide', 'soft')}`
-  sheet.hidden = false
-  $('.chip', sheet).focus()
-}
+// MARK: Jumping to a situation. The scenes that use it are in scenes.js.
 function jump(to) {
   clearInterval(timer); inside = null; overlay.innerHTML = ''; talk = null
   const s = state, move = minute => { s.now += clockOf(minute - clockOf(s.now)) || 0; advance() }
@@ -416,7 +419,7 @@ const acts = {
   change(to) { changing = true; go(to) },
   edit: to => go(to),
   go(to) { talk = null; raps = 0; clearTimeout(pause); go(to) },
-  finish() { play('key'); Object.assign(state, { isSetUp: true, loweredFrom: null, raisedOn: null, nextFree: null, nextNight: null, used: 0, visits: {}, passes: [], reasons: [], emergency: false, late: Infinity, early: Infinity, day: dayOf(state.now) }); go('home') },
+  finish() { play('key'); Object.assign(state, { isSetUp: true, loweredFrom: null, raisedOn: null, nextFree: null, nextNight: null, used: 0, visits: {}, passes: [], emergency: false, late: Infinity, early: Infinity, day: dayOf(state.now) }); go('home') },
   keeper(name) { draft.keeper = name; draw(true) },
   drop(name) { state.apps = state.apps.filter(a => a !== name); draw(true) },
   add(name) { state.apps.push(name); draw(true) },
@@ -466,21 +469,23 @@ const acts = {
   leave() { leave(); state.isSetUp ? (place = 'phone', draw()) : go('door') },
   left() { leave(); state.isSetUp ? go('home') : go('door') },
   hide() { sheet.hidden = true; $('#demo').focus() },
-  jump(to) { sheet.hidden = true; jump(to) },
-  say(line) { sheet.hidden = true; say(line) },
+  scene: show,
+  every: list,
 }
 addEventListener('click', event => {
+  if (event.isTrusted !== false && !event.target.closest('#guide, #sheet, #demo')) isPlaying = 0
   const target = event.target.closest('[data-act]')
-  if (!target) { if (!sheet.hidden && !sheet.contains(event.target) && event.target.id !== 'demo') sheet.hidden = true; return }
+  if (!target) { if (!sheet.hidden && !sheet.contains(event.target) && !event.target.closest('#demo, #guide')) sheet.hidden = true; return }
   // The dark area around a dialog closes it, but the dialog itself does not.
   if (target.classList.contains('dialog') && event.target !== target) return
   const [name, ...rest] = target.dataset.act.split(':')
   if (sheet.contains(target)) sheet.hidden = true
   acts[name](rest.join(':'))
 })
-$('#demo').onclick = () => sheet.hidden ? controls() : sheet.hidden = true
+$('#demo').onclick = () => sheet.hidden ? list() : sheet.hidden = true
 addEventListener('keydown', event => { if (event.key === 'Escape') { sheet.hidden = true; if (!inside) overlay.innerHTML = '' } })
 addEventListener('input', event => {
+  isPlaying = 0
   const { id, value } = event.target
   if (id === 'user') draft.user = value
   if (id === 'keeper') { draft.keeper = value || 'Knox'; for (const c of document.querySelectorAll('.chip.on')) c.classList.remove('on') }
@@ -508,4 +513,8 @@ setInterval(() => {
 }, 1000)
 
 const wanted = new URLSearchParams(location.search).get('start')
-if (wanted) { state.user = 'Sam'; jump(wanted) } else go('welcome')
+if (wanted) state.user = 'Sam'
+if (!wanted) go('welcome')
+// The small phone on the front page has no room for the guide.
+else if (document.body.classList.contains('framed') || !SCENES.some(s => s.id === wanted)) jump(wanted)
+else show(wanted)
